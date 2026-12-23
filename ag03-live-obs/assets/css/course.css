@@ -267,14 +267,12 @@ ol.lesson-list .status { font-size: .85rem; color: var(--muted); white-space: no
 /* Bài đang soạn trong mục lục: chưa có link, không tính vào tiến độ */
 ol.lesson-list li.soon { display: grid; grid-template-columns: 36px 1fr; gap: 12px; align-items: center; padding: 12px 14px; border: 1px dashed var(--border); border-radius: var(--radius); color: var(--muted); }
 
-/* Điện thoại: hình rộng giữ cỡ chữ đọc được, vuốt ngang để xem hết (course.js gắn class .pan) */
-@media (max-width: 700px) {
-  .steps > li, .idea { min-width: 0; }
-  figure.pan { overflow-x: auto; }
-  figure.pan svg.pan { width: var(--pan-w) !important; max-width: none !important; height: auto; margin: 0; flex-shrink: 0; }
-  figure.pan .mermaid { justify-content: flex-start; overflow: visible; }
-  figure.pan > figcaption { position: sticky; left: 0; }
-  figure.pan > figcaption::before { content: "↔ Vuốt ngang để xem hết hình"; display: block; margin-bottom: 4px; font-weight: 600; color: var(--accent); }
-  .zoom-stage:has(> svg.pan) { overflow: auto; justify-content: flex-start; }
-  .zoom-stage > svg.pan { width: calc(var(--pan-w) * 1.4) !important; height: auto; max-height: none; flex-shrink: 0; }
-}
+/* Hình rộng giữ cỡ chữ đọc được, vuốt ngang để xem hết (course.js gắn class .pan khi chữ sẽ dưới 8px) */
+.steps > li, .idea { min-width: 0; }
+figure.pan { overflow-x: auto; }
+figure.pan svg.pan { width: var(--pan-w) !important; max-width: none !important; height: auto; margin: 0; flex-shrink: 0; }
+figure.pan .mermaid { justify-content: flex-start; overflow: visible; }
+figure.pan > figcaption { position: sticky; left: 0; }
+figure.pan > figcaption::before { content: "↔ Vuốt ngang để xem hết hình"; display: block; margin-bottom: 4px; font-weight: 600; color: var(--accent); }
+.zoom-stage:has(> svg.pan) { overflow: auto; justify-content: flex-start; align-items: safe center; }
+.zoom-stage > svg.pan { width: calc(var(--pan-w) * 1.4) !important; height: auto; max-height: none; flex-shrink: 0; }
