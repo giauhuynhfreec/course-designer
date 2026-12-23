@@ -1,0 +1,57 @@
+⚙️  Generating plists...
+⚙️  Generating project...
+⚙️  Writing project...
+Created project at /Users/giauhuynh/HarnessLab-ios/agy-lesson-02-20261202-103551/notes-lab/NotesLab.xcodeproj
+Building for debugging...
+[0/7] /Users/giauhuynh/HarnessLab-ios/agy-lesson-02-20261202-103551/notes-lab/NotesCore/.build/arm64-apple-macosx/debug/NotesCorePackageTests.derived/runner.swift
+[1/7] Write sources
+[4/7] Write swift-version--58304C5D6DBC2206.txt
+[6/9] Emitting module NotesCore
+[7/9] Compiling NotesCore Note.swift
+[8/11] Emitting module NotesCoreTests
+[9/11] Compiling NotesCoreTests NotesSearchTests.swift
+[10/13] Compiling NotesCorePackageTests runner.swift
+[11/13] Emitting module NotesCorePackageTests
+[11/13] Write Objects.LinkFileList
+[12/13] Linking NotesCorePackageTests
+Build complete! (5.77s)
+Test Suite 'All tests' started at 2026-12-02 10:37:07.389.
+Test Suite 'All tests' passed at 2026-12-02 10:37:07.391.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.002) seconds
+◇ Test run started.
+↳ Testing Library Version: 1501
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Test searchReturnsMatchingPassageAndSource() started.
+◇ Test blankQueryHasNoResults() started.
+✔ Test blankQueryHasNoResults() passed after 0.001 seconds.
+✔ Test searchReturnsMatchingPassageAndSource() passed after 0.002 seconds.
+✔ Test run with 2 tests in 0 suites passed after 0.003 seconds.
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -project NotesLab.xcodeproj -scheme NotesLab -destination "platform=iOS Simulator,name=Notes Lab Device,OS=26.4" -destination-timeout 1 -derivedDataPath .build-ios build
+
+Resolve Package Graph
+
+
+Resolved source packages:
+  NotesCore: /Users/giauhuynh/HarnessLab-ios/agy-lesson-02-20261202-103551/notes-lab/NotesCore
+
+2026-12-02 10:37:10.278 xcodebuild[42777:1050466] Writing error result bundle to /var/folders/qb/cmg9czl56tj6cvsfxkv0__5r0000gn/T/ResultBundle_2026-02-12_10-37-0010.xcresult
+xcodebuild: error: Unable to find a device matching the provided destination specifier:
+		{ platform:iOS Simulator, OS:26.4, name:Notes Lab Device }
+
+	The requested device could not be found because no available devices matched the request.
+
+	Available destinations for the "NotesLab" scheme:
+		{ platform:macOS, arch:arm64, variant:Designed for [iPad,iPhone], id:00008112-001871EE3AF9401E, name:My Mac }
+		{ platform:iOS, arch:arm64, id:00008140-000A3DEA1190401C, name:GH’s phone }
+		{ platform:iOS, arch:arm64, id:00008030-000108393A28802E, name:iPhone 11 Pro }
+		{ platform:iOS, arch:arm64, id:00008030-000315A014F9802E, name:iPhone 11 Pro Max }
+		{ platform:iOS, id:dvtdevice-DVTiPhonePlaceholder-iphoneos:placeholder, name:Any iOS Device }
+		{ platform:iOS Simulator, id:dvtdevice-DVTiOSDeviceSimulatorPlaceholder-iphonesimulator:placeholder, name:Any iOS Simulator Device }
+		{ platform:iOS Simulator, arch:arm64, id:901FA401-7536-4B67-B95C-FEEB87FA82C3, OS:18.6, name:iPhone 15 }
+		{ platform:iOS Simulator, arch:x86_64, id:901FA401-7536-4B67-B95C-FEEB87FA82C3, OS:18.6, name:iPhone 15 }
+		{ platform:iOS Simulator, arch:arm64, id:080CB675-8B27-4895-A07C-E0BFCB6BF690, OS:26.2, name:iPhone 16e }
+		{ platform:iOS Simulator, arch:arm64, id:F945DC36-159E-457A-8E93-DC0D4C826563, OS:26.4, name:iPhone 17 Pro Max }
+
+	Ineligible destinations for the "NotesLab" scheme:
+		{ platform:iOS, id:00008030-000C61DA0EA1802E, name:iPhone 11, error:iPhone 11’s iOS 16.1.1 doesn’t match NotesLab.app’s iOS 18.0 deployment target. Upgrade iPhone 11’s iOS version or lower NotesLab.app’s deployment target. }

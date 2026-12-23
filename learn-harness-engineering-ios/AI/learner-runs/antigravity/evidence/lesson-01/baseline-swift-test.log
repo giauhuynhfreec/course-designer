@@ -1,0 +1,20 @@
+Building for debugging...
+[0/7] /Users/giauhuynh/HarnessLab-ios/agy-lesson-01-20261202-102131/lesson-01-baseline/NotesCore/.build/arm64-apple-macosx/debug/NotesCorePackageTests.derived/runner.swift
+[1/7] Write sources
+[4/7] Write swift-version--58304C5D6DBC2206.txt
+[6/9] Emitting module NotesCore
+[7/9] Compiling NotesCore Note.swift
+/Users/giauhuynh/HarnessLab-ios/agy-lesson-01-20261202-102131/lesson-01-baseline/NotesCore/Sources/NotesCore/Note.swift:30:95: error: generic parameter 'ElementOfResult' could not be inferred
+28 |                 ? [SearchMatch(noteID: note.id, paragraph: -1, passage: note.title)]
+29 |                 : []
+30 |             let paragraphMatches = note.markdown.components(separatedBy: "\n\n").enumerated().compactMap { index, passage in
+   |                                                                                               `- error: generic parameter 'ElementOfResult' could not be inferred
+31 |                 guard passage.localizedCaseInsensitiveContains(term) else { return nil }
+32 |                 return SearchMatch(noteID: note.id, paragraph: index, passage: passage)
+
+Swift.Sequence.compactMap:2:24: note: in call to function 'compactMap'
+1 | protocol Sequence {
+2 | @inlinable public func compactMap<ElementOfResult>(_ transform: (Self.Element) throws -> ElementOfResult?) rethrows -> [ElementOfResult]}
+  |                        `- note: in call to function 'compactMap'
+3 | 
+error: fatalError

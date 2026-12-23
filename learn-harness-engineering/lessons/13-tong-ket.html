@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 13 · Tổng kết: chẩn đoán và kê đơn harness</title>
+<link rel="stylesheet" href="../assets/css/course.css">
+<link rel="icon" href="../assets/favicon.png" sizes="128x128" type="image/png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-course="learn-harness-engineering" data-lesson="13">
+<header class="page-head">
+  <a class="crumb" href="../index.html">← Mục lục</a>
+  <div class="kicker">Bài 13 · ⏱ 30' <span class="optional-tag">(+10' bài tập tuỳ chọn)</span></div>
+  <h1>Tổng kết: chẩn đoán và kê đơn harness</h1>
+  <ul class="objectives">
+    <li>🎯 Sau bài này bạn có thể kê đơn harness cho một tình huống agent làm hỏng: chọn đúng subsystem, artifact nhỏ nhất và lệnh verify.</li>
+    <li>🎯 Sau bài này bạn có thể lập lịch duy trì harness hằng tháng cho repo iOS của bạn: audit theo 5 subsystem và tắt thử một component.</li>
+    <li>🎯 Sau bài này bạn có thể quyết định khi nào dừng ở harness, khi nào lên loop, khi nào mới đáng vẽ graph.</li>
+  </ul>
+  <nav class="journey" aria-label="Lộ trình">
+    <a href="01-model-manh-van-hong.html" data-lesson="01">01</a>
+    <a href="02-thi-nghiem-prompt-vs-harness.html" data-lesson="02">02</a>
+    <a href="03-repo-la-nguon-su-that.html" data-lesson="03">03</a>
+    <a href="04-noi-cac-phien.html" data-lesson="04">04</a>
+    <a href="05-mot-feature-mot-luc.html" data-lesson="05">05</a>
+    <a href="06-dung-tin-xong-roi.html" data-lesson="06">06</a>
+    <a href="07-quan-sat-va-ban-giao-sach.html" data-lesson="07">07</a>
+    <a href="08-capstone-harness-day-du.html" data-lesson="08">08</a>
+    <a href="09-loop-engineering.html" data-lesson="09">09</a>
+    <a href="10-graph-engineering.html" data-lesson="10">10</a>
+    <a href="11-harness-claude-code-codex.html" data-lesson="11">11</a>
+    <a href="12-harness-cho-repo-ios.html" data-lesson="12">12</a>
+    <a href="13-tong-ket.html" data-lesson="13">13</a>
+  </nav>
+</header>
+
+<main>
+  <h2>🖼 Bức tranh lớn</h2>
+  <figure>
+    <pre class="mermaid">
+mindmap
+  root((Harness engineering))
+    Thấy vấn đề
+      01 · 5 subsystem
+      02 · prompt trần vs harness
+    Dựng harness
+      03 · repo là nguồn sự thật
+      04 · nối các phiên
+      05 · một feature một lúc
+      06 · verify 3 lớp
+    Lắp ráp
+      07 · quan sát, bàn giao sạch
+      08 · capstone, ablation
+    Ra ngoài vòng lặp
+      09 · loop
+      10 · graph
+    Việc thật
+      11 · Claude Code và Codex
+      12 · repo iOS
+    </pre>
+    <figcaption>Cả khoá trên một hình. Bài này không thêm khái niệm mới, chỉ luyện cách dùng 12 bài trước để chẩn đoán và kê đơn.</figcaption>
+  </figure>
+  <p>Bạn đã đi từ "agent báo xong mà app hỏng" tới một harness đầy đủ trên app Electron, một vòng maker-checker và một harness trên repo iOS. Kỹ năng cần mang theo sau khoá học không phải là thuộc tên file. Đó là phản xạ: thấy triệu chứng thì quy về subsystem, thêm artifact nhỏ nhất, kiểm bằng lệnh, rồi định kỳ gỡ bỏ thứ không còn cần.</p>
+
+  <h2>💡 Ý chính</h2>
+  <div class="idea">
+    <h3>Kê đơn harness: artifact nhỏ nhất cho đúng bệnh</h3>
+    <figure>
+      <pre class="mermaid">
+flowchart LR
+  A["Triệu chứng<br/>trong lần chạy"] --> B["Quy về 1 subsystem"]
+  B --> C["Thêm artifact<br/>nhỏ nhất"]
+  C --> D["Gắn lệnh verify"]
+  D --> E["Chạy lại cùng task"]
+  E -->|"vẫn lỗi"| B
+  E -->|"hết lỗi"| F["Ghi vào quality-document"]
+      </pre>
+      <figcaption>Quy trình kê đơn. Đây là diagnostic loop của bài 01, thêm bước chọn artifact theo bảng Method Map của repo.</figcaption>
+    </figure>
+    <p class="analogy">Bác sĩ giỏi khám triệu chứng, chẩn đoán đúng cơ quan, kê một thuốc liều thấp nhất rồi hẹn tái khám, không kê mười thuốc "cho chắc". Triệu chứng ứng với lỗi agent, cơ quan ứng với subsystem, thuốc ứng với artifact, tái khám ứng với chạy lại cùng task. Ví dụ hụt: thuốc không thử "tắt đi" được, còn artifact thì tắt thử được.</p>
+    <p class="define">Kê đơn harness là chọn artifact nhỏ nhất xử lý trực tiếp lỗi đang thấy, thay vì dồn thêm chữ vào một file hướng dẫn chung.</p>
+    <div class="table-wrap">
+      <table>
+        <tr><th>Lỗi hay gặp (Method Map)</th><th>Trông như thế nào</th><th>Đơn thuốc đầu tiên</th><th>Artifact</th><th>Bài</th></tr>
+        <tr><td>Cold-start confusion</td><td>Phiên mới mất phần lớn thời gian đi tìm lại cách chạy và đang làm tới đâu</td><td>Biến repo thành nguồn sự thật</td><td><code>claude-progress.md</code></td><td>03, 04</td></tr>
+        <tr><td>Scope sprawl</td><td>Mở nhiều feature, không cái nào xong gọn</td><td>Giới hạn phạm vi đang làm</td><td><code>feature_list.json</code></td><td>05</td></tr>
+        <tr><td>Premature completion</td><td>Báo xong sau khi sửa code, trước khi có bằng chứng chạy được</td><td>Buộc "xong" vào evidence</td><td><code>clean-state-checklist.md</code></td><td>06, 07</td></tr>
+        <tr><td>Fragile startup</td><td>Phiên nào cũng phải học lại cách khởi động project</td><td>Chuẩn hoá setup và verify</td><td><code>init.sh</code></td><td>02, 04</td></tr>
+        <tr><td>Weak handoff</td><td>Phiên sau không biết cái gì đã verify, cái gì hỏng, làm gì tiếp</td><td>Kết phiên bằng handoff rõ ràng</td><td><code>session-handoff.md</code></td><td>04, 07</td></tr>
+        <tr><td>Subjective review</td><td>Chất lượng review tuỳ cảm hứng hoặc trí nhớ</td><td>Chấm theo hạng mục cố định</td><td><code>evaluator-rubric.md</code></td><td>06, 07</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="idea">
+    <h3>Mỗi component là một giả định, nên harness cũng phải bảo trì</h3>
+    <figure>
+      <pre class="mermaid">
+flowchart LR
+  A["Mỗi tháng chọn<br/>1 component"] --> B["Tắt nó đi"]
+  B --> C["Chạy lại cùng<br/>bộ task"]
+  C --> D{"Kết quả tụt?"}
+  D -->|"Có"| E["Giữ lại"]
+  D -->|"Không"| F["Đọc lại các lần lỗi<br/>rồi mới quyết định bỏ"]
+  E --> G["Ghi vào quality-document"]
+  F --> G
+      </pre>
+      <figcaption>Vòng harness simplification của bài 07–08. Nhánh "Không" vẫn cần đọc lại các lần lỗi, vì ablation chỉ là bằng chứng phụ (bài 01).</figcaption>
+    </figure>
+    <p class="analogy">Tủ thuốc gia đình cần dọn định kỳ: thuốc hết hạn thì bỏ, thuốc cả nhà vẫn dùng thì giữ, thuốc mới cho bệnh mới thì thêm. Không dọn thì tủ đầy chai lọ không ai dám dùng. AGENTS.md không được dọn cũng thành "nghĩa địa rule cũ" như bài OpenAI mô tả.</p>
+    <p class="define">Harness simplification là định kỳ tắt thử từng component để kiểm giả định mà nó mã hoá còn đúng không, vì model mạnh lên thì có component hết cần (Anthropic bỏ sprint khi dùng Opus 4.6 nhưng vẫn giữ evaluator).</p>
+  </div>
+
+  <div class="idea">
+    <h3>Ba bậc: harness → loop → graph</h3>
+    <figure>
+      <svg viewBox="0 0 720 300" role="img" aria-labelledby="t13-stairs">
+        <title id="t13-stairs">Ba bậc thang: harness là nền, loop khi bạn đang làm người gõ prompt, graph khi đạt ít nhất 3 trên 5 tiêu chí</title>
+        <rect x="20" y="200" width="220" height="84" rx="12" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="2"/>
+        <text x="130" y="230" text-anchor="middle" font-size="16" font-weight="700" fill="currentColor">Harness</text>
+        <text x="130" y="252" text-anchor="middle" font-size="12" fill="currentColor">luôn cần: là nền</text>
+        <text x="130" y="270" text-anchor="middle" font-size="11" fill="var(--muted)">bài 01–08, 11–12</text>
+        <rect x="250" y="120" width="220" height="164" rx="12" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+        <text x="360" y="150" text-anchor="middle" font-size="16" font-weight="700" fill="currentColor">Loop</text>
+        <text x="360" y="172" text-anchor="middle" font-size="12" fill="currentColor">khi bạn đang gõ prompt</text>
+        <text x="360" y="190" text-anchor="middle" font-size="12" fill="currentColor">lặp đi lặp lại</text>
+        <text x="360" y="212" text-anchor="middle" font-size="11" fill="var(--muted)">bài 09</text>
+        <rect x="480" y="40" width="220" height="244" rx="12" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="2"/>
+        <text x="590" y="70" text-anchor="middle" font-size="16" font-weight="700" fill="currentColor">Graph</text>
+        <text x="590" y="92" text-anchor="middle" font-size="12" fill="currentColor">khi đạt ≥ 3/5 tiêu chí</text>
+        <text x="590" y="112" text-anchor="middle" font-size="12" fill="currentColor">và lợi ích phối hợp</text>
+        <text x="590" y="130" text-anchor="middle" font-size="12" fill="currentColor">lớn hơn orchestration tax</text>
+        <text x="590" y="152" text-anchor="middle" font-size="11" fill="var(--muted)">bài 10</text>
+      </svg>
+      <figcaption>Bậc trên đứng trên bậc dưới. Loop chạy trên một harness hỏng chỉ làm hỏng nhanh hơn.</figcaption>
+    </figure>
+    <p class="analogy">Quán ăn nhỏ: harness là bếp đủ đồ và công thức chuẩn; loop là thuê người giao hàng chạy theo lịch; graph là bếp trung tâm nhiều trạm có người điều phối, chỉ đáng khi đơn đủ nhiều vì phí điều phối là có thật. Ví dụ hụt: quán mở rộng rồi khó thu nhỏ, còn graph gỡ về loop được.</p>
+    <p class="define">Harness là nền bắt buộc; loop khi bạn đang làm "người gõ prompt"; graph khi việc đạt ít nhất 3/5 tiêu chí của bài 10.</p>
+  </div>
+
+  <h2>🧰 Chuẩn bị</h2>
+  <ul class="checklist">
+    <li><label><input type="checkbox"> Bài 08 xong: <code>~/HarnessLab/p06</code> có <code>bash init.sh</code> pass.</label></li>
+    <li><label><input type="checkbox"> Bài 12 xong: repo iOS đã có harness tối thiểu.</label></li>
+    <li><label><input type="checkbox"> Mở sẵn <code>PROGRESS.md</code> để xem các câu từng sai.</label></li>
+  </ul>
+
+  <h2>🛠 Thực hành <span class="optional-tag">~15'</span></h2>
+  <ol class="steps">
+    <li>
+      <h3>Kê đơn cho 5 ca bệnh</h3>
+      <div class="callout">📝 Với mỗi ca, viết 3 dòng: subsystem bị hở, artifact nhỏ nhất, và lệnh hoặc tiêu chí verify. Tình huống là minh hoạ, đặt trong một repo iOS.</div>
+      <div class="table-wrap">
+        <table>
+          <tr><th>Ca</th><th>Triệu chứng</th></tr>
+          <tr><td>A</td><td>Mỗi phiên mới, agent mất khoảng 15 phút đọc lại code mới biết đang làm dở màn hình nào.</td></tr>
+          <tr><td>B</td><td>Agent được giao sửa bug login, tiện tay refactor cả <code>NetworkLayer</code>; cuối buổi có 3 thay đổi dở dang.</td></tr>
+          <tr><td>C</td><td>Agent báo xong màn hình Settings. Build pass, nhưng app crash ngay khi mở màn hình đó.</td></tr>
+          <tr><td>D</td><td>Lần review nào bạn cũng phải nhắc "View không được gọi API trực tiếp".</td></tr>
+          <tr><td>E</td><td>Một buổi bạn gõ "chạy test lại đi, sửa tiếp" tới 12 lần cho cùng một task.</td></tr>
+        </table>
+      </div>
+      <details class="exercise"><summary>🔑 Câu trả lời mẫu</summary>
+        <div class="table-wrap"><table>
+          <tr><th>Ca</th><th>Subsystem</th><th>Artifact nhỏ nhất</th><th>Verify</th></tr>
+          <tr><td>A</td><td>State</td><td><code>claude-progress.md</code> + <code>session-handoff.md</code>, AGENTS.md bảo đọc hai file này đầu phiên</td><td>Phiên mới trả lời được câu "đang ở đâu" của Fresh Session Test trong 5 phút (bài 03, 04)</td></tr>
+          <tr><td>B</td><td>Instructions + State (scope)</td><td><code>feature_list.json</code> với đúng 1 feature <code>in_progress</code>, rule WIP=1 trong AGENTS.md</td><td><code>git diff --stat</code> chỉ chạm file của feature đang làm (bài 05)</td></tr>
+          <tr><td>C</td><td>Feedback</td><td>Thêm lớp runtime vào Definition of Done: một UI test hoặc launch test mở màn hình Settings; <code>clean-state-checklist.md</code></td><td>Test đó chạy trong <code>init.sh</code>; evidence ghi vào feature list (bài 06)</td></tr>
+          <tr><td>D</td><td>Feedback</td><td>Biến comment review lặp lại thành rule chạy được (script grep hoặc lint rule tuỳ chỉnh), error message nói rõ sai gì, vì sao, sửa thế nào</td><td>Rule chạy trong <code>init.sh</code>, fail khi View import tầng network (bài 06)</td></tr>
+          <tr><td>E</td><td>Bạn đang là "người gõ prompt": lên loop</td><td><code>goal.md</code> có acceptance criteria và stop conditions, rồi chạy goal loop hoặc maker-checker</td><td>Số lần bạn can thiệp giảm; loop dừng đúng điều kiện (bài 09)</td></tr>
+        </table></div>
+      </details>
+    </li>
+    <li>
+      <h3>Chạy audit của repo gốc lên capstone của bạn</h3>
+      <p>Script <code>audit-harness.sh</code> rà 5 subsystem bằng grep. Dùng nó như một lượt soi lại, không phải cổng pass/fail tuyệt đối.</p>
+      <pre><code>bash ~/HarnessLab/lhe/tools/audit-harness.sh ~/HarnessLab/p06; echo "exit code: $?"</code></pre>
+      <p class="expect">→ Kết quả mong đợi: danh sách <code>[PASS]</code>/<code>[FAIL]</code>/<code>[WARN]</code> theo từng subsystem, exit 0 nếu mọi mục CRITICAL pass, exit 1 nếu có mục CRITICAL fail. Script đòi file <code>PROGRESS.md</code> ở gốc repo trong khi khoá dùng <code>claude-progress.md</code>, nên mục đó nhiều khả năng FAIL <span class="verify">[Cần xác minh]</span>. Chia các FAIL thành hai nhóm: lỗ thật của harness, và lệch quy ước đặt tên.</p>
+    </li>
+    <li>
+      <h3>Lập lịch duy trì harness cho repo iOS</h3>
+      <p>Viết vào cuối <code>AGENTS.md</code> hoặc <code>docs/</code> của repo iOS một lịch ngắn: mỗi tháng làm gì, ai làm, ghi kết quả ở đâu.</p>
+      <details class="exercise"><summary>🔑 Câu trả lời mẫu</summary>
+        <pre><code>## Harness maintenance (mỗi tháng, ngày làm việc đầu tiên)
+1. Rà 5 subsystem: AGENTS.md còn đúng lệnh build/test? init.sh còn pass?
+   feature_list.json có feature nào in_progress quá 1 tuần?
+2. Rule trong AGENTS.md: rule nào đã quá điều kiện hết hạn thì xoá.
+3. Tắt thử 1 component (luân phiên), chạy lại 2–3 task mẫu, so sánh.
+4. Ghi kết quả vào quality-document.md ở gốc repo, như bài 08 (ngày, component, kết luận).
+5. Comment review lặp lại ≥ 2 lần trong tháng → đề xuất thành rule tự động.</code></pre>
+      </details>
+    </li>
+  </ol>
+
+  <h2>✅ Kết quả mong đợi</h2>
+  <figure>
+    <pre class="mermaid">
+flowchart LR
+  A["5 ca đã kê đơn"] --> D["Bạn tự chẩn đoán<br/>được lỗi agent"]
+  B["Audit p06:<br/>FAIL đã phân loại"] --> D
+  C["Lịch duy trì<br/>trong repo iOS"] --> E["Harness không mục"]
+    </pre>
+    <figcaption>Ba sản phẩm của bài tổng kết. Lịch duy trì là thứ duy nhất bạn mang theo vào công việc hằng ngày.</figcaption>
+  </figure>
+  <div class="callout ok">✅ Xong khoá khi: kê đơn xong 5 ca (so với câu trả lời mẫu), audit p06 đã phân loại FAIL, lịch duy trì đã nằm trong repo iOS, và quiz dưới đây đạt từ 9/12 trở lên.</div>
+
+  <h2>🧯 Lỗi hay gặp</h2>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Triệu chứng</th><th>Nguyên nhân</th><th>Cách sửa</th></tr>
+      <tr><td>AGENTS.md lại phình về 500 dòng sau vài tháng</td><td>Mỗi lỗi mới đều được vá bằng một câu chữ thêm vào file chung</td><td>Kê đơn bằng artifact hoặc check chạy được; rule nào cũng có điều kiện hết hạn</td></tr>
+      <tr><td>Bỏ một component vì ablation không thấy tụt, tuần sau lỗi cũ quay lại</td><td>Bộ task ablation không chạm tới tình huống component đó xử lý</td><td>Đọc lại failure record trước khi bỏ; giữ bộ task đa dạng</td></tr>
+      <tr><td>Dựng loop hoặc graph khi harness còn hở</td><td>Nghĩ tự động hoá sẽ bù được thiếu verify</td><td>Harness trước: <code>init.sh</code> pass, Definition of Done kiểm được, rồi mới lên loop</td></tr>
+      <tr><td>Coi <code>audit-harness.sh</code> pass là harness tốt</td><td>Script chấm theo tên file và regex, không chấm nội dung</td><td>Dùng audit như checklist; bằng chứng thật là agent làm xong task với evidence</td></tr>
+    </table>
+  </div>
+
+  <h2>🧠 Tự kiểm tra <span class="quiz-score"></span></h2>
+  <div class="quiz" data-qid="13-q1">
+    <p class="q">Bạn làm thí nghiệm "prompt trần vs harness tối thiểu" bằng hai git branch trong cùng một repo. Vấn đề là gì?</p>
+    <button class="opt">Không sao, branch đã tách code của hai lần chạy</button>
+    <button class="opt" data-correct="true">Agent ở lần chạy prompt trần vẫn có thể thấy file harness qua git, làm nhiễu thí nghiệm; nên dùng hai thư mục riêng</button>
+    <button class="opt">Phải dùng hai model khác nhau thì mới so sánh được</button>
+    <div class="explain">README của Project 01 yêu cầu hai thư mục riêng chính vì lý do này: agent đọc được lịch sử git và các branch khác. Mục tiêu thí nghiệm là giữ nguyên model và đổi harness, nên đổi model là đi ngược thiết kế.</div>
+  </div>
+  <div class="quiz" data-qid="13-q2">
+    <p class="q">AGENTS.md của bạn dài 600 dòng; một rule quan trọng nằm ở dòng 300 và agent hay bỏ qua. Theo khoá học, sửa thế nào?</p>
+    <button class="opt">Viết rule đó bằng chữ in hoa, thêm chữ IMPORTANT</button>
+    <button class="opt">Tách thành 6 file AGENTS khác nhau ở gốc repo</button>
+    <button class="opt" data-correct="true">Rút AGENTS.md còn khoảng 100 dòng làm mục lục, đẩy chi tiết sang docs/, đặt rule cứng ở đầu hoặc cuối file</button>
+    <div class="explain">Bài 03: file dài gây "lost in the middle" và khiến mọi thứ đều "quan trọng". Viết in hoa không giải quyết chuyện file quá dài. Nhiều file ngang hàng ở gốc lại làm mất "cửa vào" duy nhất. Cách đúng là một entry file ngắn trỏ tới tài liệu đọc khi cần.</div>
+  </div>
+  <div class="quiz" data-qid="13-q3">
+    <p class="q">Theo bài Anthropic về long-running agents, initializer agent khác coding agent ở đâu?</p>
+    <button class="opt">Initializer dùng model mạnh hơn</button>
+    <button class="opt">Initializer có bộ tool riêng để cài đặt</button>
+    <button class="opt" data-correct="true">Chỉ khác ở prompt ban đầu; system prompt, tool và harness giống hệt nhau</button>
+    <button class="opt">Initializer viết feature, coding agent chỉ chạy test</button>
+    <div class="explain">Bài gốc ghi rõ hai agent chỉ khác initial user prompt. Initializer dựng môi trường (init.sh, progress file, feature list, commit đầu), coding agent làm từng feature. Hiểu lầm "khác model, khác tool" rất phổ biến vì cái tên nghe như hai sản phẩm khác nhau.</div>
+  </div>
+  <div class="quiz" data-qid="13-q4">
+    <p class="q">Agent sửa xong code rồi tự đổi feature trong <code>feature_list.json</code> sang <code>passing</code>. Theo pass-state gating, điều này sai ở đâu?</p>
+    <button class="opt" data-correct="true">Chỉ được chuyển sang passing khi lệnh verification của feature đã chạy pass và evidence được ghi lại</button>
+    <button class="opt">Không sai, agent hiểu code của nó nhất</button>
+    <button class="opt">Sai vì chỉ con người mới được sửa file JSON</button>
+    <div class="explain">Bài 05: "passing" là cổng một chiều, mở bằng kết quả verify chứ không bằng lời tuyên bố. Lựa chọn "chỉ con người được sửa" nghe an toàn nhưng không phải nguyên tắc: agent được cập nhật trạng thái, miễn là có evidence từ lệnh verify.</div>
+  </div>
+  <div class="quiz" data-qid="13-q5">
+    <p class="q">Toàn bộ unit test pass, nhưng import một file lớn thì hỏng ở chỗ nối giữa renderer và service. Lớp kiểm tra nào bắt được loại lỗi này?</p>
+    <button class="opt">Thêm unit test cho từng service</button>
+    <button class="opt" data-correct="true">Chạy end-to-end cả luồng import → index → hỏi đáp</button>
+    <button class="opt">Bật TypeScript strict mode</button>
+    <div class="explain">Bài 06: lỗi ở ranh giới component (định dạng đường dẫn, IPC, vòng đời tài nguyên) nằm giữa các mảnh mà unit test kiểm riêng lẻ. Strict mode bắt lỗi kiểu, không bắt lỗi hành vi lúc chạy.</div>
+  </div>
+  <div class="quiz" data-qid="13-q6">
+    <p class="q">Vì sao nên tách evaluator khỏi generator thay vì để agent tự review?</p>
+    <button class="opt">Để chạy nhanh hơn nhờ song song</button>
+    <button class="opt">Vì generator không có quyền chạy test</button>
+    <button class="opt" data-correct="true">Agent có xu hướng tự khen việc mình làm; một evaluator riêng dễ chỉnh cho khắt khe hơn</button>
+    <div class="explain">Self-evaluation bias là lý do chính (bài 06, theo Anthropic). Evaluator vẫn là LLM nên vẫn có thiên vị, nhưng chỉnh một evaluator khắt khe dễ hơn nhiều so với bắt generator tự phê bình. Hai lựa chọn còn lại không phải lý do: generator vẫn chạy được test.</div>
+  </div>
+  <div class="quiz" data-qid="13-q7">
+    <p class="q">Điều nào KHÔNG thuộc 5 điều kiện clean state cuối phiên?</p>
+    <button class="opt">Build pass</button>
+    <button class="opt">Tiến độ đã được ghi lại</button>
+    <button class="opt" data-correct="true">Mọi feature trong danh sách đều đã passing</button>
+    <button class="opt">Đường khởi động project vẫn chạy được</button>
+    <div class="explain">Clean state nghĩa là phiên sau nhận được một repo lành để làm tiếp: build pass, test pass, progress đã ghi, không còn artifact thừa, khởi động được. Không đòi mọi feature xong. Ép "xong hết" mới được dừng chính là áp lực dẫn tới premature completion.</div>
+  </div>
+  <div class="quiz" data-qid="13-q8">
+    <p class="q">Trong capstone, bạn tắt <code>init.sh</code> và chạy lại <code>scripts/benchmark.sh</code> (bản đã sửa cho chạy được ở bài 09), kết quả không đổi. Kết luận nào đúng?</p>
+    <button class="opt">init.sh vô dụng, xoá đi</button>
+    <button class="opt" data-correct="true">Chưa kết luận được: benchmark.sh của repo chỉ mô phỏng, không chạy app hay agent thật; phải chạy cùng task thật và đọc failure record</button>
+    <button class="opt">Benchmark sai, bỏ luôn bước ablation</button>
+    <div class="explain">Bài 08: script benchmark của Project 06 chỉ chép file và ước lượng, không gọi service thật, nên không đo được tác dụng của init.sh. Ablation đúng nghĩa là cho agent làm lại cùng task khi thiếu component đó. Bỏ hẳn ablation là đi quá xa theo hướng ngược lại.</div>
+  </div>
+  <div class="quiz" data-qid="13-q9">
+    <p class="q">Bạn muốn "theo dõi CI mỗi 30 phút, đỏ thì báo". Loại loop nào hợp?</p>
+    <button class="opt" data-correct="true">Time-based loop (chạy theo lịch), vì việc này không có điểm kết thúc</button>
+    <button class="opt">Goal loop, vì có tiêu chí "CI xanh"</button>
+    <button class="opt">Turn-based: tự hỏi agent mỗi lần nhớ ra</button>
+    <div class="explain">Bài 09 cho phép thử một câu: "việc này có điểm kết thúc không?". Theo dõi thì không có điểm kết thúc nên dùng loop theo lịch. Goal loop dành cho việc dừng được khi đạt tiêu chí. Nhầm hai loại này dẫn tới lỗi điển hình bài nhắc: dùng loop theo lịch cho việc "implement tiếp".</div>
+  </div>
+  <div class="quiz" data-qid="13-q10">
+    <p class="q">Workflow của bạn có 9 bước chạy nối tiếp, bước nào cũng phụ thuộc bước trước, không rẽ nhánh, không rollback. Có nên vẽ thành graph không?</p>
+    <button class="opt">Có, vì 9 bước là phức tạp</button>
+    <button class="opt">Có, graph luôn tốt hơn loop</button>
+    <button class="opt" data-correct="true">Chưa nên: nhiều bước không có nghĩa là phức tạp; cần đạt ít nhất 3/5 tiêu chí như có đơn vị độc lập, có rẽ nhánh hoặc rollback</button>
+    <div class="explain">Bài 10 nhấn mạnh "complex" không có nghĩa là "nhiều bước". Không có đơn vị chạy độc lập, không rẽ nhánh, không rollback thì vẽ graph chỉ thêm orchestration tax. Một loop có goal và verify là đủ.</div>
+  </div>
+  <div class="quiz" data-qid="13-q11">
+    <p class="q">Muốn Claude Code luôn chạy type check ngay sau mỗi lần sửa file, theo phần Harness designs bạn dùng loại hook nào?</p>
+    <button class="opt">Stop</button>
+    <button class="opt" data-correct="true">PostToolUse</button>
+    <button class="opt">PreToolUse</button>
+    <div class="explain">PostToolUse chạy sau khi một tool (như sửa file) chạy xong, hợp để ép check ngay. Stop chạy lúc agent định dừng, hợp để chặn tuyên bố xong sớm. PreToolUse chạy trước khi tool chạy, hợp để chặn thao tác nguy hiểm. Cú pháp cấu hình xem bài 11.</div>
+  </div>
+  <div class="quiz" data-qid="13-q12">
+    <p class="q">Dùng <code>harness-creator</code> của repo cho một repo iOS, bạn cần lưu ý gì?</p>
+    <button class="opt">Không cần gì, script tự nhận dạng Xcode project</button>
+    <button class="opt">Phải chuyển repo sang Swift Package trước</button>
+    <button class="opt" data-correct="true">Script không tự nhận Swift/Xcode, nên phải truyền lệnh verify (vd xcodebuild test) qua <code>--commands</code></button>
+    <div class="explain">harness-creator nhận dạng npm, Python, Go, Rust, Maven, Gradle, .NET nhưng không có Swift/Xcode (bài 12). Không cần đổi cấu trúc repo; chỉ cần nói cho script biết lệnh verify thật. Nhớ thêm: script tách <code>--commands</code> theo dấu phẩy, nên destination viết dạng <code>id=&lt;UDID&gt;</code> thay vì <code>platform=…,name=…</code>.</div>
+  </div>
+
+  <h2>📝 Nhớ 3 ý</h2>
+  <ol class="recap">
+    <li>Kê đơn harness là chọn artifact nhỏ nhất xử lý trực tiếp lỗi đang thấy, không dồn thêm chữ vào AGENTS.md.</li>
+    <li>Mỗi component của harness là một giả định; định kỳ tắt thử từng cái, đọc lại failure record, rồi mới quyết định giữ hay bỏ.</li>
+    <li>Harness là nền; chỉ lên loop khi bạn đang làm người gõ prompt, và chỉ vẽ graph khi việc đạt ít nhất 3/5 tiêu chí.</li>
+  </ol>
+
+  <h2>🏋️ Bài tập mở rộng <span class="optional-tag">tuỳ chọn · ~10'</span></h2>
+  <p><strong>Nhiệm vụ:</strong> viết "đơn thuốc harness" một trang cho team: 3 lỗi agent lặp lại nhiều nhất trong repo của team, mỗi lỗi kèm subsystem, artifact, lệnh verify, người phụ trách, ngày xem lại. <strong>Xong khi:</strong> có bảng 3 dòng gửi được cho team.</p>
+  <details class="hint"><summary>💡 Gợi ý 1</summary><p>Lấy lỗi từ PR review gần đây: comment nào bạn đã viết từ hai lần trở lên?</p></details>
+  <details class="hint"><summary>💡 Gợi ý 2</summary><p>Mỗi dòng phải có một lệnh verify chạy được. Dòng nào chỉ có "nhắc agent cẩn thận hơn" là chưa phải đơn thuốc.</p></details>
+  <details class="exercise"><summary>🔑 Lời giải</summary>
+    <div class="table-wrap"><table>
+      <tr><th>Lỗi</th><th>Subsystem</th><th>Artifact</th><th>Verify</th><th>Phụ trách · xem lại</th></tr>
+      <tr><td>Agent quên chạy test của module đã sửa</td><td>Feedback</td><td>Definition of Done trong AGENTS.md + <code>init.sh</code> chạy <code>xcodebuild test</code></td><td><code>bash init.sh</code> exit 0</td><td>Tech lead · đầu tháng</td></tr>
+      <tr><td>Phiên mới hỏi lại "đang làm gì"</td><td>State</td><td><code>claude-progress.md</code> + <code>session-handoff.md</code></td><td>Fresh Session Test dưới 5 phút</td><td>Người giao task · mỗi sprint</td></tr>
+      <tr><td>View gọi thẳng API client</td><td>Feedback</td><td>Script grep hoặc lint rule kèm error message what/why/fix</td><td>Rule fail khi có vi phạm, chạy trong <code>init.sh</code></td><td>iOS lead · đầu tháng</td></tr>
+    </table></div>
+  </details>
+
+  <h2>📚 Nguồn</h2>
+  <ul>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/blob/main/docs/en/resources/reference/method-map.md">Method Map (resources/reference)</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/blob/main/tools/audit-harness.sh">tools/audit-harness.sh</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/docs/en/lectures/lecture-12-why-every-session-must-leave-a-clean-state">Lecture 12: clean state và harness simplification</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/docs/en/lectures/lecture-14-graph-engineering">Lecture 14: Graph engineering</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://www.anthropic.com/engineering/harness-design-long-running-apps">Anthropic: Harness design for long-running application development</a> (2026-03-24, kiểm tra 2026-11-15)</li>
+    <li><a href="https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents">Anthropic: Effective harnesses for long-running agents</a> (2025-11-26, kiểm tra 2026-11-15)</li>
+    <li><a href="https://openai.com/index/harness-engineering/">OpenAI: Harness engineering: leveraging Codex in an agent-first world</a> (2026-02-11, kiểm tra 2026-11-15)</li>
+  </ul>
+</main>
+
+<footer class="page-foot">
+  <nav class="lesson-nav">
+    <a href="12-harness-cho-repo-ios.html">← Bài trước</a>
+    <span class="lesson-actions">
+      <button class="btn copy-results" type="button">📋 Copy kết quả bài này</button>
+      <button class="complete-btn" type="button">Đánh dấu hoàn thành bài</button>
+    </span>
+  </nav>
+</footer>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script src="../assets/js/course.js"></script>
+</body>
+</html>

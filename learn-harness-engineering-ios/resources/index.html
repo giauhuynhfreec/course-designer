@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tài nguyên · Harness Engineering cho iOS Developer</title>
+<link rel="stylesheet" href="../assets/css/course.css">
+<link rel="icon" href="../assets/favicon.png" sizes="128x128" type="image/png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<header class="page-head">
+  <a class="crumb" href="../index.html">← Mục lục</a>
+  <h1>Tài nguyên</h1>
+  <p>Bộ file dùng lại cho repo iOS và các bài thực hành tự chọn để áp dụng vào dự án production.</p>
+  <nav class="journey" aria-label="Tài nguyên">
+    <a href="#starter-kit">iOS Starter Kit</a>
+    <a href="#production">Bài tập production</a>
+    <a href="../advanced/index.html">Lab Codex nâng cao →</a>
+  </nav>
+</header>
+<main>
+  <section aria-labelledby="starter-kit">
+    <h2 id="starter-kit">iOS Starter Kit</h2>
+    <p>Sao chép thư mục <code>resources/starter-kit</code> từ repo khóa học. Thử thêm một quy tắc vào <code>AGENTS.md</code>, thấy audit báo lỗi rồi xác nhận lại từ clone mới. Lab dùng Git và Bash, mất khoảng 15 phút.</p>
+    <p><a class="btn" href="starter-kit/README.md">Mở hướng dẫn và lab</a></p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">File</th><th scope="col">Dùng để</th></tr></thead>
+        <tbody>
+          <tr><td><a href="starter-kit/AGENTS.md">AGENTS.md</a> · <a href="starter-kit/CLAUDE.md">CLAUDE.md</a> · <a href="starter-kit/initializer-prompt.md">Prompt khởi tạo</a></td><td>Codex đọc chỉ dẫn chung trong AGENTS.md. Claude Code đọc cùng chỉ dẫn qua CLAUDE.md.</td></tr>
+          <tr><td><a href="starter-kit/harness/config.sh">config.sh</a> · <a href="starter-kit/harness/init.sh">init.sh</a></td><td>Chọn project hoặc workspace, scheme và test. Kiểm đầu vào trước khi sửa.</td></tr>
+          <tr><td><a href="starter-kit/harness/verify.sh">verify.sh</a> · <a href="starter-kit/harness/audit.sh">audit.sh</a></td><td>Chạy phép kiểm, lưu artifact theo lượt và kiểm tham chiếu evidence.</td></tr>
+          <tr><td><a href="starter-kit/harness/features.tsv">Feature list</a> · <a href="starter-kit/harness/evidence/feature.md">Mẫu evidence</a></td><td>Gắn trạng thái <code>passing</code> với bản ghi test và commit đã kiểm.</td></tr>
+          <tr><td><a href="starter-kit/harness/handoff.md">Mẫu handoff</a> · <a href="starter-kit/harness/quality.md">Checklist kiểm và bàn giao</a></td><td>Giúp phiên kế thấy ngay phép kiểm đã chạy và lệnh tiếp theo.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="callout"><strong>Chọn phạm vi kiểm.</strong> <code>mode docs</code> kiểm cấu trúc harness và diff. <code>mode ios</code> chạy test action trên Simulator đã chọn và kiểm số test pass trong <code>.xcresult</code>.</p>
+  </section>
+
+  <section aria-labelledby="production">
+    <h2 id="production">Bài tập production</h2>
+    <p>Mỗi bài là một lab độc lập. Thay đường dẫn, scheme và test ID ví dụ bằng giá trị trong repo bạn chọn.</p>
+
+    <details class="exercise" id="simulator-state">
+      <summary>Simulator state và XCUITest flaky</summary>
+      <p>Chọn một test có thể bị ảnh hưởng bởi fixture, dữ liệu lưu từ lần trước hoặc quyền truy cập. Chạy trên cùng một Simulator dành riêng cho lab và so kết quả trước và sau khi chuẩn hóa state.</p>
+      <ol>
+        <li>Chọn UUID của Simulator dành riêng cho lab từ <code>xcrun simctl list devices available</code>. Nếu cần tạo mới, xem <code>xcrun simctl help create</code>. Boot và chờ sẵn sàng bằng <code>xcrun simctl bootstatus "$sim_udid" -b</code>.</li>
+        <li>Chạy khối lệnh bên dưới với một test cụ thể. Đọc số lần chạy, assertion lỗi đầu tiên và screenshot trong <code>.xcresult</code>.</li>
+        <li>Kiểm soát một nguyên nhân nghi ngờ. Với state của app, dùng launch argument dành riêng cho test để seed fixture và reset đúng store được dùng, chẳng hạn UserDefaults, SwiftData hoặc Keychain test. Với quyền Photos, chạy <code>xcrun simctl privacy "$sim_udid" reset photos "$bundle_id"</code> nếu cần quan sát prompt thật, hoặc <code>grant photos</code> với cùng UUID và bundle ID để cố định quyền trong ca kiểm tính năng. Trong ca đợi UI cập nhật, chờ điều kiện quan sát được như element xuất hiện.</li>
+        <li>Chạy lại với cùng số lượt và đọc hai result bundle. Ghi giả thuyết, state bạn đã cố định và số lượt pass/fail ở mỗi lần đo.</li>
+      </ol>
+      <pre><code>run_dir="$(mktemp -d "${TMPDIR:-/tmp}/ios-flake.XXXXXX")"
+xcodebuild -workspace App.xcworkspace -scheme App \
+  -destination "platform=iOS Simulator,id=$sim_udid" \
+  -parallel-testing-enabled NO \
+  -only-testing:AppUITests/FixtureTests/testOpensItem \
+  -test-iterations 5 -test-repetition-relaunch-enabled YES \
+  -derivedDataPath "$run_dir/DerivedData" \
+  -resultBundlePath "$run_dir/Tests.xcresult" test
+printf 'test exit=%s\n' "$?"
+xcrun xcresulttool get test-results summary --path "$run_dir/Tests.xcresult"</code></pre>
+      <p class="expect">Đạt khi bạn giải thích được mỗi phép đo đã kiểm soát state nào. Việc relaunch test runner và việc reset data của app là hai bước riêng. Với 5/5 pass, ghi đúng số lượt đã quan sát.</p>
+      <p><a href="https://developer.apple.com/documentation/xcode/running-tests-and-interpreting-results">Apple · Chạy lặp và đọc kết quả test</a></p>
+    </details>
+
+    <details class="exercise" id="release">
+      <summary>Đọc signing settings và kiểm Release cục bộ</summary>
+      <p>Chọn app và extension có trong scheme. Đọc cấu hình Release cho thiết bị iOS, rồi thử build Release cho Simulator với signing tắt. Dùng checkout đã có dependency cục bộ để thử bài mà không cần secrets. Kiểm Build Phases và chọn scheme có đường chạy local trước khi chạy build.</p>
+      <pre><code>xcodebuild -workspace App.xcworkspace -scheme App \
+  -configuration Release -destination 'generic/platform=iOS' \
+  -showBuildSettings
+
+run_dir="$(mktemp -d "${TMPDIR:-/tmp}/ios-release.XXXXXX")"
+xcodebuild -workspace App.xcworkspace -scheme App \
+  -configuration Release -destination 'generic/platform=iOS Simulator' \
+  -derivedDataPath "$run_dir/DerivedData" CODE_SIGNING_ALLOWED=NO build
+printf 'build exit=%s\n' "$?"</code></pre>
+      <ol>
+        <li>Trong settings của từng target, ghi cấu hình, <code>PRODUCT_BUNDLE_IDENTIFIER</code>, <code>CODE_SIGN_STYLE</code> và <code>CODE_SIGN_ENTITLEMENTS</code>. Kiểm file entitlements trỏ tới bằng <code>plutil -lint</code> nếu target có khai báo. Chỉ trích các trường cần cho bài từ output local.</li>
+        <li>Nếu script của repo cần credential, ghi bước cần CI là <code>BLOCKED</code> nếu không có đường chạy cục bộ. Các lệnh trong bài chỉ đọc settings hoặc build unsigned.</li>
+        <li>Ghi exit code và dòng lỗi đầu tiên nếu build đỏ. Trong handoff, để các bước ký device, kiểm provisioning profile và xuất bản ở cổng duyệt CI của team.</li>
+      </ol>
+      <p class="expect">Đạt khi handoff phân biệt được settings đã đọc, Release Simulator build đã thử và các bước distribution cần duyệt.</p>
+      <p><a href="https://developer.apple.com/documentation/xcode/build-settings-reference">Apple · Build settings</a> · <a href="https://developer.apple.com/documentation/bundleresources/diagnosing-issues-with-entitlements">Apple · Kiểm entitlements</a></p>
+    </details>
+
+    <details class="exercise" id="module-scope">
+      <summary>Giữ phạm vi qua nhiều module</summary>
+      <p>Chọn một thay đổi có một module sở hữu hành vi và một target tiêu thụ. Ví dụ sửa parser trong <code>Modules/ImportCore</code> và kiểm màn hình import của app.</p>
+      <ol>
+        <li>Ghi một dòng cho từng nơi được sửa, từng target cần verify và manifest hoặc lockfile cần review riêng. Đọc dependency khai báo trong <code>Package.swift</code>, <code>Podfile</code> hoặc cấu hình target trước khi giao việc.</li>
+        <li>Chạy test hẹp theo module rồi build/test target tiêu thụ bằng entry point của dự án. Với SwiftPM thuần, có thể dùng <code>swift test --package-path Modules/ImportCore</code>. Với module cần iOS SDK hoặc app tích hợp CocoaPods, chọn shared scheme trong project hoặc workspace tương ứng và chạy bằng Xcode.</li>
+        <li>Khai báo <code>base</code> là SHA trước thay đổi. So cả tracked diff và file mới với phạm vi đã giao.</li>
+      </ol>
+      <pre><code>git diff --no-renames --name-status "$base" --
+git ls-files --others --exclude-standard</code></pre>
+      <p class="expect">Đạt khi mỗi file sửa có lý do, thay đổi public API có phép kiểm ở consumer và mỗi module có lệnh kiểm được ghi lại. Dùng <code>--no-renames</code> để thấy cả đường dẫn cũ và mới trong lần so scope này.</p>
+      <p><a href="https://git-scm.com/docs/git-diff">Git · git diff</a></p>
+    </details>
+
+    <details class="exercise" id="parallel">
+      <summary>Chạy nhánh song song và gom kết quả</summary>
+      <p class="analogy">🍳 Ví dụ đời thường: Hai người kiểm riêng hai khay hàng. Mỗi người trả một phiếu kiểm, người nhận chỉ chốt khi có đủ hai phiếu. Hai phiếu tương ứng với kết quả của hai nhánh.</p>
+      <p><strong>Fan-out</strong> là mở các phép kiểm độc lập. <strong>Fan-in</strong> là gom kết quả về một nơi để quyết định có đi tiếp hay dừng.</p>
+      <p>Thử hai kiểm tra đọc repo song song từ root của repo đã cài Starter Kit. Mỗi nhánh ghi một log, còn shell cha đọc cả hai exit code.</p>
+      <pre><code>run_dir="$(mktemp -d "${TMPDIR:-/tmp}/ios-fanout.XXXXXX")"
+bash harness/audit.sh &gt;"$run_dir/audit.log" 2&gt;&amp;1 &amp;
+audit_pid=$!
+git diff --check HEAD &gt;"$run_dir/diff.log" 2&gt;&amp;1 &amp;
+diff_pid=$!
+
+audit_exit=0
+diff_exit=0
+wait "$audit_pid" || audit_exit=$?
+wait "$diff_pid" || diff_exit=$?
+printf 'audit=%s diff=%s logs=%s\n' "$audit_exit" "$diff_exit" "$run_dir"
+if (( audit_exit == 0 &amp;&amp; diff_exit == 0 )); then
+  printf '%s\n' 'WAITING_REVIEW'
+else
+  printf '%s\n' 'BLOCKED'
+  false
+fi</code></pre>
+      <ol>
+        <li>Thử một lượt cả hai xanh và một lượt dùng bản sao tạm thiếu dòng <code>AGENTS.md</code> đã cấu hình trong lab Starter Kit. Phiên gom kết quả vẫn chờ đủ hai nhánh khi một nhánh lỗi.</li>
+        <li>Ở <code>WAITING_REVIEW</code>, lưu commit và hai log. Nhờ một người review kiểm kết quả rồi ghi quyết định. Trước khi tiếp tục, đối chiếu commit đã duyệt với <code>HEAD</code> và kiểm working tree sạch. Thử cả hai đường <code>APPROVED</code> và <code>CHANGES_REQUESTED</code> bằng bản ghi duyệt ở repo tạm.</li>
+        <li>Khi thay bằng hai nhánh test iOS, cấp checkout, Simulator UUID, DerivedData và result bundle riêng nếu các nhánh có thể đổi state. Mỗi nhánh chỉ ghi artifact của mình. Giữ việc cập nhật trạng thái chung ở bước gom.</li>
+      </ol>
+      <p class="expect">Đạt khi trạng thái <code>BLOCKED</code> ghi được nhánh lỗi. Với hai nhánh xanh, chỉ chuyển sang bước tiếp sau khi có quyết định duyệt đúng commit.</p>
+    </details>
+  </section>
+</main>
+<footer class="page-foot">
+  <nav class="lesson-nav" aria-label="Điều hướng cuối trang">
+    <a href="../index.html">← Mục lục</a>
+    <a href="../advanced/index.html">Lab Codex nâng cao →</a>
+  </nav>
+</footer>
+</body>
+</html>

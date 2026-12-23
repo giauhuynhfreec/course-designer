@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 12 · Bàn giao sạch và capstone</title><link rel="stylesheet" href="../assets/css/course.css"><link rel="icon" href="../assets/favicon.png" sizes="128x128" type="image/png"><link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"></head>
+<body data-course="learn-harness-engineering-ios" data-lesson="12">
+<header class="page-head"><a class="crumb" href="../index.html">← Mục lục</a><div class="kicker">Bài 12 · ⏱ 45–60 phút</div><h1>Bàn giao sạch và capstone</h1>
+<ul class="objectives"><li>Khép một phiên iOS với evidence build, test, tiến độ, artifact (tệp harness tạo ra hoặc giữ trong repo) và đường khởi động.</li><li>Tạo checkpoint chỉ đổi harness (phần kỹ thuật bao quanh model) rồi thử handoff (bàn giao) từ clone mới và một phiên agent (AI tự đọc repo, sửa file, chạy lệnh) chỉ đọc.</li></ul><nav class="journey" aria-label="Lộ trình"><a href="01-doi-chung.html" data-lesson="01">01</a> <a href="02-nam-subsystem.html" data-lesson="02">02</a> <a href="03-repo-la-nguon-thong-tin.html" data-lesson="03">03</a> <a href="04-huong-dan-theo-lop.html" data-lesson="04">04</a> <a href="05-ban-giao-qua-hai-phien.html" data-lesson="05">05</a> <a href="06-khoi-dong-bang-preflight.html" data-lesson="06">06</a> <a href="07-gioi-han-pham-vi.html" data-lesson="07">07</a> <a href="08-feature-list.html" data-lesson="08">08</a> <a href="09-chot-bang-evidence.html" data-lesson="09">09</a> <a href="10-xcuitest.html" data-lesson="10">10</a> <a href="11-quan-sat-runtime.html" data-lesson="11">11</a> <a href="12-ban-giao-sach.html" data-lesson="12">12</a> <a href="13-loop-co-diem-dung.html" data-lesson="13">13</a> <a href="14-graph-co-nhanh.html" data-lesson="14">14</a> <a href="15-tong-ket.html" data-lesson="15">15</a></nav>
+</header>
+<main>
+<h2>🖼 Bức tranh lớn</h2>
+<figure><svg viewBox="0 0 922 236" role="img" aria-label="Qua verify rồi kiểm bàn giao trước khi tạo checkpoint" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="l12-exit" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path fill="var(--muted)" d="M0 0L8 4L0 8Z"/></marker></defs>
+<g fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#l12-exit)"><path d="M165 84H219"/><path d="M385 84H438"/><path d="M623 84H685"/><path d="M303 135V177H438"/><path d="M530 139V177H685"/></g>
+<g fill="none" stroke-width="2"><rect x="14" y="55" width="151" height="58" rx="8" stroke="var(--accent)"/><path d="M303 34L385 84L303 135L220 84Z" stroke="var(--accent)"/><path d="M530 29L623 84L530 139L440 84Z" stroke="var(--accent)"/><rect x="687" y="55" width="211" height="58" rx="8" stroke="var(--ok)"/><rect x="440" y="154" width="180" height="50" rx="8" stroke="var(--bad)"/><rect x="687" y="154" width="211" height="50" rx="8" stroke="var(--bad)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="15"><text x="89" y="89">Kết thúc phiên</text><text x="303" y="80">Verify</text><text x="303" y="99">pass?</text><text x="530" y="79">Handoff</text><text x="530" y="99">đủ?</text><text x="794" y="89" fill="var(--ok)">Checkpoint cho phiên sau</text><text x="530" y="183" fill="var(--bad)">Xử lý lỗi kiểm</text><text x="793" y="183" fill="var(--bad)">Bổ sung evidence / cleanup</text></g>
+</svg><figcaption>Checkpoint handoff cần đường verify thực thi và bản ghi giúp người tiếp nhận khởi động lại.</figcaption></figure>
+<p class="callout">Bạn mở một checkout iOS mới và thấy “app đã build” trong tiến độ, một log cũ ở root và chưa có cách tra ca UI nào đã chạy. Bạn có thể sinh project, nhưng vẫn phải hỏi phiên trước về bước tiếp theo. Lecture 12, ký hiệu <b>L12</b>, coi chất lượng trạng thái khi rời phiên là điều kiện cho lần khởi động kế. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-12-why-every-session-must-leave-a-clean-state/">L12 · Leave a Clean Handoff at the End of Every Session</a>.</p>
+<h2>💡 Ý chính</h2>
+<div class="idea"><h3>Clean state có năm điều kiện</h3>
+<p class="analogy">Bàn giao xe thuê cuối ca: xe chạy được, phanh đã thử, có phiếu ghi công việc và lỗi còn lại, đồ riêng đã rời xe, chìa khóa đặt đúng chỗ cho người đầu ca. Từng điều tương ứng với build, test, tiến độ, artifact và startup. Sàn xe gọn chưa cho biết phanh đã thử.</p>
+<p class="define callout"><b>Clean state</b> là trạng thái trong đó phiên sau có thể dùng checkpoint và quy trình chuẩn mà không phải sửa việc dang dở không có mô tả. L12 yêu cầu build và test pass, tiến độ đã ghi, artifact tạm được xử lý, và đường khởi động còn hoạt động.</p>
+<div class="table-wrap"><table><thead><tr><th>Điều kiện</th><th>Dấu hiệu trong Notes Lab</th><th>Dễ chấm nhầm</th></tr></thead><tbody>
+<tr><td>Build</td><td>App compile trên destination đã ghi.</td><td>Thấy project generated và coi đó là kết quả build.</td></tr>
+<tr><td>Tests</td><td>Package test và cả hai XCUITest của phạm vi handoff pass.</td><td>Chỉ thấy package xanh. Hai đường UI chưa có evidence mới.</td></tr>
+<tr><td>Tiến độ</td><td>Feature list, progress và handoff khớp lần kiểm hiện tại.</td><td>Chép “mọi thứ xong” hoặc dùng lại mốc cũ.</td></tr>
+<tr><td>Artifact</td><td>Scratch log ở ngoài checkout; evidence có đường dẫn và trích kết quả.</td><td>Xóa nhầm một fixture (dữ liệu mẫu cho test) hoặc coi mọi log là rác.</td></tr>
+<tr><td>Startup</td><td>Người tiếp nhận dùng được lệnh chuẩn từ checkpoint.</td><td>Chỉ chạy lại trên cây đã có cache và project generated.</td></tr>
+</tbody></table></div>
+<p class="callout">Bài 09 chốt hành vi trước khi tuyên bố xong. Bài này thêm các điều kiện để kết quả được tái sử dụng. Một ca UI đỏ là evidence hữu ích, nhưng phải ghi rõ đó là lần audit (rà soát định kỳ) hay một checkpoint sẵn sàng merge. Nếu thất bại vì công cụ hoặc blocker thật, handoff trạng thái đó kèm giải thích. Phiên sau cần biết lệnh nào đã chạy và điểm nào vẫn thiếu.</p>
+<p class="callout">L12 ví <b>session integrity</b> với transaction. Phiên hoàn tất ở checkpoint có thể kiểm lại. Khi một experiment fail, giữ sản phẩm ở checkpoint đã biết và cất evidence của experiment riêng. Ví dụ iOS: một đổi signing có thể làm bản Debug build được nhờ cài đặt local. Handoff phải nhắc configuration nào đã kiểm. Nếu cần hoàn tác việc mình thử, giữ diff cần handoff và tránh chạm phần người khác đang làm. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-12-why-every-session-must-leave-a-clean-state/#clean-state-more-than-the-code-compiles">L12 · Clean State</a>.</p>
+</div>
+<div class="idea"><h3>Chọn artifact theo vấn đề quan sát được</h3>
+<figure><svg viewBox="0 0 919 232" role="img" aria-label="Lỗi thiếu đường chạy, thiếu evidence và artifact tạm dẫn tới các file khác nhau" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="l12-artifact" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path fill="var(--muted)" d="M0 0L8 4L0 8Z"/></marker></defs>
+<g fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#l12-artifact)"><path d="M275 45H417"/><path d="M275 113H417"/><path d="M275 181H417"/><path d="M686 45H729V103H765"/><path d="M686 113H765"/><path d="M686 181H729V124H765"/></g>
+<g fill="none" stroke-width="2"><rect x="18" y="23" width="257" height="44" rx="7" stroke="var(--accent)"/><rect x="18" y="91" width="257" height="44" rx="7" stroke="var(--accent)"/><rect x="18" y="159" width="257" height="44" rx="7" stroke="var(--bad)"/><rect x="419" y="23" width="267" height="44" rx="7" stroke="var(--accent)"/><rect x="419" y="91" width="267" height="44" rx="7" stroke="var(--accent)"/><rect x="419" y="159" width="267" height="44" rx="7" stroke="var(--accent)"/><rect x="767" y="89" width="135" height="49" rx="7" stroke="var(--ok)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="15"><text x="147" y="50">Dò lại lệnh và môi trường</text><text x="147" y="118">Chưa biết kết quả từng feature</text><text x="147" y="186">Scratch log lẫn với evidence</text><text x="552" y="50">AGENTS.md → init.sh, verify.sh</text><text x="552" y="118">Feature list, progress, handoff</text><text x="552" y="186">Exit checklist và vị trí lưu log</text><text x="834" y="118" fill="var(--ok)">Phiên tiếp theo</text></g>
+</svg><figcaption>Mỗi artifact trả lời một câu hỏi đã gặp. Chọn điểm vào nhỏ để người đọc tìm phần chi tiết.</figcaption></figure>
+<p class="analogy">Bản ghi kiểm định thang máy giữ lịch sử từng hạng mục. Phiếu bàn giao ca ghi thang nào đang chạy và việc cần làm tiếp. Nếu trộn hai thứ thành một trang nhật ký dài, người vào ca phải tìm trạng thái hiện tại giữa lịch sử.</p>
+<p class="define callout"><b>Quality document</b> ghi chất lượng theo module hoặc miền hành vi theo thời gian: đã kiểm mức nào, ranh giới còn rõ không, chỗ nào thiếu evidence. Nó giúp chọn việc bảo trì tiếp. Handoff ghi tình hình của checkpoint và bước kế cần làm.</p>
+<p class="callout">Ví dụ Notes Lab: ca package chứng minh matching và giữ đoạn cuối. Hai XCUITest chứng minh hai hành vi trên Simulator đã ghim. Dòng quality của app vẫn có thể ghi chưa kiểm device thật hoặc trạng thái qua relaunch. Gắn mức đánh giá với evidence và ngày cập nhật. Khi có lỗi lặp lại như sai destination, đưa lựa chọn vào tham số script hoặc local docs để mỗi phiên dùng cùng một lối.</p>
+<div class="callout warn">Bản handoff chỉ nên đặt thông tin ở nguồn thích hợp. Feature list giữ trạng thái và tiêu chí. Progress giữ kết quả vừa đo. Handoff chỉ đường thực thi và mở việc. Checklist nhắc những bước phải đạt trước khi rời phiên. Khi thêm một artifact, chỉ ra sự cố cụ thể nó xử lý, rồi chọn file hoặc lệnh nhỏ nhất. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-12-why-every-session-must-leave-a-clean-state/#how-to-do-it">L12 · How to Do It</a>.</div>
+</div>
+<div class="idea"><h3>Dọn ngay phần của phiên, bảo trì định kỳ phần dùng chung</h3>
+<figure><svg viewBox="0 0 906 237" role="img" aria-label="Từ checkout sau sửa đến clone mới và nhánh quay lại khi startup lỗi" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="l12-clone" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path fill="var(--muted)" d="M0 0L8 4L0 8Z"/></marker></defs>
+<g fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#l12-clone)"><path d="M204 82H250"/><path d="M442 82H488"/><path d="M661 82H710"/><path d="M574 139V184H442"/><path d="M433 184H344V112"/></g>
+<g fill="none" stroke-width="2"><rect x="17" y="54" width="187" height="56" rx="8" stroke="var(--accent)"/><rect x="252" y="54" width="190" height="56" rx="8" stroke="var(--accent)"/><path d="M574 26L661 82L574 139L490 82Z" stroke="var(--accent)"/><rect x="712" y="54" width="176" height="56" rx="8" stroke="var(--ok)"/><rect x="434" y="159" width="248" height="49" rx="8" stroke="var(--bad)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="15"><text x="111" y="87">Commit harness</text><text x="347" y="87">Clone checkpoint mới</text><text x="574" y="78">Khởi động</text><text x="574" y="98">tự được?</text><text x="802" y="87" fill="var(--ok)">Nhận việc tiếp</text><text x="558" y="190" fill="var(--bad)">Sửa hướng dẫn / cửa vào</text></g>
+</svg><figcaption>Clone từ commit để thử chính những gì người tiếp nhận thấy, không mang artifacts ignored sang.</figcaption></figure>
+<p class="define callout"><b>Idempotent cleanup</b> có nghĩa là chạy lại cho cùng trạng thái mà không tạo thêm thay đổi. Đưa một scratch log đã xác định tới nơi lưu riêng là đủ. Lần hai, file nguồn không còn và bản lưu được giữ nguyên.</p>
+<p class="callout">Dọn cuối phiên xử lý đúng file và quy trình của task. Dọn định kỳ tìm trùng lặp, rule gây nhiễu và điểm chất lượng giảm qua nhiều checkpoint. Build cache có thể giữ ở chỗ ignored. Result bundle có failure là evidence, nên cất ở artifact directory hoặc CI. Với model mới, thử bỏ một lớp instructions trên bộ tác vụ cố định. Nếu số lỗi tăng, giữ hoặc thay bằng cách kiểm nhẹ hơn. L12 nêu cách Anthropic bỏ cấu trúc sprint trong một lượt thử, trong khi evaluator (agent chấm) vẫn giúp bắt lỗi chức năng. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-12-why-every-session-must-leave-a-clean-state/#periodically-simplify-the-harness">L12 · Periodically Simplify the Harness</a>.</p>
+<p class="callout">Trong app thật, nhiều file ignored cần thiết cho quá trình làm việc. Ví dụ cache của dependency, build output hoặc một local config dành riêng cho máy. Dùng status để kiểm file handoff; dùng clone mới để kiểm những thứ phải sinh lại. Khi thấy file lạ, xác định nó do lệnh nào tạo và có ai cần dùng trước khi di chuyển. Thao tác dọn trong lab chỉ áp dụng cho một log tổng hợp được đặt sẵn.</p>
+</div>
+<h3>Đo một lần handoff có chủ đích</h3>
+<p class="callout">Ở nhóm iOS, lần cuối trong ngày có thể trùng lúc đổi signing hoặc runtime, khi log build dễ lẫn với lần chạy trước. Trước khi đóng, ghép revision với destination và đường dẫn result bundle. Ghi một ví dụ về phần chưa kiểm, chẳng hạn chưa chạy release trên thiết bị thật. Phiên kế tiếp không cần dùng thời gian tìm người vừa chạy lệnh hoặc tự đoán phạm vi.</p>
+<p class="callout">Đo trước và sau trên cùng source. Một điều kiện đạt cần một dấu hiệu quan sát được. Nếu chưa có lệnh, chưa có kết quả hoặc mới chạy một phần, đánh là chưa đạt trong phiếu đo. Bài này đếm số điều kiện handoff đủ evidence. Điểm số cho thấy bộ harness mới giải quyết được khoảng trống nào trên checkout này.</p>
+<h2>🧰 Chuẩn bị</h2>
+<ul class="checklist"><li><label><input type="checkbox"> Git đọc được repo private; có Swift, Xcode, SwiftLint, XcodeGen, jq, ripgrep và Codex CLI với model <code>gpt-6-luna</code> hoặc Claude Code từ 2.1.259 với model <code>sonnet</code>.</label></li><li><label><input type="checkbox"> Một iPhone Simulator khả dụng từ iOS 18.0. Các bước UI chạy qua xcodebuild; dùng editor hoặc công cụ sửa file cho phần harness.</label></li></ul>
+<p class="callout">Máy tác giả dùng Xcode 26.3, XcodeGen 2.49.0, SwiftLint 0.62.2 và iPhone 17 Pro Max / iOS 26.4. Deployment target là iOS 18.0. Chọn UUID thật từ <code>xcrun simctl list devices available</code> và giữ cùng device cho cả lab. Bắt đầu ở thư mục trống.</p>
+<h2>🛠 Thực hành</h2>
+<ol class="steps">
+<li><h3>Đo đường chạy trước khi thay harness</h3>
+<pre><code>git clone --single-branch --no-tags --branch lesson-12-starter https://github.com/giauhuynhfreec/harness-engineering-ios-lab.git notes-lab
+cd notes-lab
+git status --short
+git rev-parse HEAD &gt; ../starter.sha
+cat AGENTS.md claude-progress.md verify.sh
+git ls-files debug-session.log session-handoff.md
+xcrun simctl list devices available</code></pre>
+<p class="expect">Working tree sạch, nhưng <code>debug-session.log</code> được Git theo dõi và chưa có handoff. Đọc runner thấy đường mặc định chỉ build app. Chọn UUID, rồi chạy phần preflight (kiểm môi trường đầu phiên) và build của starter như dưới. Trước khi chạy mỗi khối, thay <code>UUID-DA-CHON</code> bằng UUID bạn vừa chọn; hai khối phải dùng cùng UUID.</p>
+<pre><code>SIM_ID='UUID-DA-CHON'
+./init.sh
+xcodebuild -project NotesLab.xcodeproj -scheme NotesLab \
+  -destination "platform=iOS Simulator,id=$SIM_ID" \
+  -destination-timeout 20 -derivedDataPath .build-ios build &gt; ../build-before.log 2&gt;&amp;1
+printf 'build_exit=%s\n' "$?"
+rg 'BUILD SUCCEEDED|BUILD FAILED|error:' ../build-before.log</code></pre>
+<p class="expect">Preflight pass 5 package test. Build exit 0 trên máy tác giả. Ghi phiếu trước: build và khởi động được, 2/5. Kiểm test đầy đủ chưa đạt vì chưa chạy hai XCUITest; progress và artifact không đạt theo file trong starter. Log cũ đã có sẵn không tính là kết quả của lượt này.</p></li>
+<li><h3>Hoàn thiện đường verify</h3>
+<p class="callout">Tạo <code>.swiftlint.yml</code> ở root. Đây là bộ lint nhỏ cho lab: ba rule quan sát được và các thư mục cụ thể. Một dự án có thể thêm rule sau khi biết chúng giải quyết failure mode nào. Không đổi source để chạy format trong bước này.</p>
+<pre><code>included:
+  - NotesCore/Sources
+  - NotesCore/Tests
+  - NotesLab
+  - NotesLabUITests
+
+only_rules:
+  - force_cast
+  - force_try
+  - trailing_whitespace</code></pre>
+<p>Thay nội dung <code>verify.sh</code> bằng mẫu dưới. Giữ quyền chạy hiện có. Script gọi preflight, lint rồi XCUITest. <code>READY</code> cần cả hai test ID bắt buộc có kết quả Passed, kể cả khi lệnh <code>xcodebuild</code> trả exit 0. <code>jq</code> kiểm trực tiếp node Test Case trong result bundle, không suy ra từ tổng số ca. Mỗi lần tự tạo thư mục bundle riêng dưới <code>/tmp</code>. Thay <code>UUID-DA-CHON</code> bằng UUID đã dùng ở bước 1.</p>
+<pre><code>#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+
+sim_id="${1:?Cách dùng: ./verify.sh &lt;Simulator UUID&gt;}"
+result_dir="$(mktemp -d "/tmp/noteslab-verify.XXXXXX")"
+printf '[verify] Result bundle: %s/NotesLab.xcresult\n' "$result_dir"
+
+printf '%s\n' '[verify] 1/3 Generate và kiểm package'
+./init.sh
+printf '%s\n' '[verify] 2/3 SwiftLint'
+swiftlint lint --strict --config .swiftlint.yml
+printf '%s\n' '[verify] 3/3 Build và chạy XCUITest'
+xcodebuild -project NotesLab.xcodeproj -scheme NotesLab \
+  -destination "platform=iOS Simulator,id=$sim_id" \
+  -destination-timeout 20 -derivedDataPath .build-ios -parallel-testing-enabled NO \
+  -resultBundlePath "$result_dir/NotesLab.xcresult" test
+bundle="$result_dir/NotesLab.xcresult"
+if ! xcrun xcresulttool get test-results tests --path "$bundle" \
+  &gt; "$result_dir/ui-tests.json"; then
+  printf '%s\n' '[verify] BLOCKED: không đọc được danh sách test' &gt;&amp;2
+  exit 2
+fi
+ui_prefix='test://com.apple.xcode/NotesLab/NotesLabUITests'
+open_source="$ui_prefix/OpenSourceTests/testSearchOpensMatchingNote"
+import_tail="$ui_prefix/ImportTailTests/testSearchFindsImportedTail"
+if ! jq -e --arg open "$open_source" --arg tail "$import_tail" '
+  [.. | objects | select(.nodeType? == "Test Case")] as $cases
+  | all([$open, $tail][]; . as $id
+      | [$cases[] | select(.nodeIdentifierURL == $id)]
+      | length &gt; 0 and all(.[]; .result == "Passed"))
+' "$result_dir/ui-tests.json" &gt;/dev/null; then
+  printf '[verify] BLOCKED: thiếu kết quả Passed cho %s hoặc %s\n' \
+    "$open_source" "$import_tail" &gt;&amp;2
+  exit 2
+fi
+printf '%s\n' '[verify] READY: package, lint và hai XCUITest bắt buộc đã kiểm'</code></pre>
+<pre><code>SIM_ID='UUID-DA-CHON'
+./verify.sh "$SIM_ID" &gt; ../verify-after.log 2&gt;&amp;1
+printf 'verify_exit=%s\n' "$?"
+rg 'Result bundle|Test run with|Done linting|TEST SUCCEEDED|verify.*READY' ../verify-after.log</code></pre>
+<p class="expect">Chờ verify thoát hẳn. Nếu công cụ shell trả phiên đang chạy, chờ đúng phiên đó. Máy tác giả thấy 5 package test pass, SwiftLint không có violation, XCUITest pass hai ca và exit 0. Nếu hỏng, đọc diagnostic đầu, giữ bundle và chưa đổi status. Bundle SDK có thể cần thời gian để ghi xong sau dòng cuối của test.</p>
+<pre><code>bundle="$(sed -n 's/^\[verify\] Result bundle: //p' ../verify-after.log)"
+xcrun xcresulttool get test-results summary --path "$bundle" \
+  | jq '{result, totalTestCount, passedTests, failedTests}'</code></pre>
+<p class="expect">Summary tác giả trả <code>Passed</code>, 2 ca, 2 pass, 0 fail. Các ca tay ở ngoài phạm vi hiện tại vẫn ghi riêng. Cất bundle theo đường dẫn đã in ra.</p>
+<p class="callout">Phép thử âm cho gate: trên clone thực hành, tạm thêm <code>-only-testing:NotesLabUITests/OpenSourceTests/testSearchOpensMatchingNote</code> vào lệnh <code>xcodebuild</code> ngay trước <code>test</code>, rồi chạy lại <code>./verify.sh "$SIM_ID"</code>. Dự kiến <code>xcodebuild</code> xanh 1/1, còn <code>verify.sh</code> trả 2 và không in <code>[verify] READY</code>. Gỡ đúng tùy chọn tạm, chạy lại đủ hai ca và giữ log hai lượt ngoài checkout.</p>
+</li>
+<li><h3>Ghi bản handoff và dọn scratch log</h3>
+<p class="callout">Cập nhật <code>AGENTS.md</code> với lệnh init, verify nhận UUID và các link tương đối tới checklist, quality và handoff. Cập nhật lệnh cũ trong <code>docs/build.md</code> và <code>ARCHITECTURE.md</code> để trỏ tới verify có UUID, lint và XCUITest. Ghi phạm vi trong <code>claude-progress.md</code>: HEAD ở bước 1, diff chỉ harness, destination, lệnh và kết quả vừa đo. Giữ các mục backlog. Sau verify thành công, cập nhật <code>open-source</code> và <code>long-fixture-tail</code> trong <code>feature_list.json</code>: trạng thái passing, verification mới và evidence sau khi chạy. Giữ evidence lịch sử riêng.</p>
+<div class="table-wrap"><table><thead><tr><th>File cần tạo</th><th>Khung nội dung</th></tr></thead><tbody>
+<tr><td><code>docs/clean-state-checklist.md</code></td><td>Năm điều kiện ở bảng lý thuyết. Mỗi hàng gồm điều kiện, cách kiểm và nơi lưu kết quả. Thêm hai lệnh startup và verify cụ thể; mục clone mới còn chờ ở checkpoint này. Ghi kết quả ở report bước 5 sau khi chạy thực tế trên clone tiếp nhận.</td></tr>
+<tr><td><code>docs/quality-document.md</code></td><td>Bảng module, mức A–D, evidence, khoảng trống, ngày. Viết một hàng NotesCore và một hàng UI. A đủ evidence cho phạm vi đã công bố, B có kiểm xanh với khoảng trống nhỏ, C mới kiểm một phần, D đang hỏng. Giải thích lý do chọn mức.</td></tr>
+<tr><td><code>session-handoff.md</code></td><td>Verified now, việc đã đổi, phần chưa kiểm, next best step và commands. Nêu feature ID kế tiếp, vì sao theo priority, hành vi cần kiểm và phần giữ nguyên.</td></tr>
+</tbody></table></div>
+<p class="callout">Dựa vào feature list để chọn bước kế. Sau khi hai ca cần verify chuyển passing, mục <code>highlight-matches</code> còn sẵn sàng và ưu tiên cao nhất. Chỉ nêu cách kiểm cần thêm cho mục đó. Bài này dừng ở handoff, giữ nguyên app. Chạy gate để đối chiếu cấu trúc.</p>
+<pre><code>jq -er -f scripts/check-feature-list.jq feature_list.json
+if test -f debug-session.log &amp;&amp; test ! -e ../debug-session.saved.log; then
+  mv debug-session.log ../debug-session.saved.log
+fi
+test ! -e debug-session.log &amp;&amp; test -f ../debug-session.saved.log
+printf 'cleanup_exit=%s\n' "$?"</code></pre>
+<p class="expect">Gate cho FEATURE LIST OK. Chạy lại khối dọn lần thứ hai và quan sát cùng exit 0, vẫn chỉ có một bản lưu. Nếu đích đã tồn tại trong khi nguồn vẫn còn, giữ cả hai và tìm nguyên nhân. Scratch log là dữ liệu tổng hợp được đặt sẵn; log test và bundle thực thi giữ ở ngoài checkout.</p>
+</li>
+<li><h3>Tạo checkpoint local, giữ diff sản phẩm rỗng</h3>
+<pre><code>git diff --check
+git diff --exit-code "$(cat ../starter.sha)" -- NotesLab NotesCore NotesLabUITests project.yml
+git switch -c capstone-handoff
+git add -A -- AGENTS.md verify.sh .swiftlint.yml feature_list.json claude-progress.md \
+  session-handoff.md docs/clean-state-checklist.md docs/quality-document.md \
+  docs/build.md ARCHITECTURE.md debug-session.log
+git diff --cached --check
+git diff --cached --stat
+git -c user.name='Notes Lab Learner' -c user.email='learner@noteslab.example' \
+  commit -m 'Bàn giao Notes Lab sau verify'
+git status --short
+git rev-parse HEAD</code></pre>
+<p class="expect">Trước commit, xem stat chỉ chứa harness và việc chuyển scratch log ra ngoài tree. Đọc diff nếu có file không thuộc phạm vi. Commit chỉ nằm trong clone lab trên máy. Status sau commit rỗng. Lưu revision để đối chiếu với clone tiếp nhận.</p>
+</li>
+<li><h3>Thử ở phiên tiếp nhận từ clone mới</h3>
+<pre><code>git clone --no-local --single-branch --branch capstone-handoff "$PWD" ../notes-receiver
+cd ../notes-receiver
+git rev-parse HEAD
+git status --short
+test ! -e NotesLab.xcodeproj &amp;&amp; test ! -e .build-ios &amp;&amp; test ! -e debug-session.log
+printf 'fresh_exit=%s\n' "$?"</code></pre>
+<p class="callout">Chọn một lệnh để mở phiên chỉ đọc trên clone <code>notes-receiver</code>. Lượt mới chỉ nhận task tìm dữ liệu từ checkout. File output nằm ngoài cả hai checkout. Đọc câu trả lời có đường dẫn tới record trong <code>../receiver.md</code> và đối chiếu với các file đã commit trước khi chạy <code>init.sh</code>.</p>
+<pre><code>prompt='Chạy không tương tác và chỉ đọc trong checkout hiện tại. Không sửa file, không chạy kiểm, không đọc checkout khác, thư mục cha hoặc tag khác. Từ AGENTS.md, session-handoff.md, claude-progress.md, feature_list.json và các docs được trỏ tới, ghi kèm đường dẫn: (1) lệnh startup, (2) lệnh verify và tham số, (3) evidence có sẵn cho package, lint, UI và phần chưa check, (4) ID việc tiếp theo, lý do và điều kiện pass. Ghi thiếu nếu file không có dữ liệu. Dừng sau khi trả lời.'</code></pre>
+<p>Codex</p>
+<pre><code>codex -a never exec -m gpt-6-luna --sandbox read-only -C "$PWD" -o ../receiver.md "$prompt"</code></pre>
+<p>Claude Code</p>
+<pre><code>claude -p "$prompt" --model sonnet --permission-mode plan --permission-prompts none \
+  --tools 'Read,Glob,Grep,Bash' --setting-sources project,local --strict-mcp-config &gt; ../receiver.md</code></pre>
+<pre><code>cat ../receiver.md
+./init.sh
+git diff --exit-code "$(cat ../starter.sha)" -- NotesLab NotesCore NotesLabUITests project.yml
+git status --short</code></pre>
+<p class="expect">Checkpoint khớp. Trước startup chưa có project generated hay build folder. Phiên chỉ đọc tìm được lệnh và evidence trong bản handoff. Người học tự chạy init và thấy READY với 5 test trên clone tiếp nhận; status sạch vì file generated đi vào ignore. Ghi 5/5 sau khi có evidence cho đủ năm điều kiện. Nếu agent trả thiếu một mục, ghi đường dẫn hoặc khoảng trống thực tế trước khi kết luận. Ghi kết quả nhận handoff trong report hoặc artifact ngoài checkout. Lab dùng đúng một checkpoint handoff và một phiên tiếp nhận; không cần commit lại bản ghi nhận.</p>
+<div class="table-wrap"><table><thead><tr><th>Điều kiện</th><th>Trước</th><th>Sau</th></tr></thead><tbody>
+<tr><td>Build</td><td>BUILD SUCCEEDED</td><td>App build trong lượt XCUITest</td></tr>
+<tr><td>Tests</td><td>Package 5; UI chưa kiểm</td><td>Package 5, UI 2</td></tr>
+<tr><td>Tiến độ</td><td>Thiếu record và handoff</td><td>Record có evidence, phiên nhận tìm được bước kế</td></tr>
+<tr><td>Artifact</td><td>Scratch log tracked</td><td>Scratch log lưu ngoài checkout; hai lần dọn cùng kết quả</td></tr>
+<tr><td>Startup</td><td>READY ở starter</td><td>READY từ clone mới của checkpoint đã handoff</td></tr>
+</tbody></table></div>
+</li></ol>
+<h2>✅ Tiêu chí đạt</h2><div class="callout ok">Phiếu đủ năm mục, có số trước và sau kèm tín hiệu quan sát. Checkpoint chỉ đổi harness. Lint sạch, package và hai ca UI pass. Scratch log còn bản lưu. Phiên tiếp nhận tìm được lệnh, evidence và bước tiếp, và bạn chạy startup được từ clone mới.</div>
+<h2>🧯 Lỗi hay gặp</h2><div class="table-wrap"><table><thead><tr><th>Triệu chứng</th><th>Cách kiểm tiếp</th></tr></thead><tbody>
+<tr><td>verify dừng ở destination</td><td>Dùng UUID thật của thiết bị khả dụng và kiểm diagnostic đầu.</td></tr>
+<tr><td>xcresult thiếu Info.plist</td><td>Đợi xcodebuild thoát, rồi đọc lại đúng bundle đã in trong verify log.</td></tr>
+<tr><td>Clone tiếp nhận thiếu file</td><td>Đối chiếu revision và git status ở checkout nguồn. Clone lấy commit, không lấy untracked file.</td></tr>
+<tr><td>Clean status từ đầu nhưng checklist vẫn chưa đạt</td><td>Git clean chỉ nói không có thay đổi local. Đọc tracked artifact, verify và handoff.</td></tr>
+</tbody></table></div>
+<h2>🧠 Tự kiểm tra <span class="quiz-score"></span></h2>
+<div class="quiz" data-qid="12-q1"><p class="q">App build và package xanh. Còn thiếu điều kiện nào nếu chưa chạy UI?</p><button class="opt">Chỉ thiếu Git status</button><button class="opt" data-correct="true">Evidence cho hai ca UI trong phạm vi handoff</button><button class="opt">Không thiếu vì app compile</button><div class="explain">Tiêu chí test gồm những ca bắt buộc của phạm vi.</div></div>
+<div class="quiz" data-qid="12-q2"><p class="q">Cách nào kiểm lại đường khởi động sát nhất với phiên sau?</p><button class="opt" data-correct="true">Clone commit sang thư mục mới rồi chạy init</button><button class="opt">Dùng project đã sinh ở cây cũ</button><button class="opt">Chỉ xem tên init.sh</button><div class="explain">Clone mới làm lộ phụ thuộc vào artifact chưa được handoff.</div></div>
+<div class="quiz" data-qid="12-q3"><p class="q">Bản cleanup chạy hai lần nên cho điều gì?</p><button class="opt">Bản lưu bị tạo lại lần hai</button><button class="opt">Mỗi lần xóa thêm một file</button><button class="opt" data-correct="true">Cùng trạng thái, vẫn giữ artifact thật</button><div class="explain">Dọn đúng file mục tiêu và giữ evidence cần tái kiểm.</div></div>
+<h2>🔁 Ôn lại</h2>
+<div class="quiz" data-qid="12-r1"><p class="q">Bài 11 phân biệt runtime và process bằng gì?</p><button class="opt" data-correct="true">Log/test so với contract/rubric</button><button class="opt">Tên nhánh so với tên máy</button><button class="opt">Chỉ bằng thời gian chạy</button><div class="explain">Hai nhóm tín hiệu trả lời điều xảy ra và lý do có thể chấp nhận.</div></div>
+<div class="quiz" data-qid="12-r2"><p class="q">Bài 09 chấm Revise khi nào?</p><button class="opt">Test chưa tới vì thiếu runtime</button><button class="opt" data-correct="true">Tái hiện hành vi fail bắt buộc</button><button class="opt">Package và UI đều pass</button><div class="explain">Evidence runtime cho thấy công việc cần sửa tiếp.</div></div>
+<h2>📝 Nhớ 3 ý</h2><ol class="recap"><li>Khép phiên bằng build, test, tiến độ, artifact và startup có evidence.</li><li>Chọn artifact để giải quyết đúng sự cố handoff và giữ kết quả thực thi.</li><li>Clone mới của checkpoint cho biết phiên sau có tự bắt đầu được không.</li></ol>
+<h2>🏋️ Bài tập mở rộng</h2><p>Chọn một repo iOS thật và thử chuyển một rule thủ công thành phép kiểm. Chỉ mở lời giải sau khi tự hoàn thành lab.</p>
+<details class="hint"><summary>💡 Gợi ý</summary><p>Chọn rule dễ quan sát như biên dependency hoặc cách chọn destination.</p></details>
+<details class="exercise"><summary>🔑 Lời giải mẫu</summary><p>Tag <code>lesson-12-solution</code> lưu checkpoint gốc của Notes Lab. Khi làm bài hiện tại, lấy mẫu <code>verify.sh</code> ở bước trên để có gate cho hai test ID. Với app khác, chọn một build configuration, một ca cần bảo vệ và một artifact handoff liên kết đúng lần chạy. Đo lại từ clone mới trước khi thêm nhiều rule khác.</p></details>
+<h2>📚 Nguồn</h2><ul><li><a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-12-why-every-session-must-leave-a-clean-state/">L12 · Leave a Clean Handoff at the End of Every Session</a></li><li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/7ca44e1/docs/en/resources/templates">WalkingLabs · Checklist, Quality Document và Handoff</a></li><li><a href="https://openai.com/index/harness-engineering/">OpenAI · Harness Engineering</a></li></ul>
+</main><footer class="page-foot"><nav class="lesson-nav"><a href="11-quan-sat-runtime.html">← Bài 11</a><span class="lesson-actions"><button class="btn copy-results" type="button">📋 Copy kết quả bài này</button><button class="complete-btn" type="button">Đánh dấu hoàn thành bài</button></span><a href="13-loop-co-diem-dung.html">Bài 13 →</a></nav></footer><script src="../assets/js/course.js"></script></body></html>

@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 08 · Feature list là dữ liệu điều khiển</title><link rel="stylesheet" href="../assets/css/course.css"><link rel="icon" href="../assets/favicon.png" sizes="128x128" type="image/png"><link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"></head>
+<body data-course="learn-harness-engineering-ios" data-lesson="08">
+<header class="page-head"><a class="crumb" href="../index.html">← Mục lục</a><div class="kicker">Bài 08 · ⏱ 35 phút</div><h1>Feature list là dữ liệu điều khiển</h1>
+<ul class="objectives"><li>Đọc và cập nhật feature record theo hành vi, phép kiểm, trạng thái và evidence.</li><li>Dùng hai phép kiểm độc lập để chặn nhãn passing thiếu evidence.</li></ul><nav class="journey" aria-label="Lộ trình"><a href="01-doi-chung.html" data-lesson="01">01</a> <a href="02-nam-subsystem.html" data-lesson="02">02</a> <a href="03-repo-la-nguon-thong-tin.html" data-lesson="03">03</a> <a href="04-huong-dan-theo-lop.html" data-lesson="04">04</a> <a href="05-ban-giao-qua-hai-phien.html" data-lesson="05">05</a> <a href="06-khoi-dong-bang-preflight.html" data-lesson="06">06</a> <a href="07-gioi-han-pham-vi.html" data-lesson="07">07</a> <a href="08-feature-list.html" data-lesson="08">08</a> <a href="09-chot-bang-evidence.html" data-lesson="09">09</a> <a href="10-xcuitest.html" data-lesson="10">10</a> <a href="11-quan-sat-runtime.html" data-lesson="11">11</a> <a href="12-ban-giao-sach.html" data-lesson="12">12</a> <a href="13-loop-co-diem-dung.html" data-lesson="13">13</a> <a href="14-graph-co-nhanh.html" data-lesson="14">14</a> <a href="15-tong-ket.html" data-lesson="15">15</a></nav>
+</header>
+<main>
+<h2>🖼 Bức tranh lớn</h2>
+<figure><svg viewBox="0 0 898 222" role="img" aria-label="Feature list dẫn lối đến phép kiểm và bản bàn giao, dữ liệu thiếu đi xuống nhánh lỗi" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="l08-overview" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path fill="var(--muted)" d="M0 0L8 4L0 8Z"/></marker></defs>
+<g stroke="var(--muted)" fill="none" stroke-width="2" marker-end="url(#l08-overview)"><path d="M189 82H238"/><path d="M405 82H465"/><path d="M641 82H695"/><path d="M322 137V178H467"/></g>
+<g fill="none" stroke-width="2"><rect x="18" y="53" width="171" height="58" rx="8" stroke="var(--accent)"/><path d="M322 27L405 82L322 137L239 82Z" stroke="var(--accent)"/><rect x="466" y="53" width="175" height="58" rx="8" stroke="var(--accent)"/><rect x="696" y="53" width="181" height="58" rx="8" stroke="var(--ok)"/><rect x="468" y="151" width="266" height="54" rx="8" stroke="var(--bad)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="16"><text x="103" y="87">feature_list.json</text><text x="322" y="77">Đủ dữ liệu</text><text x="322" y="98">để kiểm?</text><text x="435" y="70" fill="var(--ok)">Có</text><text x="352" y="165" fill="var(--bad)">Chưa</text><text x="553" y="87">Chạy verification</text><text x="786" y="77">Ghi evidence</text><text x="786" y="98">và handoff</text><text x="601" y="184" fill="var(--bad)">Xác định bản ghi cần bổ sung</text></g>
+</svg><figcaption>Một dòng trạng thái chỉ có giá trị vận hành khi phiên sau biết cần chạy gì và lần trước đã chứng minh gì.</figcaption></figure>
+<p class="callout">Bài 07 chỉ mở một việc. Bài này làm cho phiên sau kiểm được vì sao việc đó đã hoàn tất. Bạn sẽ gặp một checkout có bốn package test xanh nhưng dòng <code>title-search</code> thiếu cả lệnh lẫn evidence. Lecture 08, ký hiệu <b>L08</b>, dùng tình huống tương tự để chuyển từ ghi chú tiến độ tự do sang dữ liệu mà nhiều phần của harness có thể cùng đọc. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-08-why-feature-lists-are-harness-primitives/">L08 · Use Feature Lists to Constrain What the Agent Does</a>.</p>
+<h2>💡 Ý chính</h2>
+<div class="idea"><h3>Một dòng dữ liệu có nhiều nơi sử dụng</h3>
+<p class="analogy">Ở xưởng sửa xe, một phiếu dịch vụ ghi yêu cầu của khách, bài chạy thử, trạng thái và kết quả đo. Thợ dùng phiếu để chọn xe, người kiểm dùng phiếu để thử đúng hạng mục, ca sau đọc kết quả để biết xe nào giao được. Mỗi người đọc cùng một phiếu cho quyết định của mình. Phiếu hữu ích khi họ dùng nó trước khi chuyển xe sang khu giao.</p>
+<p class="define callout"><b>Feature list</b> là bản ghi có cấu trúc cho các đơn vị hành vi. L08 dùng từ <b>primitive</b> để chỉ dữ liệu cơ sở cho việc chọn task, verify và handoff (bàn giao). Một record tối thiểu diễn đạt điều cần xảy ra, cách quan sát và trạng thái hiện tại. Evidence trả lời thêm lần nào đã quan sát được kết quả đó.</p>
+<div class="table-wrap"><table><thead><tr><th>Ai hoặc phần nào đọc?</th><th>Dùng thông tin nào?</th><th>Quyết định được gì?</th></tr></thead><tbody>
+<tr><td>Scheduler hoặc người chia việc</td><td>Priority, trạng thái và blocker đã ghi</td><td>Chọn một mục sẵn sàng; giữ giới hạn một việc đang làm.</td></tr>
+<tr><td>Verifier hoặc CI</td><td>Hành vi và verification</td><td>Chạy phép kiểm tương ứng rồi đối chiếu output với tiêu chí.</td></tr>
+<tr><td>Phiên tiếp nhận</td><td>Evidence và checkout đã kiểm</td><td>Dùng lại kết quả có phạm vi phù hợp hoặc chạy lại khi điều kiện đổi.</td></tr>
+<tr><td>Người theo dõi tiến độ</td><td>Danh sách trạng thái</td><td>Đếm việc còn mở hoặc blocked, hỏi đúng người về điều kiện gỡ.</td></tr>
+</tbody></table></div>
+<p class="callout">Một câu “search gần xong” có thể phục vụ trao đổi trong ngày. Nó để lại quá nhiều diễn giải cho phiên mới. Nếu title-only đã chạy mà highlight chưa chạy, phiên sau cần chọn đúng case và biết phép kiểm nào còn thiếu. Lưu mỗi hành vi dưới một ID ổn định. Handoff có thể trỏ ID và ghi việc vừa xảy ra. Từ đó, đổi trạng thái ở một chỗ giúp scheduler, report và review (rà soát) cùng đọc một kết quả.</p>
+<p class="callout">File JSON đem lại khả năng truy vấn. Cơ chế thực thi mới tạo ràng buộc: một phép kiểm chạy trong CI trước khi merge, hoặc một người thực hiện đúng bước gate của lab. Nếu agent có thể sửa luôn checker, nhóm cần quy trình review cho thay đổi rule. JSON tự nó chỉ là dữ liệu. Lab dưới đây tách phép kiểm cấu trúc khỏi verification của hành vi để thấy hai điểm gắn nhau. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-08-why-feature-lists-are-harness-primitives/#why-feature-lists-must-be-primitives">L08 · Why Feature Lists Must Be Primitives</a>.</p>
+</div>
+<div class="idea"><h3>Trạng thái là điểm ra quyết định</h3>
+<figure><svg viewBox="0 0 915 266" role="img" aria-label="Bốn trạng thái feature với nhánh blocked và vòng lặp khi test fail" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="l08-state" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path fill="var(--muted)" d="M0 0L8 4L0 8Z"/></marker></defs>
+<g stroke="var(--muted)" fill="none" stroke-width="2" marker-end="url(#l08-state)"><path d="M164 86H222"/><path d="M387 86H460"/><path d="M626 86H705"/><path d="M542 139V176H434V113H387"/><path d="M304 113V196"/><path d="M222 225H186V122H222"/></g>
+<g fill="none" stroke-width="2"><rect x="18" y="59" width="146" height="54" rx="8" stroke="var(--accent)"/><rect x="224" y="59" width="163" height="54" rx="8" stroke="var(--accent)"/><path d="M542 33L626 86L542 139L460 86Z" stroke="var(--accent)"/><rect x="707" y="59" width="185" height="54" rx="8" stroke="var(--ok)"/><rect x="224" y="197" width="163" height="51" rx="8" stroke="var(--bad)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="15"><text x="91" y="92">not_started</text><text x="304" y="92">in_progress</text><text x="542" y="81">Đạt tiêu chí</text><text x="542" y="101">và có evidence?</text><text x="799" y="92">passing</text><text x="665" y="74" fill="var(--ok)">Có</text><text x="485" y="168" fill="var(--bad)">Chưa đạt</text><text x="304" y="228" fill="var(--bad)">blocked</text><text x="356" y="181">Thiếu điều kiện</text><text x="171" y="180" text-anchor="end">Đã gỡ chặn</text></g>
+</svg><figcaption>Fail do hành vi sai giữ việc đang làm. Thiếu điều kiện để làm tiếp thì ghi blocker. Pass cần lần kiểm thành công và evidence.</figcaption></figure>
+<p class="analogy">Một phiếu bảo hành đang ở quầy sửa. Nếu chạy thử còn lỗi, phiếu quay về thợ. Nếu thiếu phụ tùng để kiểm tiếp, xưởng ghi đúng phụ tùng đang chờ. Khi có hàng, phiếu mới về quầy sửa. Chỉ sau khi chạy thử đạt và ghi kết quả, xe chuyển sang chờ giao.</p>
+<p class="define callout"><b>Pass-state gating</b> là quy tắc chỉ chấp nhận <code>passing</code> sau khi verification đúng phạm vi đã chạy thành công và có evidence. Bài dùng bốn trạng thái của template: <code>not_started</code>, <code>in_progress</code>, <code>blocked</code>, <code>passing</code>. L08 dùng <code>active</code> cho trạng thái đang làm.</p>
+<p class="callout">Đọc hướng màu đỏ theo điều kiện của phiên. Assertion (câu kiểm trong test) sai cho biết hành vi còn phải sửa. Thiếu runtime để chạy XCUITest cho biết phiên chưa đủ môi trường để kiểm. Cho cả hai cùng nhãn “fail” trong log là bình thường, còn quyết định công việc khác nhau. Chỉ đặt <code>blocked</code> khi đã xác định điều kiện gỡ chặn, ví dụ thêm runtime tương thích. Sau khi có runtime, quay lại mục đang làm và chạy đúng ca cần kiểm.</p>
+<div class="callout warn">L08 mô tả passing là trạng thái kết thúc của một lần triển khai. Evidence có phạm vi revision, fixture (dữ liệu mẫu cho test) và môi trường. Nếu sau đó thay đổi contract (thoả thuận đầu vào/đầu ra) hoặc tái hiện regression (lỗi cũ quay lại), giữ evidence lịch sử và mở việc kiểm lại theo quy trình của repo. Việc giá trị <code>passing</code> có mặt hôm qua không thay thế kết quả chạy hôm nay. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-08-why-feature-lists-are-harness-primitives/#how-to-do-it">L08 · How to Do It</a>.</div>
+</div>
+<div class="idea"><h3>Verification là kế hoạch, evidence là kết quả</h3>
+<figure><svg viewBox="0 0 898 205" role="img" aria-label="Phép kiểm bản ghi và phép kiểm hành vi cung cấp hai loại kết quả độc lập" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="l08-proof" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path fill="var(--muted)" d="M0 0L8 4L0 8Z"/></marker></defs>
+<g fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#l08-proof)"><path d="M210 51H282V78H327"/><path d="M210 108H282V78H327"/><path d="M492 78H577"/><path d="M410 129V166H578"/></g>
+<g fill="none" stroke-width="2"><rect x="20" y="28" width="190" height="46" rx="8" stroke="var(--accent)"/><rect x="20" y="85" width="190" height="46" rx="8" stroke="var(--accent)"/><path d="M410 26L492 78L410 129L328 78Z" stroke="var(--accent)"/><rect x="580" y="51" width="283" height="54" rx="8" stroke="var(--ok)"/><rect x="580" y="140" width="283" height="54" rx="8" stroke="var(--bad)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="15"><text x="115" y="56">Cấu trúc và trạng thái</text><text x="115" y="113">Test đúng hành vi</text><text x="410" y="73">Đủ hai loại</text><text x="410" y="93">evidence?</text><text x="720" y="83">Passing dùng được khi handoff</text><text x="720" y="171">Tra record hoặc xem output test</text></g>
+</svg><figcaption>Kiểm bản ghi giúp phát hiện chỗ trống. Kiểm test giúp xác nhận yêu cầu. Mỗi phép kiểm có một nhiệm vụ.</figcaption></figure>
+<p class="analogy">Một phiếu khám có chỗ ghi phép đo và chỗ ghi kết quả. Kiểm đủ ô giúp phát hiện phiếu thiếu. Đọc chỉ số, ngày đo và phép đo mới giúp đánh giá lần khám. Lệnh trong verification tương ứng với cách đo; evidence tương ứng số đo từ lần thực hiện.</p>
+<p class="define callout"><code>verification</code> mô tả lệnh hoặc thao tác phải chạy cùng điều kiện đạt. <code>evidence</code> ghi revision, kết quả thực tế và phạm vi. Cùng một lệnh có thể chạy ở nhiều phiên và tạo nhiều record; giữ lệnh ổn định và ghi lần chạy phù hợp bên dưới.</p>
+<p>Ở bài 07, log và progress giữ kết quả thực tế. Bài này tập đưa kết quả đã quan sát vào <code>evidence</code> của JSON cùng revision và phạm vi để phiên sau và gate đều đọc được.</p>
+<p class="callout">Ví dụ iOS: “Người dùng chạm Mở nguồn và thấy ghi chú Simulator” cần assertion về màn hình đích. <code>BUILD SUCCEEDED</code> chỉ xác nhận build. <code>swift test</code> kiểm logic trả noteID từ package. Một log XCUITest có tên case và kết quả mới ghi được hành vi đã đi qua giao diện. Nếu test lọc theo tên, kiểm cả tên test và số ca: có công cụ kết thúc thành công khi không tìm được ca khớp. Một exit 0 đứng riêng khó xác nhận đúng hành vi.</p>
+<div class="callout ok">Cỡ record vừa tay: dùng một hành vi có thể kiểm trong một phiên. Ví dụ “tìm title-only trả noteID nguồn” có fixture, kết quả và đường kiểm rõ. “Làm lại toàn bộ search” trộn nhiều hành vi. “Thêm thuộc tính noteID vào một struct” mô tả implementation, có thể không nói được người dùng nhận gì. Hãy tách theo kết quả quan sát được và lớp kiểm có thể tái hiện.</div>
+<p class="callout">Khi dùng danh sách để đếm tiến độ, hãy giữ mẫu số rõ. Hai mục UI trong bài vẫn chờ dù title-search có evidence. Số mục chưa passing cho biết còn việc nào và mục nào đang blocked. Nếu lọc hết còn 0 mục, bạn chỉ vừa kiểm trạng thái của danh sách hiện có; chất lượng còn phụ thuộc việc đã nêu đủ hành vi và dùng đúng phép kiểm. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-08-why-feature-lists-are-harness-primitives/#core-concepts">L08 · Core Concepts</a>.</p>
+</div>
+<h3>Giữ evidence có thể tra lại khi hệ thống thay đổi</h3>
+<p class="callout">Giả sử cùng một feature deep link tồn tại ở hai build configuration. Debug dùng fixture cục bộ, còn Release đọc domain từ entitlement. Một verification chỉ ghi “chạy test deep link” khiến phiên sau có thể chạy đúng tên test nhưng sai configuration. Hãy mô tả input, scheme hoặc configuration và dấu hiệu kết thúc cần thấy. Evidence lưu giá trị thực sự đã dùng. Khi đổi domain, người review có đủ căn cứ để biết phải verify lại lớp nào.</p>
+<div class="table-wrap"><table><thead><tr><th>Câu ghi chung</th><th>Record có thể sử dụng</th></tr></thead><tbody>
+<tr><td>“Build xanh.”</td><td>Ghi scheme, configuration, destination và tiêu chí build. Để riêng hành vi chưa chạy.</td></tr>
+<tr><td>“Search đã test.”</td><td>Ghi filter, hai assertion cần có và kết quả test theo HEAD đã chạy.</td></tr>
+<tr><td>“Đợi chạy UI.”</td><td>Ghi điều kiện đang thiếu và người hoặc bước có thể gỡ. Khi có điều kiện, thực thi lại lệnh verification.</td></tr>
+</tbody></table></div>
+<p class="callout">Khi status và progress mâu thuẫn, truy record về lần chạy của nó. Ví dụ, progress ghi “đã xanh” nhưng feature record có verification cho Simulator khác, hãy kiểm thời điểm và revision của result bundle trước khi dùng. Nếu chưa tra được, ghi rõ thứ cần chạy lại. Tránh sao chép các trạng thái sang nhiều bản backlog: chỉ một file quyết định thứ tự làm, còn progress mô tả các lần chuyển có ý nghĩa.</p>
+<div class="callout warn">Một gate cấu trúc có thể đọc một mô tả test giả rồi báo OK nếu trường đó là chuỗi hợp lệ. Git diff cũng chỉ cho biết đường dẫn nào đổi. Khi thiết kế CI thật, để runner sinh hoặc xác nhận evidence và liên kết với chính commit đang review. Ở lab này, bạn đóng vai reviewer: đọc kết quả Swift Testing và kiểm tên ca trước khi chấp nhận bản ghi JSON.</div>
+<h2>🧰 Chuẩn bị</h2>
+<ul class="checklist"><li><label><input type="checkbox"> Git truy cập repo private, Swift, XcodeGen, jq và ripgrep.</label></li><li><label><input type="checkbox"> Thư mục bắt đầu trống. Chỉnh JSON và Markdown bằng editor hoặc công cụ sửa file.</label></li></ul>
+<p class="callout">Máy tác giả dùng Xcode 26.3, XcodeGen 2.49.0, jq 1.7.1-apple. Deployment target của Notes Lab là iOS 18.0. Bài này chạy package test trên macOS. Evidence Simulator iPhone 17 Pro Max / iOS 26.4 trong row <code>open-source</code> thuộc bài 10.</p>
+<h2>🛠 Thực hành</h2>
+<ol class="steps">
+<li><h3>Đo mâu thuẫn trên starter</h3>
+<pre><code>git clone --single-branch --no-tags --branch lesson-08-starter https://github.com/giauhuynhfreec/harness-engineering-ios-lab.git notes-lab
+cd notes-lab
+git status --short
+git rev-parse --short HEAD
+./init.sh
+jq '.features[] | select(.id == "title-search")' feature_list.json
+jq -er -f scripts/check-feature-list.jq feature_list.json
+printf 'gate_exit=%s\n' "$?"</code></pre>
+<p class="expect">Preflight READY với 4 test. Dòng title-search đang tự nhận passing và hai mảng trống. Máy tác giả thấy <code>title-search: thiếu verification</code> và gate exit khác 0 (máy tác giả: 5). Ghi riêng hai quan sát. Mảng evidence cũng trống dù checker báo lỗi verification trước cho cùng một record.</p>
+</li>
+<li><h3>Làm rõ lời hứa của record trước khi chạy test</h3>
+<p class="callout">Sửa riêng row <code>title-search</code> trong <code>feature_list.json</code>. Đặt <code>status</code> về <code>in_progress</code>. Đây là cách thu hồi một nhãn chưa có căn cứ để kiểm lại, sau khi xác nhận source và test vẫn ở checkpoint starter. Giữ ID, priority và mô tả hành vi. Giữ nguyên các row còn lại. Dùng mẫu trường sau để điền lệnh và điều kiện cần đọc ở log.</p>
+<pre><code>{
+  "status": "in_progress",
+  "verification": [
+    "[lệnh SwiftPM lọc đúng hai ca]",
+    "[hai kết quả quan sát được]"
+  ],
+  "evidence": []
+}</code></pre>
+<p class="callout">Đây là trích đoạn để thay ba trường trong row hiện có. Verification cần ghi một query title-only trả title và đúng noteID, và một query khớp cả title lẫn body vẫn trả đoạn body và index cũ. Nhãn <code>in_progress</code> biểu thị bạn đang audit (rà soát). Checker có thể chấp nhận hình dạng row ở bước này dù chưa có kết quả.</p>
+</li>
+<li><h3>Chạy đúng hai ca và giữ output thật</h3>
+<pre><code>swift test --package-path NotesCore --filter 'titleOnlyMatchReturnsTitleAndSource|titleAndBodyMatchKeepsOnlyMatchingBodyPassages' &gt; ../title-verification.log 2&gt;&amp;1
+printf 'test_exit=%s\n' "$?"
+rg 'titleOnlyMatch|titleAndBodyMatch|Test run with' ../title-verification.log</code></pre>
+<p class="expect">Máy tác giả thấy exit 0, đúng hai tên ca kết thúc bằng <code>passed</code> và <code>Test run with 2 tests in 0 suites passed</code>. Nếu số ca không đúng thì đọc filter và log trước khi chốt. Nếu test đỏ hay không chạy được, giữ phiên ở trạng thái đang kiểm hoặc ghi blocker cụ thể.</p>
+<p class="callout">Giữ lệnh ở trường verification. Điền một dòng evidence với HEAD đã ghi, exit code, hai test thực sự pass và phạm vi package. Khi có đủ, đặt <code>status</code> thành <code>passing</code>. Ghi trong <code>claude-progress.md</code> kết quả audit và phạm vi chưa kiểm. Trong <code>session-handoff.md</code>, trỏ tới verification và evidence của ID này rồi ghi rằng lượt này dừng sau audit.</p>
+</li>
+<li><h3>Đo lại cùng gate và thử bỏ evidence qua stdin</h3>
+<pre><code>jq -er -f scripts/check-feature-list.jq feature_list.json
+printf 'gate_exit=%s\n' "$?"
+jq '(.features[] | select(.id == "title-search").evidence) = []' feature_list.json | jq -er -f scripts/check-feature-list.jq
+printf 'negative_exit=%s\n' "$?"
+jq '.features[] | select(.id == "title-search")' feature_list.json</code></pre>
+<p class="expect">File hoàn chỉnh cho <code>FEATURE LIST OK</code>, exit 0. Dữ liệu mô phỏng đi qua pipe bị chặn với <code>title-search: passing thiếu evidence</code>, máy tác giả exit 5. File trên đĩa vẫn giữ evidence, xác nhận bằng lệnh cuối. Phép thử âm chỉ thay một trường để kiểm gate có phản ứng đúng khi trạng thái và lệnh vẫn còn.</p>
+</li>
+<li><h3>Đối chiếu và handoff</h3>
+<pre><code>git diff --check
+git diff --exit-code HEAD -- NotesLab NotesCore NotesLabUITests project.yml
+git status --short</code></pre>
+<p class="expect">Diff source, test, UI và project rỗng. Status chỉ có <code>feature_list.json</code>, <code>claude-progress.md</code> và <code>session-handoff.md</code>. Trong diff JSON kiểm bằng mắt các row khác còn nguyên. Ghi các kết quả sau vào phiếu.</p>
+<div class="table-wrap"><table><thead><tr><th>Quan sát</th><th>Exit</th><th>Evidence cần ghi</th></tr></thead><tbody>
+<tr><td>Gate trước sửa</td><td>…</td><td>Diagnostic đầu của title-search.</td></tr>
+<tr><td>Verification theo hành vi</td><td>…</td><td>Hai tên test và phạm vi.</td></tr>
+<tr><td>Gate sau sửa</td><td>…</td><td>Kết quả kiểm cùng lệnh trên file hoàn chỉnh.</td></tr>
+<tr><td>Gate với evidence bị bỏ qua stdin</td><td>…</td><td>Diagnostic, và file thật còn evidence.</td></tr>
+</tbody></table></div>
+</li></ol>
+<h2>✅ Tiêu chí đạt</h2><div class="callout ok">Đủ bốn kết quả trong phiếu, record có verification cụ thể, evidence gắn revision và đúng hai test, gate pass với file thật và fail với dữ liệu bị bỏ evidence. Source và test giữ nguyên. Handoff ghi rõ kiểm ở package và dừng tại đây.</div>
+<h2>🧯 Lỗi hay gặp</h2><div class="table-wrap"><table><thead><tr><th>Triệu chứng</th><th>Cách kiểm tiếp</th></tr></thead><tbody>
+<tr><td>jq báo lỗi parse</td><td>Đọc vị trí lỗi, kiểm dấu ngoặc, dấu phẩy và quote trước khi tìm lỗi trạng thái.</td></tr>
+<tr><td>Gate OK nhưng test chạy sai tên</td><td>Đối chiếu cả hai tên và số ca. Gate chỉ kiểm hình dạng bản ghi và ràng buộc trạng thái.</td></tr>
+<tr><td>Test xanh nhưng gate đỏ</td><td>Đọc ID và trường bị thiếu. Điền kết quả quan sát, giữ lệnh chạy ở trường riêng.</td></tr>
+<tr><td>Pipe âm làm sau đó file thật cũng rỗng</td><td>Kiểm có vô tình redirect đè file đầu vào hay không. Lệnh mẫu chỉ đưa dữ liệu mô phỏng qua stdout.</td></tr>
+</tbody></table></div>
+<h2>🧠 Tự kiểm tra <span class="quiz-score"></span></h2>
+<div class="quiz" data-qid="08-q1"><p class="q">Row passing có lệnh nhưng evidence trống. Cần làm gì?</p><button class="opt">Đếm vào số mục đã verify</button><button class="opt" data-correct="true">Chạy đúng phép kiểm rồi ghi kết quả ở checkout đang xét</button><button class="opt">Tạo một ID mới cho cùng việc</button><div class="explain">Verification cho cách kiểm. Evidence nối kết quả với lần chạy.</div></div>
+<div class="quiz" data-qid="08-q2"><p class="q">Không thể chạy XCUITest vì thiếu runtime. Trạng thái hợp lý?</p><button class="opt" data-correct="true">Blocked kèm runtime cần để tiếp tục</button><button class="opt">Passing vì SwiftPM xanh</button><button class="opt">Tạo một test không có assertion</button><div class="explain">Blocker mô tả điều kiện cần khôi phục để chạy đúng verification.</div></div>
+<div class="quiz" data-qid="08-q3"><p class="q">Gate trả FEATURE LIST OK. Điều gì còn phải kiểm?</p><button class="opt">Kiểm lại chữ OK</button><button class="opt">Chỉ cần đếm file JSON</button><button class="opt" data-correct="true">Đọc execution evidence để xác nhận test chạy đúng hành vi</button><div class="explain">Checker không thực thi lệnh ghi trong feature record.</div></div>
+<h2>🔁 Ôn lại</h2>
+<div class="quiz" data-qid="08-r1"><p class="q">Bài 07 giới hạn bao nhiêu feature đang làm trong một phiên?</p><button class="opt" data-correct="true">Tối đa một</button><button class="opt">Hai nếu cùng màn hình</button><button class="opt">Tất cả các mục chưa pass</button><div class="explain">Mục tiếp theo chỉ mở ở phiên kế sau khi biết kết quả hiện tại.</div></div>
+<div class="quiz" data-qid="08-r2"><p class="q">Bài 05 ghi evidence ở đâu để phiên sau có thể đọc?</p><button class="opt">Trong trí nhớ của agent</button><button class="opt" data-correct="true">Bản ghi handoff và progress gắn revision</button><button class="opt">Chỉ trong terminal scrollback</button><div class="explain">Một phiên mới cần record có đường dẫn và phạm vi.</div></div>
+<h2>📝 Nhớ 3 ý</h2><ol class="recap"><li>Feature list diễn đạt hành vi, trạng thái và cách kiểm ở một nơi mà nhiều bước có thể đọc.</li><li>Chỉ công nhận passing khi có evidence của lần chạy đúng phạm vi.</li><li>Kiểm cấu trúc và kiểm hành vi cung cấp hai kết quả bổ sung cho nhau.</li></ol>
+<h2>🏋️ Bài tập mở rộng</h2><p class="callout">Chọn một việc thuộc UI trong app của bạn. Viết verification và evidence mẫu cho ba tình huống gồm chưa bắt đầu, thiếu runtime và đã kiểm đạt. Khi chưa có lần kiểm nào, dùng <code>evidence: []</code>. Nếu lần chạy mới blocked, ghi runtime còn thiếu và cách gỡ trong <code>notes</code> hoặc blocker. Giữ evidence lịch sử còn hợp lệ cùng revision và phạm vi của nó. Chỉ mở lời giải mẫu sau khi tự làm xong.</p>
+<details class="hint"><summary>💡 Gợi ý</summary><p>Đặt tên hành vi theo thao tác và kết quả người dùng thấy. Bí quyết là ghi điều kiện cần có để chạy lại.</p></details>
+<details class="exercise"><summary>🔑 Lời giải mẫu</summary><p>Tag <code>lesson-08-solution</code> lưu record cho title-search và log tóm tắt trong tiến độ. Với việc UI, verification nêu thao tác và màn hình đích. Trước triển khai để <code>not_started</code> với <code>evidence: []</code> nếu chưa có lần kiểm. Nếu thiếu runtime, ghi <code>blocked</code> kèm runtime cần cài và giữ các record lịch sử đã có. Khi ca UI chạy đạt, ghi scheme, destination, assertion, revision và result bundle.</p></details>
+<h2>📚 Nguồn</h2><ul><li><a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-08-why-feature-lists-are-harness-primitives/">L08 · Use Feature Lists to Constrain What the Agent Does</a></li><li><a href="https://github.com/walkinglabs/learn-harness-engineering/blob/7ca44e1/docs/en/resources/templates/feature_list.json">WalkingLabs · Template feature_list.json</a></li></ul>
+</main><footer class="page-foot"><nav class="lesson-nav"><a href="07-gioi-han-pham-vi.html">← Bài 07</a><span class="lesson-actions"><button class="btn copy-results" type="button">📋 Copy kết quả bài này</button><button class="complete-btn" type="button">Đánh dấu hoàn thành bài</button></span><a href="09-chot-bang-evidence.html">Bài 09 →</a></nav></footer><script src="../assets/js/course.js"></script></body></html>

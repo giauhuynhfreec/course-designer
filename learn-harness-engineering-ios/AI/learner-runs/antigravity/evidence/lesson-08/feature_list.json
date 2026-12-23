@@ -1,0 +1,74 @@
+{
+  "project": "Notes Lab",
+  "last_updated": "2026-12-02",
+  "rules": {
+    "single_active_feature": true,
+    "passing_requires_evidence": true,
+    "do_not_skip_verification": true
+  },
+  "status_legend": {
+    "not_started": "Chưa bắt đầu.",
+    "in_progress": "Đang thực hiện.",
+    "blocked": "Chờ điều kiện gỡ chặn đã ghi.",
+    "passing": "Đã kiểm đạt và ghi evidence."
+  },
+  "features": [
+    {
+      "id": "open-source",
+      "priority": 1,
+      "user_visible_behavior": "Tìm simctl và mở nguồn sẽ hiển thị ghi chú Simulator.",
+      "status": "passing",
+      "verification": [
+        "OpenSourceTests.testSearchOpensMatchingNote trên iPhone 17 Pro Max / iOS 26.4"
+      ],
+      "area": "navigation",
+      "title": "Mở ghi chú nguồn",
+      "evidence": [
+        "Checkpoint lesson-10-solution (c54fb63), bài 10 r5: 1 XCUITest pass sau sửa route, TEST SUCCEEDED; không chạy lại ở bài 08."
+      ],
+      "notes": ""
+    },
+    {
+      "id": "title-search",
+      "priority": 2,
+      "user_visible_behavior": "Query khớp title nhưng không khớp body trả một kết quả có tiêu đề và đúng noteID; nếu body cũng khớp, giữ các đoạn body.",
+      "status": "passing",
+      "verification": [
+        "swift test --package-path NotesCore --filter 'titleOnlyMatchReturnsTitleAndSource|titleAndBodyMatchKeepsOnlyMatchingBodyPassages'",
+        "Cả 2 test pass trên package NotesCore (Test run with 2 tests in 0 suites passed): query title-only trả passage tiêu đề và đúng noteID; query khớp cả title lẫn body vẫn trả đoạn body và paragraph index cũ."
+      ],
+      "area": "search",
+      "title": "Tìm theo tiêu đề",
+      "evidence": [
+        "Checkout eabff62 (lesson-08-starter), exit 0, phạm vi SwiftPM package NotesCore trên macOS (chưa kiểm app/UI): Test run with 2 tests in 0 suites passed — titleOnlyMatchReturnsTitleAndSource() passed, titleAndBodyMatchKeepsOnlyMatchingBodyPassages() passed."
+      ],
+      "notes": ""
+    },
+    {
+      "id": "highlight-matches",
+      "priority": 3,
+      "user_visible_behavior": "Kết quả tìm kiếm tô đậm chữ khớp trong đoạn trích.",
+      "status": "not_started",
+      "verification": [
+        "Nhập query khớp một phần đoạn trích; kiểm chính phần khớp được tô đậm."
+      ],
+      "area": "search-ui",
+      "title": "Tô đậm kết quả",
+      "evidence": [],
+      "notes": ""
+    },
+    {
+      "id": "empty-search-message",
+      "priority": 4,
+      "user_visible_behavior": "Query không khớp hiển thị thông báo không tìm thấy.",
+      "status": "not_started",
+      "verification": [
+        "Nhập query không khớp fixture; kiểm thông báo không tìm thấy xuất hiện."
+      ],
+      "area": "search-ui",
+      "title": "Thông báo không tìm thấy",
+      "evidence": [],
+      "notes": ""
+    }
+  ]
+}

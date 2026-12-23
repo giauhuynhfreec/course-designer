@@ -1,0 +1,6 @@
+# Quyết định thiết kế (DECISIONS)
+
+- **Hợp đồng `noteID`**: `NotesSearch.matches(_:in:)` phải giữ đúng `SearchMatch.noteID == note.id` cho mọi kết quả tìm kiếm (bao gồm cả kết quả khớp theo `title` ở bước triển khai kế tiếp).
+- **Lý do**: Kiểm tra `NotesLab/NotesLabApp.swift:39-42` cho thấy giao diện SwiftUI tra cứu ghi chú nguồn qua `notes.first(where: { $0.id == match.noteID })` (dòng 39) và dùng `NavigationLink("Mở nguồn") { detail(note) }` (dòng 42) để mở chi tiết ghi chú; dòng 24 dùng `detail(note)` từ danh sách `notes`. Nếu bỏ hoặc làm sai `noteID`, nút "Mở nguồn" sẽ không tìm thấy ghi chú nguồn hoặc mở sai ghi chú.
+- **Ranh giới phạm vi**: `task-prompt.md` chỉ giao cho lượt hiện tại thêm test title-only tại `NotesCore/Tests/NotesCoreTests/NotesSearchTests.swift` và dừng khi có test đỏ. Việc triển khai title-only ở `NotesCore/Sources/NotesCore/Note.swift` (không chạm `NotesLab/NotesLabApp.swift`) là đề xuất bàn giao cho phiên sau khi được giao task triển khai.
+- **Nơi xác minh**: `NotesCore/Tests/NotesCoreTests/NotesSearchTests.swift:16-20` (`titleOnlyMatchKeepsSourceID()`, assertion `result.map(\.noteID) == ["simulator"]`) và `NotesLab/NotesLabApp.swift:39-42` (`match.noteID` -> `detail(note)`).

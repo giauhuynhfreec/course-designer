@@ -1,0 +1,52 @@
+diff --git a/claude-progress.md b/claude-progress.md
+index 0b31605..99e894e 100644
+--- a/claude-progress.md
++++ b/claude-progress.md
+@@ -1,3 +1,9 @@
+ # Tiến độ Notes Lab
+ 
+-Logic title-search và test từ bài 07 đã có. Feature list vẫn báo passing, nhưng record title-search thiếu verification và evidence. Cần audit trước khi phiên sau dùng trạng thái này để chọn việc.
++- Audit `title-search` trên checkout `eabff62` (`lesson-08-starter`):
++  - Trạng thái ban đầu tự nhận `passing` nhưng `verification` và `evidence` đều rỗng; gate `scripts/check-feature-list.jq` fail với exit 5 (`title-search: thiếu verification`).
++  - Đã hạ tạm `title-search` về `in_progress`, bổ sung `verification` (lệnh SwiftPM lọc 2 test và tiêu chí quan sát) rồi chạy `swift test --package-path NotesCore --filter 'titleOnlyMatchReturnsTitleAndSource|titleAndBodyMatchKeepsOnlyMatchingBodyPassages'` (exit 0, `Test run with 2 tests in 0 suites passed`: `titleOnlyMatchReturnsTitleAndSource()` và `titleAndBodyMatchKeepsOnlyMatchingBodyPassages()` đều passed).
++  - Đã ghi `evidence` gắn `eabff62`, exit 0, đúng 2 tên test và phạm vi package, sau đó cập nhật `title-search` lại `passing`. Gate `scripts/check-feature-list.jq` pass (`FEATURE LIST OK`, exit 0), và phép thử âm bỏ `evidence` qua stdin fail (exit 5: `title-search: passing thiếu evidence`).
++- Phạm vi chưa kiểm:
++  - Lần audit này chỉ chạy package test `NotesCore` trên macOS; chưa chạy build/test tầng app iOS, chưa chạy XCUITest trên Simulator.
++  - Các mục `highlight-matches` (priority 3) và `empty-search-message` (priority 4) vẫn ở trạng thái `not_started`.
+diff --git a/feature_list.json b/feature_list.json
+index d0f8322..b5bab78 100644
+--- a/feature_list.json
++++ b/feature_list.json
+@@ -33,10 +33,15 @@
+       "priority": 2,
+       "user_visible_behavior": "Query khớp title nhưng không khớp body trả một kết quả có tiêu đề và đúng noteID; nếu body cũng khớp, giữ các đoạn body.",
+       "status": "passing",
+-      "verification": [],
++      "verification": [
++        "swift test --package-path NotesCore --filter 'titleOnlyMatchReturnsTitleAndSource|titleAndBodyMatchKeepsOnlyMatchingBodyPassages'",
++        "Cả 2 test pass trên package NotesCore (Test run with 2 tests in 0 suites passed): query title-only trả passage tiêu đề và đúng noteID; query khớp cả title lẫn body vẫn trả đoạn body và paragraph index cũ."
++      ],
+       "area": "search",
+       "title": "Tìm theo tiêu đề",
+-      "evidence": [],
++      "evidence": [
++        "Checkout eabff62 (lesson-08-starter), exit 0, phạm vi SwiftPM package NotesCore trên macOS (chưa kiểm app/UI): Test run with 2 tests in 0 suites passed — titleOnlyMatchReturnsTitleAndSource() passed, titleAndBodyMatchKeepsOnlyMatchingBodyPassages() passed."
++      ],
+       "notes": ""
+     },
+     {
+diff --git a/session-handoff.md b/session-handoff.md
+index 97496fa..86ccfdb 100644
+--- a/session-handoff.md
++++ b/session-handoff.md
+@@ -1,5 +1,7 @@
+ # Handoff Notes Lab
+ 
+-1. Kiểm checkout, chạy ./init.sh và đọc feature_list.json.
+-2. Bước title-search đã có evidence package trong claude-progress.md.
+-3. Khi được giao, chọn đúng một việc theo priority. Đọc docs/ui-verification.md nếu việc tiếp theo đi qua UI.
++1. Kiểm checkout (`eabff62`), chạy `./init.sh` và đọc `feature_list.json`.
++2. Đã hoàn tất audit cho feature `title-search`:
++   - Xem `feature_list.json` -> `features` có `id == "title-search"`, trường `verification` (lệnh SwiftPM lọc 2 ca và điều kiện đạt) và trường `evidence` (ghi nhận HEAD `eabff62`, exit 0, 2 test `titleOnlyMatchReturnsTitleAndSource` và `titleAndBodyMatchKeepsOnlyMatchingBodyPassages` pass trong phạm vi package `NotesCore` trên macOS).
++   - Xem chi tiết phạm vi đã kiểm và chưa kiểm trong `claude-progress.md`.
++3. Lượt này dừng ngay sau bước audit `title-search` (không chỉnh source, test, UI hay `project.yml`). Khi tiếp nhận phiên mới để implement tiếp, chọn đúng một việc theo priority (`highlight-matches`) và đọc `docs/ui-verification.md` nếu việc tiếp theo đi qua UI.

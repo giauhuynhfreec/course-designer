@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 05 · Một feature một lúc: WIP=1, feature list, tín hiệu runtime</title>
+<link rel="stylesheet" href="../assets/css/course.css">
+<link rel="icon" href="../assets/favicon.png" sizes="128x128" type="image/png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-course="learn-harness-engineering" data-lesson="05">
+<header class="page-head">
+  <a class="crumb" href="../index.html">← Mục lục</a>
+  <div class="kicker">Bài 05 · ⏱ 45' <span class="optional-tag">(+10' bài tập tuỳ chọn)</span></div>
+  <h1>Một feature một lúc: WIP=1, feature list, tín hiệu runtime</h1>
+  <ul class="objectives">
+    <li>🎯 Sau bài này bạn có thể viết một <code>feature_list.json</code> theo schema của khoá, mỗi feature đủ bộ ba behavior / verification / state và chỉ một feature <code>in_progress</code>.</li>
+    <li>🎯 Sau bài này bạn có thể giao việc cho agent theo WIP=1 và chỉ chuyển một feature sang <code>passing</code> sau khi chính bạn chạy lại lệnh verify và thấy evidence.</li>
+    <li>🎯 Sau bài này bạn có thể dùng structured log để khoanh bug "chunk rỗng" của Project 04 trước khi sửa, và chặn vi phạm ranh giới layer bằng <code>scripts/check-architecture.sh</code>.</li>
+  </ul>
+  <nav class="journey" aria-label="Lộ trình">
+    <a href="01-model-manh-van-hong.html" data-lesson="01">01</a>
+    <a href="02-thi-nghiem-prompt-vs-harness.html" data-lesson="02">02</a>
+    <a href="03-repo-la-nguon-su-that.html" data-lesson="03">03</a>
+    <a href="04-noi-cac-phien.html" data-lesson="04">04</a>
+    <a href="05-mot-feature-mot-luc.html" data-lesson="05">05</a>
+    <a href="06-dung-tin-xong-roi.html" data-lesson="06">06</a>
+    <a href="07-quan-sat-va-ban-giao-sach.html" data-lesson="07">07</a>
+    <a href="08-capstone-harness-day-du.html" data-lesson="08">08</a>
+    <a href="09-loop-engineering.html" data-lesson="09">09</a>
+    <a href="10-graph-engineering.html" data-lesson="10">10</a>
+    <a href="11-harness-claude-code-codex.html" data-lesson="11">11</a>
+    <a href="12-harness-cho-repo-ios.html" data-lesson="12">12</a>
+    <a href="13-tong-ket.html" data-lesson="13">13</a>
+  </nav>
+</header>
+
+<main>
+  <h2>🖼 Bức tranh lớn</h2>
+  <figure>
+    <svg viewBox="0 0 720 300" role="img" aria-labelledby="t05-bigpic">
+      <title id="t05-bigpic">Hàng đợi feature, một ô in_progress duy nhất, cổng verify và tín hiệu runtime</title>
+      <defs>
+        <marker id="m05" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+        </marker>
+      </defs>
+      <!-- Queue -->
+      <text x="101" y="52" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">feature_list.json</text>
+      <rect x="16" y="66" width="170" height="50" rx="10" fill="var(--surface-2)" stroke="currentColor"/>
+      <text x="101" y="88" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">p04-001 · baseline</text>
+      <text x="101" y="106" text-anchor="middle" font-size="11" fill="var(--muted)">not_started</text>
+      <rect x="16" y="126" width="170" height="50" rx="10" fill="var(--surface-2)" stroke="currentColor"/>
+      <text x="101" y="148" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">p04-002 · logging</text>
+      <text x="101" y="166" text-anchor="middle" font-size="11" fill="var(--muted)">not_started</text>
+      <rect x="16" y="186" width="170" height="50" rx="10" fill="var(--surface-2)" stroke="currentColor"/>
+      <text x="101" y="208" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">p04-003 · chunking</text>
+      <text x="101" y="226" text-anchor="middle" font-size="11" fill="var(--muted)">not_started</text>
+      <line x1="186" y1="150" x2="226" y2="150" stroke="currentColor" marker-end="url(#m05)"/>
+      <!-- WIP slot -->
+      <rect x="230" y="60" width="180" height="180" rx="16" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 4"/>
+      <text x="320" y="86" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor">WIP = 1</text>
+      <rect x="250" y="118" width="140" height="58" rx="10" fill="var(--surface)" stroke="currentColor" stroke-width="2"/>
+      <text x="320" y="142" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">1 feature</text>
+      <text x="320" y="162" text-anchor="middle" font-size="12" fill="var(--muted)">in_progress</text>
+      <text x="320" y="214" text-anchor="middle" font-size="11" fill="var(--muted)">agent chỉ làm ô này</text>
+      <line x1="410" y1="150" x2="446" y2="150" stroke="currentColor" marker-end="url(#m05)"/>
+      <!-- Gate -->
+      <rect x="450" y="110" width="120" height="80" rx="12" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="2"/>
+      <text x="510" y="142" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Cổng verify</text>
+      <text x="510" y="162" text-anchor="middle" font-size="11" fill="currentColor">bạn chạy lại lệnh</text>
+      <line x1="570" y1="150" x2="596" y2="150" stroke="currentColor" marker-end="url(#m05)"/>
+      <rect x="600" y="110" width="104" height="80" rx="12" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="2"/>
+      <text x="652" y="142" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">passing</text>
+      <text x="652" y="162" text-anchor="middle" font-size="11" fill="currentColor">+ evidence</text>
+      <!-- fail loop -->
+      <path d="M510,110 L510,40 L320,40 L320,56" fill="none" stroke="var(--bad)" stroke-width="1.5" marker-end="url(#m05)"/>
+      <text x="415" y="32" text-anchor="middle" font-size="11" fill="currentColor">fail: ở lại in_progress, sửa tiếp</text>
+      <!-- runtime signal -->
+      <rect x="230" y="256" width="474" height="34" rx="8" fill="var(--surface-2)" stroke="var(--border)"/>
+      <text x="467" y="278" text-anchor="middle" font-size="12" fill="currentColor">Tín hiệu runtime: log JSON có totalChars cho agent thấy bug trước khi sửa</text>
+      <line x1="320" y1="256" x2="320" y2="244" stroke="currentColor" marker-end="url(#m05)"/>
+    </svg>
+    <figcaption>Bài này lắp 3 mảnh vào Project 04: hàng đợi feature, giới hạn chỉ một việc đang làm, và cổng verify do bạn giữ. Tín hiệu runtime giúp agent chứng minh nguyên nhân bug bằng output thay vì đoán.</figcaption>
+  </figure>
+  <p>Bài 04 giúp phiên sau biết phiên trước làm tới đâu. Bài này xử lý chuyện ngay trong một phiên: agent ôm nhiều việc cùng lúc rồi việc nào cũng dở. Bạn sẽ viết feature list cho Project 04, ép agent làm đúng một feature mỗi lần, và bắt nó tìm một bug cài sẵn bằng log trước khi được sửa.</p>
+
+  <h2>💡 Ý chính</h2>
+  <div class="idea">
+    <h3>Overreach và under-finish: vì sao WIP=1 là mặc định an toàn</h3>
+    <figure>
+      <pre class="mermaid">
+flowchart TB
+  Budget["Ngân sách suy luận của 1 phiên = C"] --> One["WIP = 1<br/>mỗi việc nhận cả C"]
+  Budget --> Many["WIP = 5<br/>mỗi việc chỉ nhận C/5"]
+  One --> Pass["1 feature passing<br/>có evidence"]
+  Many --> Half["5 feature dở dang<br/>không cái nào qua verify"]
+  Half --> Next["Phiên sau phải đoán<br/>rồi làm lại"]
+      </pre>
+      <figcaption>Theo L07: context và ngân sách verify của một phiên là có hạn. Mở 5 việc thì mỗi việc chỉ còn một phần năm, và thường không việc nào tới được đích.</figcaption>
+    </figure>
+    <p class="analogy">Thợ sơn nhận 5 phòng. Mỗi phòng sơn một lớp lót rồi chuyển phòng khác thì cuối ngày không phòng nào ở được. Sơn xong hẳn phòng 1 thì chủ nhà kiểm rồi dọn vào ngay. Phòng ứng với feature, "ở được" ứng với <code>passing</code>, chủ nhà kiểm ứng với cổng verify. Ví dụ hụt: thợ thật biết mệt nên tự dừng, còn agent nghĩ thêm việc "tiện tay" gần như không tốn gì.</p>
+    <p class="define">WIP=1 (WIP là work in progress, số việc đang làm dở) nghĩa là tại mỗi thời điểm chỉ một feature ở trạng thái đang làm, và feature sau chỉ bắt đầu khi feature trước đã qua verify.</p>
+    <div class="table-wrap"><table>
+      <tr><th>Thuật ngữ (L07)</th><th>Nghĩa đo được</th><th>Trông thế nào ở P04</th></tr>
+      <tr><td>Overreach (ôm đồm)</td><td>Một phiên kích hoạt nhiều việc hơn mức làm xong được</td><td>Đang thêm logging lại "tiện tay" sửa chunking và refactor <code>persistence-service.ts</code></td></tr>
+      <tr><td>Under-finish (làm dở)</td><td>Tỉ lệ việc qua verify trên số việc đã mở quá thấp</td><td>3 feature đều có code, không feature nào có evidence</td></tr>
+      <tr><td>VCR (Verified Completion Rate)</td><td>Số việc đã verify / số việc đã mở. L07 khuyên chặn mở việc mới khi VCR &lt; 1</td><td>Mở 1, verify 1: VCR = 1, được mở việc tiếp</td></tr>
+    </table></div>
+    <div class="callout warn">⚠️ L07 có "Real-World Case" so sánh 87,5% và 37,5% feature hoàn thành. Case này không có nguồn đo, chỉ là minh hoạ. Nguồn có thật là bài của Anthropic về long-running agent: coding agent làm một feature mỗi lần, verify, commit, cập nhật progress rồi mới sang feature khác.</div>
+  </div>
+
+  <div class="idea">
+    <h3>Bộ ba behavior / verification / state, và evidence phải chạy được</h3>
+    <figure>
+      <svg viewBox="0 0 720 250" role="img" aria-labelledby="t05-triple">
+        <title id="t05-triple">Các trường trong template feature_list.json ứng với bộ ba behavior, verification, state</title>
+        <rect x="16" y="16" width="300" height="218" rx="12" fill="var(--surface-2)" stroke="currentColor"/>
+        <text x="166" y="40" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Một feature trong template</text>
+        <text x="36" y="76" font-size="13" font-family="ui-monospace, Menlo, monospace" fill="currentColor">"user_visible_behavior"</text>
+        <text x="36" y="116" font-size="13" font-family="ui-monospace, Menlo, monospace" fill="currentColor">"verification": [ … ]</text>
+        <text x="36" y="156" font-size="13" font-family="ui-monospace, Menlo, monospace" fill="currentColor">"status"</text>
+        <text x="36" y="186" font-size="13" font-family="ui-monospace, Menlo, monospace" fill="currentColor">"evidence": [ … ]</text>
+        <text x="36" y="218" font-size="12" font-family="ui-monospace, Menlo, monospace" fill="var(--muted)">id, priority, area, title, notes</text>
+        <rect x="420" y="40" width="284" height="52" rx="10" fill="var(--accent-soft)" stroke="var(--accent)"/>
+        <text x="562" y="62" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Behavior</text>
+        <text x="562" y="80" text-anchor="middle" font-size="11" fill="currentColor">người dùng thấy gì khi xong</text>
+        <rect x="420" y="100" width="284" height="52" rx="10" fill="var(--warn-soft)" stroke="var(--warn)"/>
+        <text x="562" y="122" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Verification</text>
+        <text x="562" y="140" text-anchor="middle" font-size="11" fill="currentColor">lệnh hoặc bước kiểm cụ thể</text>
+        <rect x="420" y="160" width="284" height="52" rx="10" fill="var(--ok-soft)" stroke="var(--ok)"/>
+        <text x="562" y="182" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">State</text>
+        <text x="562" y="200" text-anchor="middle" font-size="11" fill="currentColor">đang ở đâu, kèm bằng chứng</text>
+        <line x1="226" y1="72" x2="418" y2="66" stroke="var(--muted)"/>
+        <line x1="216" y1="112" x2="418" y2="126" stroke="var(--muted)"/>
+        <line x1="100" y1="152" x2="418" y2="184" stroke="var(--muted)"/>
+        <line x1="190" y1="182" x2="418" y2="190" stroke="var(--muted)"/>
+      </svg>
+      <figcaption>Template <code>docs/<wbr>en/<wbr>resources/<wbr>templates/<wbr>feature_list.json</code> của repo (schema chuẩn của khoá) có đủ ba phần L08 đòi. Thiếu một phần là feature đó chưa dùng được.</figcaption>
+    </figure>
+    <p class="analogy">Phiếu order trong bếp ghi ba thứ: món gì (behavior), nếm thế nào trước khi ra món (verification), và món đang ở đâu kèm chữ ký người nếm (state + evidence). Phiếu chỉ ghi "bàn 5, món gà, gần xong" thì ca sau không biết đã nếm chưa. Ví dụ hụt: đầu bếp nhìn đĩa là biết chín hay sống, còn agent chỉ "thấy" được output của lệnh bạn cho nó chạy.</p>
+    <p class="define">Một feature dùng được phải có đủ ba phần: hành vi người dùng thấy được, các bước kiểm chạy được, và trạng thái hiện tại kèm evidence (bằng chứng như output lệnh, dòng log, mã commit).</p>
+    <div class="table-wrap"><table>
+      <tr><th>Verification yếu (không chạy được)</th><th>Verification mạnh (chạy được, có output)</th></tr>
+      <tr><td>"Code chunking đã viết lại sạch"</td><td><code>npx tsx scripts/repro-chunks.ts data/sample-documents/design-notes.md</code> in <code>totalChars</code> &gt; 0</td></tr>
+      <tr><td>"Agent đã test, không còn chunk rỗng"</td><td>Chạy lại với file ngắn hơn 1000 ký tự, kết quả vẫn đúng</td></tr>
+      <tr><td>"Type check ổn"</td><td><code>npm run check; echo "exit: $?"</code> in <code>exit: 0</code></td></tr>
+    </table></div>
+    <div class="callout warn">⚠️ Repo có ít nhất 5 kiểu schema feature list: template (<code>not_started / in_progress / blocked / passing</code>), text L07/L08 (<code>active</code> thay cho <code>in_progress</code>), <code>scope-tracker.ts</code> của L07 (<code>active / pending / done</code>), code L08 (<code>passes: true/false</code>), P03 (<code>not-started / pass / fail</code>). Khoá theo template. Script <code>feature-list-validator.ts</code> của L08 chỉ đọc schema cũ: chạy trên file theo template nó báo "must contain a JSON array at the top level" và exit 1 (đã chạy thử).</div>
+  </div>
+
+  <div class="idea">
+    <h3>State machine và pass-state gating: agent không tự chấm mình passing</h3>
+    <figure>
+      <svg viewBox="0 0 720 260" role="img" aria-labelledby="t05-status">
+        <title id="t05-status">Trạng thái feature: not_started sang in_progress sang passing theo một đường thẳng; blocked rẽ vuông góc lên trên từ in_progress và quay lại khi gỡ xong</title>
+        <defs>
+          <marker id="m05status" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+          </marker>
+        </defs>
+        <rect x="290" y="20" width="140" height="48" rx="12" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="2"/>
+        <text x="360" y="49" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">blocked</text>
+        <rect x="40" y="172" width="140" height="48" rx="12" fill="var(--surface)" stroke="currentColor"/>
+        <text x="110" y="201" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">not_started</text>
+        <rect x="290" y="172" width="140" height="48" rx="12" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+        <text x="360" y="201" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">in_progress</text>
+        <rect x="540" y="172" width="140" height="48" rx="12" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="2"/>
+        <text x="610" y="201" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">passing</text>
+        <text x="610" y="242" text-anchor="middle" font-size="12" fill="var(--muted)">một chiều, không lùi</text>
+        <line x1="180" y1="196" x2="286" y2="196" stroke="currentColor" marker-end="url(#m05status)"/>
+        <text x="235" y="170" text-anchor="middle" font-size="12" fill="var(--muted)">bạn chọn</text>
+        <text x="235" y="186" text-anchor="middle" font-size="12" fill="var(--muted)">đúng 1 cái</text>
+        <line x1="430" y1="196" x2="536" y2="196" stroke="currentColor" marker-end="url(#m05status)"/>
+        <text x="485" y="170" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok)">verify pass</text>
+        <text x="485" y="186" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok)">+ có evidence</text>
+        <line x1="345" y1="68" x2="345" y2="168" stroke="currentColor" marker-end="url(#m05status)"/>
+        <text x="335" y="124" text-anchor="end" font-size="12" fill="var(--muted)">gỡ xong blocker</text>
+        <line x1="375" y1="172" x2="375" y2="72" stroke="currentColor" marker-end="url(#m05status)"/>
+        <text x="385" y="116" font-size="12" fill="var(--muted)">vướng phụ thuộc,</text>
+        <text x="385" y="132" font-size="12" fill="var(--muted)">ghi lý do</text>
+      </svg>
+      <figcaption>4 trạng thái theo <code>status_legend</code> của template. Đường duy nhất vào <code>passing</code> là verify chạy thành công. L08 coi bước này là một chiều: đã passing thì không lùi.</figcaption>
+    </figure>
+    <p class="analogy">Thư bảo đảm chỉ được đóng dấu "đã giao" khi bưu tá có chữ ký người nhận. Người gửi không tự đóng dấu được. Bưu tá ứng với người chấm (bạn hoặc một script), chữ ký ứng với evidence, người gửi ứng với agent. Ví dụ hụt: bưu tá không cần hiểu nội dung thư, còn người chấm feature phải tự chạy lại lệnh verify chứ không chỉ nhìn xem có "chữ ký".</p>
+    <p class="define">Pass-state gating là luật: agent không tự chuyển feature sang <code>passing</code>; chỉ khi các bước verify chạy thành công và evidence được ghi thì người chấm mới đổi trạng thái.</p>
+    <div class="callout">💡 Bài của Anthropic về long-running agent làm tương tự: feature list ban đầu toàn bộ ở trạng thái fail, agent chỉ được sửa đúng trường <code>passes</code>, và họ chọn JSON vì model ít làm hỏng file JSON hơn Markdown. Bài này làm bản chặt hơn: agent chỉ được ghi <code>evidence</code> và <code>notes</code>, còn <code>status</code> do bạn đổi.</div>
+  </div>
+
+  <div class="idea">
+    <h3>Tín hiệu runtime: structured log cho agent thấy bug trước khi sửa</h3>
+    <figure>
+      <svg viewBox="0 0 720 270" role="img" aria-labelledby="t05-log">
+        <title id="t05-log">So sánh log console.log của starter với structured log khi index file design-notes.md</title>
+        <rect x="16" y="14" width="688" height="112" rx="12" fill="var(--bad-soft)" stroke="var(--bad)"/>
+        <text x="32" y="38" font-size="13" font-weight="700" fill="currentColor">Log của starter (console.log)</text>
+        <text x="32" y="64" font-size="11" font-family="ui-monospace, Menlo, monospace" fill="currentColor">[IndexingService] chunkDocument called for 3f2a…, content length=1940</text>
+        <text x="32" y="84" font-size="11" font-family="ui-monospace, Menlo, monospace" fill="currentColor">[IndexingService] chunkDocument produced 6 chunks for 3f2a…</text>
+        <text x="32" y="112" font-size="12" fill="currentColor">→ Trông ổn: có 6 chunk. Không có trường nào cho biết chunk chứa gì.</text>
+        <rect x="16" y="140" width="688" height="116" rx="12" fill="var(--ok-soft)" stroke="var(--ok)"/>
+        <text x="32" y="164" font-size="13" font-weight="700" fill="currentColor">Structured log (kiểu logger.ts của solution), thêm trước khi sửa bug</text>
+        <text x="32" y="190" font-size="11" font-family="ui-monospace, Menlo, monospace" fill="currentColor">{"timestamp":"…","level":"INFO","service":"IndexingService","message":"chunkDocument complete",</text>
+        <text x="32" y="208" font-size="11" font-family="ui-monospace, Menlo, monospace" fill="currentColor"> "data":{"documentId":"3f2a…","totalChunks":6,"totalChars":0}}</text>
+        <text x="32" y="240" font-size="12" fill="currentColor">→ totalChars = 0: cả 6 chunk đều rỗng. Agent có chỗ để bám vào mà tìm dòng code gây lỗi.</text>
+      </svg>
+      <figcaption>Số 6 chunk và 0 ký tự là mình tính lại bằng đúng thuật toán trong <code>indexing-service.ts</code> với file mẫu <code>design-notes.md</code> (1940 ký tự). Sau khi sửa, cùng file cho <code>totalChars</code> = 1929. Câu chữ của dòng log trong máy bạn tuỳ agent đặt.</figcaption>
+    </figure>
+    <p class="analogy">Kho hàng báo "đã nhập 6 thùng" thì ai cũng yên tâm. Phiếu kiểm kê có cột cố định "số thùng, tổng khối lượng" ghi "6 thùng, 0 kg" thì lộ ngay thùng rỗng. Thùng ứng với chunk, khối lượng ứng với <code>totalChars</code>, phiếu có cột cố định ứng với structured log. Ví dụ hụt: thủ kho mở thùng ra là thấy rỗng, còn agent chỉ đọc được những trường bạn cho in ra.</p>
+    <p class="define">Structured log là log in theo cấu trúc cố định (ở P04 là một dòng JSON có <code>timestamp</code>, <code>level</code>, <code>service</code>, <code>message</code>, <code>data</code>), nên agent và script lọc, đếm, so sánh được thay vì đoán từ câu chữ.</p>
+    <div class="callout">💡 Bug cài sẵn nằm ở <code>src/services/indexing-service.ts</code> của starter: file dài hơn 1000 ký tự thì mọi chunk bị gán chuỗi rỗng, nên Q&amp;A không tìm ra citation. Cả 3 file mẫu trong <code>data/sample-documents/</code> đều dài hơn 1000 ký tự, nên file nào cũng tái hiện được bug.</div>
+  </div>
+
+  <h2>🧰 Chuẩn bị</h2>
+  <ul class="checklist">
+    <li><label><input type="checkbox"> Đã có <code>~/HarnessLab/lhe</code> (repo gốc, clone ở bài 01).</label></li>
+    <li><label><input type="checkbox"> Node 18 trở lên và npm. Máy bạn có Node v22.22.0, npm 10.9.4.</label></li>
+    <li><label><input type="checkbox"> Có mạng: <code>npm install</code> tải Electron; <code>npx tsx</code> tải tsx ở lần chạy đầu (tsx chưa cài trên máy bạn).</label></li>
+    <li><label><input type="checkbox"> Claude Code hoặc Codex đã đăng nhập, mở được trong <code>~/HarnessLab/p04</code>.</label></li>
+  </ul>
+
+  <h2>🛠 Thực hành <span class="optional-tag">~25'</span></h2>
+  <ol class="steps">
+    <li>
+      <h3>Chép starter P04, xoá dòng lộ đáp án, commit</h3>
+      <p>Starter có sẵn 2 dòng comment <code>// BUG: …</code> nói thẳng nguyên nhân. Xoá đi để agent phải chứng minh bằng log. Starter cũng không có <code>.gitignore</code> (repo gốc có ở thư mục gốc, chép ra là mất), nên thêm trước khi <code>npm install</code>.</p>
+      <pre><code>cd ~/HarnessLab
+cp -R lhe/projects/project-04/starter p04
+cd p04
+sed -i '' '/BUG: For long documents/d; /This causes files over/d' src/services/indexing-service.ts
+grep -c "BUG" src/services/indexing-service.ts
+printf 'node_modules/\ndist/\n' &gt; .gitignore
+git init &amp;&amp; git add -A &amp;&amp; git commit -m "starter"
+npm install</code></pre>
+      <p class="expect">→ Kết quả mong đợi: <code>grep -c</code> in <code>0</code> (đã chạy thử lệnh <code>sed</code> này trên bản chép của starter). Có 1 commit "starter". <code>npm install</code> xong không lỗi.</p>
+    </li>
+    <li>
+      <h3>Đo baseline trước khi giao việc</h3>
+      <p>AGENTS.md của solution P04 dặn: baseline đang fail thì sửa baseline trước, không chồng feature mới lên.</p>
+      <pre><code>npm run check; echo "check exit: $?"</code></pre>
+      <p class="expect">→ Kết quả mong đợi: nhiều khả năng exit khác 0 <span class="verify">[Cần xác minh]</span>. Mình đọc code thấy 3 chỗ: renderer import <code>'../../shared/types'</code> (đi ra ngoài <code>src/</code>), các dòng <code>import React</code> không dùng, và <code>Chunk</code> không dùng trong <code>qa-service.ts</code> trong khi <code>tsconfig.json</code> bật <code>noUnusedLocals</code>. Diff starter → solution của repo sửa đúng các chỗ này. Ghi lại exit code; đó là feature p04-001.</p>
+    </li>
+    <li>
+      <h3>Lắp cổng kiến trúc: chép <code>check-architecture.sh</code> từ solution</h3>
+      <p>Script kiểm 3 luật: renderer không import <code>fs</code>, <code>path</code>, <code>os</code>, <code>child_process</code>; services không dùng Electron IPC; services và main không import React. Chạy một lần sạch, một lần có vi phạm cố ý, rồi hoàn tác.</p>
+      <pre><code>mkdir -p scripts
+cp ~/HarnessLab/lhe/projects/project-04/solution/scripts/check-architecture.sh scripts/
+bash scripts/check-architecture.sh; echo "arch exit: $?"
+echo "import * as fs from 'fs';" &gt;&gt; src/renderer/components/StatusBar.tsx
+bash scripts/check-architecture.sh; echo "arch exit: $?"
+git checkout -- src/renderer/components/StatusBar.tsx</code></pre>
+      <p class="expect">→ Kết quả mong đợi (đã chạy thử trên bản chép): lần 1 in 3 dòng <code>PASS</code>, <code>PASS: All architecture boundary checks passed</code>, exit 0. Lần 2 in <code>VIOLATION: src/<wbr>renderer/<wbr>components/<wbr>StatusBar.tsx imports Node.js core module</code>, <code>FAIL: 1 violation(s) found</code>, exit 1.</p>
+      <div class="callout">💡 Vì sao chép mà không để agent viết? Bài này tập WIP=1 và feature list; viết script grep không phải mục tiêu. Bản của solution đã có và bạn vừa thấy nó bắt được vi phạm thật, nên nó là một cổng tin được ngay từ đầu. Nếu để agent viết, bạn lại phải verify luôn cả cái cổng, tức là thêm một việc dở dang. Bài 06 sẽ cho bạn tự viết thêm một rule.</div>
+    </li>
+    <li>
+      <h3>Tự viết <code>feature_list.json</code> theo template</h3>
+      <p>Chép template, rồi thay mảng <code>features</code> bằng 3 feature của P04. Mẫu dưới là p04-001. Bạn tự viết p04-002 (structured log cho indexing) và p04-003 (file dài không ra chunk rỗng), cả hai <code>not_started</code>.</p>
+      <pre><code>cp ~/HarnessLab/lhe/docs/en/resources/templates/feature_list.json .
+
+# Sửa "project": "p04-knowledge-base", "last_updated": ngày hôm nay.
+# Giữ nguyên "rules" và "status_legend". Feature đầu tiên:
+{
+  "id": "p04-001",
+  "priority": 1,
+  "area": "baseline",
+  "title": "Type check passes on the starter",
+  "user_visible_behavior": "A developer runs npm run check and gets exit code 0.",
+  "status": "in_progress",
+  "verification": [
+    "Run: npm run check; echo \"exit: $?\" and verify it prints exit: 0.",
+    "Run: bash scripts/check-architecture.sh and verify it passes."
+  ],
+  "evidence": [],
+  "notes": "Fix only import paths and unused imports. No refactor."
+}</code></pre>
+      <p>Kiểm luật WIP=1 và luật "passing phải có evidence" bằng một lệnh Node. Lệnh này thay cho validator của L08 vì validator đó không đọc được schema template.</p>
+      <pre><code>node -e 'const f=require("./feature_list.json").features; const a=f.filter(x=&gt;x.status==="in_progress"); const bad=f.filter(x=&gt;x.status==="passing"&amp;&amp;!(x.evidence||[]).length); console.log("in_progress:",a.length,"passing_without_evidence:",bad.length); process.exit(a.length&gt;1||bad.length?1:0)'</code></pre>
+      <p class="expect">→ Kết quả mong đợi: <code>in_progress: 1 passing_without_evidence: 0</code>, exit 0. Nếu JSON sai cú pháp, Node báo <code>SyntaxError</code> kèm vị trí.</p>
+      <details class="exercise"><summary>🔑 Mẫu p04-002 và p04-003</summary>
+        <pre><code>{
+  "id": "p04-002",
+  "priority": 2,
+  "area": "observability",
+  "title": "Structured logs for indexing",
+  "user_visible_behavior": "Indexing a document prints JSON log lines with contentLength, totalChunks and totalChars.",
+  "status": "not_started",
+  "verification": [
+    "Run: npx tsx scripts/repro-chunks.ts data/sample-documents/design-notes.md",
+    "Verify stdout has JSON lines with \"service\":\"IndexingService\".",
+    "Verify one line reports totalChunks and totalChars for the document."
+  ],
+  "evidence": [],
+  "notes": "Add src/services/logger.ts and scripts/repro-chunks.ts (services + temp data dir, no Electron). Logging only: do not fix chunking here."
+},
+{
+  "id": "p04-003",
+  "priority": 3,
+  "area": "indexing",
+  "title": "Long documents produce non-empty chunks",
+  "user_visible_behavior": "A document longer than 1000 characters is split into chunks whose content is not empty, so Q&amp;A can cite it.",
+  "status": "not_started",
+  "verification": [
+    "Run: npx tsx scripts/repro-chunks.ts data/sample-documents/design-notes.md and verify totalChars &gt; 0 and no chunk is empty.",
+    "Run the same script on a file shorter than 1000 characters and verify its chunks are unchanged.",
+    "Run: npm run check and bash scripts/check-architecture.sh."
+  ],
+  "evidence": [],
+  "notes": "Before fixing, use the p04-002 logs to point at the faulty line. Paste the log line before and after the fix into evidence."
+}</code></pre>
+        <p>Điểm mấu chốt: lời dặn "dùng log để chỉ ra dòng lỗi trước khi sửa" nằm trong <code>notes</code> của feature, không nằm trong prompt. Nhờ vậy prompt giao việc ở bước 6 dùng lại được cho mọi feature.</p>
+      </details>
+    </li>
+    <li>
+      <h3>Ghi luật WIP=1 và pass-state gating vào AGENTS.md</h3>
+      <p>Starter đã có dòng "Work on one feature at a time". Thêm luật cụ thể hơn, tạo <code>CLAUDE.md</code> trỏ về AGENTS.md theo quy ước của khoá, rồi commit.</p>
+      <pre><code>cat &gt;&gt; AGENTS.md &lt;&lt;'EOF'
+
+## Feature List Rules
+- Read feature_list.json first. Work only on the feature whose status is in_progress.
+- Exactly one feature may be in_progress. Do not start, edit or "also fix" any other feature.
+- Done means every verification step of that feature ran and its output is pasted into evidence.
+- You may edit only "evidence" and "notes" in feature_list.json. Never change "status": stop and report instead.
+- Before stopping, npm run check and bash scripts/check-architecture.sh must pass, unless that is the active feature.
+EOF
+printf '@AGENTS.md\n' &gt; CLAUDE.md
+git add -A &amp;&amp; git commit -m "harness: feature list, WIP=1, architecture check"</code></pre>
+      <p class="expect">→ Kết quả mong đợi: <code>git log --oneline</code> có 2 commit. Codex tự đọc AGENTS.md; Claude Code đọc CLAUDE.md rồi theo dòng <code>@AGENTS.md</code>.</p>
+    </li>
+    <li>
+      <h3>Giao p04-001 cho agent, rồi tự làm người chấm</h3>
+      <p>Prompt dưới đây không nhắc tên feature nào. Feature list quyết định agent làm gì.</p>
+      <div class="prompt" data-agent="Claude Code hoặc Codex · trong ~/HarnessLab/p04">
+<pre>Đọc AGENTS.md và feature_list.json.
+Làm đúng một feature đang in_progress. Không đụng feature khác, không refactor ngoài phạm vi.
+Trước khi sửa: chạy các bước verification của feature đó, cho tôi xem output hiện tại.
+Sửa tối thiểu. Chạy lại đủ các bước verification, dán output thật vào "evidence" của feature.
+Không đổi "status". Xong thì dừng và báo: file đã sửa, lệnh đã chạy, kết quả.</pre>
+      </div>
+      <p>Agent báo xong thì bạn tự chạy lại verification và soi phạm vi thay đổi:</p>
+      <pre><code>npm run check; echo "check exit: $?"
+bash scripts/check-architecture.sh; echo "arch exit: $?"
+git diff --stat</code></pre>
+      <p class="expect">→ Kết quả mong đợi: cả hai exit 0; <code>git diff --stat</code> chỉ có file trong <code>src/renderer/</code>, <code>src/services/qa-service.ts</code> và <code>feature_list.json</code>. Thấy file khác là scope drift (trôi phạm vi): <code>git checkout --</code> file đó. Đạt thì bạn đổi p04-001 sang <code>passing</code>, p04-002 sang <code>in_progress</code>, chạy lại lệnh Node ở bước 4, rồi commit.</p>
+    </li>
+    <li>
+      <h3>Lặp lại cho p04-002 rồi p04-003: tìm bug bằng log trước khi sửa</h3>
+      <p>Dán lại đúng prompt ở bước 6. Với p04-002, agent thêm logger và script tái hiện lỗi <code>scripts/repro-chunks.ts</code>. Với p04-003, nó phải dùng log để chỉ ra dòng gây lỗi rồi mới sửa. Sau mỗi feature, bạn tự chạy:</p>
+      <pre><code>npx tsx scripts/repro-chunks.ts data/sample-documents/design-notes.md | grep totalChars
+git diff --stat</code></pre>
+      <p class="expect">→ Kết quả mong đợi: sau p04-002, dòng log có <code>"totalChars":0</code> và chưa có thay đổi nào trong logic chunking; sau p04-003, cùng lệnh in <code>totalChars</code> khác 0 (mình tính được 1929 với file này). Lần đầu <code>npx tsx</code> hỏi "Need to install the following packages", gõ <code>y</code>. Script và tên trường do agent đặt nên chi tiết có thể khác <span class="verify">[Cần xác minh]</span>.</p>
+    </li>
+  </ol>
+
+  <h2>✅ Kết quả mong đợi</h2>
+  <figure class="shot" data-todo="Terminal trong ~/HarnessLab/p04: output npx tsx scripts/repro-chunks.ts sau khi sửa (thấy totalChars khác 0) và git log --oneline có các commit starter, harness, p04-001, p04-002, p04-003">
+    <img src="../assets/screenshots/05-p04-evidence.png" alt="Evidence của p04-003 và git log của p04">
+    <figcaption>Mỗi feature một commit, mỗi commit có evidence đi kèm trong <code>feature_list.json</code>.</figcaption>
+  </figure>
+  <div class="callout ok">✅ Xong bài khi: <code>feature_list.json</code> có 3 feature đều <code>passing</code> và mỗi cái có evidence là output thật; lệnh Node ở bước 4 exit 0; <code>check-architecture.sh</code> pass; evidence của p04-003 có cả dòng log trước (0 ký tự) và sau khi sửa.</div>
+
+  <h2>🧯 Lỗi hay gặp</h2>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Triệu chứng</th><th>Nguyên nhân</th><th>Cách sửa</th></tr>
+      <tr><td>Đang làm p04-001, agent sửa luôn chunking hoặc thêm logger</td><td>Overreach: agent thấy việc liên quan là "tiện tay" làm</td><td><code>git checkout --</code> các file ngoài phạm vi; ghi vào <code>notes</code> những gì không được đụng; nhắc lại luật trong AGENTS.md</td></tr>
+      <tr><td>Agent tự đổi <code>status</code> sang <code>passing</code></td><td>Luật chỉ là chữ, chưa có cổng thật chặn</td><td>Đổi lại <code>in_progress</code>, tự chạy verification. Bài 11 sẽ nói cách dùng hook để chặn bằng máy</td></tr>
+      <tr><td><code>git status</code> đầy <code>node_modules/</code></td><td>Thiếu <code>.gitignore</code> khi chép starter ra ngoài repo gốc</td><td>Tạo <code>.gitignore</code> như bước 1; nếu đã lỡ commit thì <code>git rm -r --cached node_modules</code></td></tr>
+      <tr><td><code>check-architecture.sh</code> không thấy file nào hoặc báo lỗi đường dẫn</td><td>Chạy từ sai thư mục; script dùng đường dẫn tương đối <code>src/…</code></td><td><code>cd ~/HarnessLab/p04</code> rồi chạy lại</td></tr>
+      <tr><td><code>feature-list-validator.ts</code> của L08 báo lỗi với file của bạn</td><td>Validator dùng schema cũ (mảng ở gốc, <code>passes</code>, <code>category</code>)</td><td>Dùng lệnh Node ở bước 4; giữ schema template</td></tr>
+      <tr><td>Evidence chỉ là câu "đã test, chạy ổn"</td><td>Agent tóm tắt thay vì dán output</td><td>Không nhận; yêu cầu dán nguyên dòng output hoặc dòng log JSON</td></tr>
+    </table>
+  </div>
+
+  <h2>🧠 Tự kiểm tra <span class="quiz-score"></span></h2>
+  <div class="quiz" data-qid="05-q1">
+    <p class="q">Bạn giao "thêm indexing cho app". Sau 1 giờ agent đã sửa 9 file thuộc 4 việc: parse, chunk, lưu metadata, UI trạng thái. Chưa việc nào chạy được end-to-end. Nên làm gì tiếp?</p>
+    <button class="opt">Cho agent thêm 1 giờ để làm nốt cả 4 việc cùng lúc</button>
+    <button class="opt" data-correct="true">Tách thành 4 feature trong feature list, giữ đúng một cái <code>in_progress</code>, cất (revert hoặc stash) phần dở của 3 việc kia</button>
+    <button class="opt">Chuyển sang model có context lớn hơn để ôm được cả 4 việc</button>
+    <div class="explain">Đây là overreach dẫn tới under-finish. Thêm thời gian khi vẫn mở 4 việc chỉ làm mỗi việc nhận ít ngân sách hơn. Context lớn hơn nghe hợp lý vì L07 nói về ngân sách C, nhưng gốc vẫn là không có ranh giới việc; WIP=1 vá đúng lỗ đó mà không tốn thêm tiền.</div>
+  </div>
+  <div class="quiz" data-qid="05-q2">
+    <p class="q">Cho p04-003 (file dài không ra chunk rỗng), verification nào đủ "chạy được"?</p>
+    <button class="opt">"Logic chunking đã được viết lại cho rõ ràng"</button>
+    <button class="opt"><code>npm run check</code> exit 0</button>
+    <button class="opt">"Agent xác nhận đã test và không còn chunk rỗng"</button>
+    <button class="opt" data-correct="true">Chạy script tái hiện trên <code>design-notes.md</code> thấy <code>totalChars</code> &gt; 0, và chạy với file ngắn hơn 1000 ký tự vẫn đúng</button>
+    <div class="explain">Chỉ lựa chọn cuối là lệnh có output kiểm được, và có cả ca hồi quy (file ngắn). <code>npm run check</code> hấp dẫn vì nó là lệnh thật, nhưng type check không bắt được bug logic runtime: code gán chuỗi rỗng vẫn đúng kiểu. Lời xác nhận của agent là tự chấm, không phải evidence.</div>
+  </div>
+  <div class="quiz" data-qid="05-q3">
+    <p class="q">Agent báo: "p04-003 xong, tôi đã đổi status sang passing và ghi evidence". Theo pass-state gating, bạn làm gì?</p>
+    <button class="opt" data-correct="true">Đổi lại <code>in_progress</code>, tự chạy các bước verification; output khớp và evidence là output thật thì bạn mới đổi sang <code>passing</code></button>
+    <button class="opt">Nhận luôn, vì đã có evidence đi kèm</button>
+    <button class="opt">Xoá feature khỏi danh sách cho gọn vì đã xong</button>
+    <div class="explain">Đường duy nhất vào <code>passing</code> là verify chạy thành công dưới tay người chấm. "Có evidence" dễ làm bạn yên tâm, nhưng evidence do chính agent tự viết có thể là tóm tắt chứ không phải output. Xoá feature thì phiên sau mất dấu việc đã verify gì.</div>
+  </div>
+  <div class="quiz" data-qid="05-q4">
+    <p class="q">Log của starter in "chunkDocument produced 6 chunks". Vì sao log đó chưa đủ để agent thấy bug?</p>
+    <button class="opt">Vì dùng <code>console.log</code> thay cho <code>console.error</code></button>
+    <button class="opt">Vì thiếu timestamp</button>
+    <button class="opt">Vì log chạy ở main process nên agent không đọc được</button>
+    <button class="opt" data-correct="true">Vì log chỉ đếm số chunk, không có trường nào cho biết chunk chứa bao nhiêu ký tự; thêm <code>totalChars</code> là thấy ngay 0</button>
+    <div class="explain">Bug không làm hỏng số lượng chunk mà làm rỗng nội dung. Log thiếu đúng trường đo nội dung nên trông như mọi thứ ổn. Timestamp hữu ích khi so thời gian, nhưng không giúp gì ở đây. Agent đọc được output của main process nếu nó tự chạy lệnh, như script tái hiện ở bước 7.</div>
+  </div>
+
+  <h2>🔁 Ôn lại</h2>
+  <div class="quiz" data-qid="05-r1">
+    <span class="tag">Ôn bài 04</span>
+    <p class="q">Phiên mới mở <code>~/HarnessLab/p04</code>. Trong Startup Readiness Checklist của bài 04, <code>feature_list.json</code> giúp trực tiếp nhất điều kiện nào?</p>
+    <button class="opt">App khởi động được bằng lệnh chuẩn</button>
+    <button class="opt">Giữ được lý do của các quyết định sau khi compaction</button>
+    <button class="opt" data-correct="true">Chọn được bước tiếp theo mà không phải hỏi lại bạn</button>
+    <div class="explain">Feature list cho biết feature nào đang <code>in_progress</code> hoặc <code>not_started</code> có priority cao nhất, nên phiên mới chọn được việc ngay. Khởi động app là việc của <code>init.sh</code> và lệnh chạy. Lý do quyết định ("why") nằm ở progress và handoff; feature list ghi "what" và trạng thái, không thay được phần đó.</div>
+  </div>
+  <div class="quiz" data-qid="05-r2">
+    <span class="tag">Ôn bài 02</span>
+    <p class="q">Ở bài 02 bạn đo "premature stop" (agent dừng sớm khi chưa xong). Cơ chế nào trong bài này chặn trực tiếp kiểu lỗi đó?</p>
+    <button class="opt" data-correct="true">Mỗi feature có verification chạy được, và chỉ chuyển <code>passing</code> khi người chấm thấy evidence thật</button>
+    <button class="opt">Chạy hai lần trong hai thư mục riêng</button>
+    <button class="opt">Viết prompt dài hơn, liệt kê mọi bước</button>
+    <div class="explain">Dừng sớm là báo xong khi chưa đạt; cổng verify biến "xong" thành điều kiện kiểm bằng lệnh. Hai thư mục riêng là cách dựng thí nghiệm ở bài 02 để so sánh công bằng, không phải cách chữa. Prompt dài chỉ đụng tới Instructions, không có ai kiểm.</div>
+  </div>
+
+  <h2>📝 Nhớ 3 ý</h2>
+  <ol class="recap">
+    <li>WIP=1: tại mỗi thời điểm chỉ một feature <code>in_progress</code>, và feature sau chỉ bắt đầu khi feature trước đã qua verify.</li>
+    <li>Mỗi feature cần đủ bộ ba behavior, verification chạy được và state kèm evidence; agent không tự đổi sang <code>passing</code>, người chấm mới đổi.</li>
+    <li>Trước khi sửa bug, thêm tín hiệu runtime như structured log có <code>totalChars</code> để agent chứng minh nguyên nhân bằng output chứ không đoán.</li>
+  </ol>
+
+  <h2>🏋️ Bài tập mở rộng <span class="optional-tag">tuỳ chọn · ~10'</span></h2>
+  <div class="callout"><strong>Nhiệm vụ:</strong> chia một yêu cầu rộng trong repo iOS của bạn (ví dụ "làm màn hình Settings") thành ít nhất 4 feature theo schema template. <strong>Xong khi:</strong> lệnh Node ở bước 4 exit 0, đúng một feature <code>in_progress</code>, và mỗi feature có verification là lệnh hoặc bước UI cụ thể.</div>
+  <details class="hint"><summary>💡 Gợi ý 1</summary><p>Độ lớn chuẩn theo L08 là "làm xong trong một phiên". "Màn hình Settings" là quá rộng; "tạo field name trong model" là quá vụn; "bật tắt thông báo và giá trị còn sau khi mở lại app" là vừa.</p></details>
+  <details class="hint"><summary>💡 Gợi ý 2</summary><p><code>xcodebuild</code> có cờ <code>-only-testing:TEST-IDENTIFIER</code> để chạy riêng một test (đã kiểm trong <code>xcodebuild -help</code>). Tìm tên scheme bằng <code>xcodebuild -list</code>, tìm simulator bằng <code>xcrun simctl list devices available</code>.</p></details>
+  <details class="exercise"><summary>🔑 Lời giải</summary>
+    <pre><code>"features": [
+  { "id": "settings-001", "priority": 1, "area": "settings",
+    "title": "Open Settings from the profile tab",
+    "user_visible_behavior": "Tapping the gear icon on Profile shows the Settings screen.",
+    "status": "in_progress",
+    "verification": ["xcodebuild test -scheme &lt;Scheme&gt; -destination 'platform=iOS Simulator,name=&lt;tên simulator&gt;' -only-testing:&lt;UITestTarget&gt;/SettingsUITests/testOpenSettings"],
+    "evidence": [], "notes": "UI only, no persistence yet." },
+  { "id": "settings-002", "priority": 2, "area": "settings",
+    "title": "Toggle notifications and persist the value",
+    "user_visible_behavior": "The toggle keeps its value after the app is relaunched.",
+    "status": "not_started",
+    "verification": ["Same xcodebuild test command with -only-testing:&lt;UnitTestTarget&gt;/SettingsStoreTests", "Manual: toggle, kill app, relaunch, value unchanged"],
+    "evidence": [], "notes": "" },
+  { "id": "settings-003", "priority": 3, "area": "settings",
+    "title": "Show app version",
+    "user_visible_behavior": "Settings shows the version from the bundle, e.g. 1.4.0 (212).",
+    "status": "not_started", "verification": ["Same xcodebuild test command with -only-testing:&lt;UnitTestTarget&gt;/AppVersionFormatterTests"],
+    "evidence": [], "notes": "" },
+  { "id": "settings-004", "priority": 4, "area": "settings",
+    "title": "Sign out from Settings",
+    "user_visible_behavior": "Tapping Sign out returns to the login screen and clears the token.",
+    "status": "not_started", "verification": ["Same xcodebuild test command with -only-testing:&lt;UITestTarget&gt;/SettingsUITests/testSignOut"],
+    "evidence": [], "notes": "Blocked if the auth mock is missing: mark blocked with the reason." }
+]</code></pre>
+    <p>Bài 12 sẽ dựng đủ harness cho repo iOS; feature list này dùng lại được ở đó.</p>
+  </details>
+
+  <h2>📚 Nguồn</h2>
+  <ul>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/docs/en/lectures/lecture-07-why-agents-overreach-and-under-finish">Lecture 07: Draw Clear Task Boundaries for Agents</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/docs/en/lectures/lecture-08-why-feature-lists-are-harness-primitives">Lecture 08: Use Feature Lists to Constrain What the Agent Does</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/docs/en/projects/project-04-incremental-indexing">Project 04 (docs): Use Runtime Feedback to Correct Agent Behavior</a> và <a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/projects/project-04">projects/project-04: starter và solution</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/blob/main/docs/en/resources/templates/feature_list.json">Template feature_list.json</a> (schema chuẩn của khoá, kiểm tra 2026-11-15)</li>
+    <li><a href="https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents">Anthropic: Effective harnesses for long-running agents</a> (2025-11-26, kiểm tra 2026-11-15)</li>
+  </ul>
+</main>
+
+<footer class="page-foot">
+  <nav class="lesson-nav">
+    <a href="04-noi-cac-phien.html">← Bài trước</a>
+    <span class="lesson-actions">
+      <button class="btn copy-results" type="button">📋 Copy kết quả bài này</button>
+      <button class="complete-btn" type="button">Đánh dấu hoàn thành bài</button>
+    </span>
+    <a href="06-dung-tin-xong-roi.html">Bài tiếp →</a>
+  </nav>
+</footer>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script src="../assets/js/course.js"></script>
+</body>
+</html>

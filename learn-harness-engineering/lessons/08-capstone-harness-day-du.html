@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 08 · Capstone: harness đầy đủ, benchmark, ablation</title>
+<link rel="stylesheet" href="../assets/css/course.css">
+<link rel="icon" href="../assets/favicon.png" sizes="128x128" type="image/png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-course="learn-harness-engineering" data-lesson="08">
+<header class="page-head">
+  <a class="crumb" href="../index.html">← Mục lục</a>
+  <div class="kicker">Bài 08 · ⏱ 60' + agent chạy nền <span class="optional-tag">(+10' bài tập tuỳ chọn)</span></div>
+  <h1>Capstone: harness đầy đủ, benchmark, ablation</h1>
+  <ul class="objectives">
+    <li>🎯 Sau bài này bạn có thể nâng <code>~/HarnessLab/p06</code> từ starter lên harness đầy đủ theo checklist 5 subsystem, và chứng minh bằng <code>bash init.sh</code> thoát với mã 0.</li>
+    <li>🎯 Sau bài này bạn có thể chạy <code>benchmark.sh</code> và <code>cleanup-scanner.sh</code> của repo, rồi chỉ ra con số nào đo thật, con số nào chỉ là mô phỏng.</li>
+    <li>🎯 Sau bài này bạn có thể làm một vòng ablation (hai bản clone chỉ khác một component, cùng một task), ghi bảng so sánh và cập nhật <code>quality-document.md</code>.</li>
+  </ul>
+  <nav class="journey" aria-label="Lộ trình">
+    <a href="01-model-manh-van-hong.html" data-lesson="01">01</a>
+    <a href="02-thi-nghiem-prompt-vs-harness.html" data-lesson="02">02</a>
+    <a href="03-repo-la-nguon-su-that.html" data-lesson="03">03</a>
+    <a href="04-noi-cac-phien.html" data-lesson="04">04</a>
+    <a href="05-mot-feature-mot-luc.html" data-lesson="05">05</a>
+    <a href="06-dung-tin-xong-roi.html" data-lesson="06">06</a>
+    <a href="07-quan-sat-va-ban-giao-sach.html" data-lesson="07">07</a>
+    <a href="08-capstone-harness-day-du.html" data-lesson="08">08</a>
+    <a href="09-loop-engineering.html" data-lesson="09">09</a>
+    <a href="10-graph-engineering.html" data-lesson="10">10</a>
+    <a href="11-harness-claude-code-codex.html" data-lesson="11">11</a>
+    <a href="12-harness-cho-repo-ios.html" data-lesson="12">12</a>
+    <a href="13-tong-ket.html" data-lesson="13">13</a>
+  </nav>
+</header>
+
+<main>
+  <h2>🖼 Bức tranh lớn</h2>
+  <figure>
+    <svg viewBox="0 0 720 270" role="img" aria-labelledby="t08-bigpic">
+      <title id="t08-bigpic">Capstone đi qua 5 chặng: starter yếu, lắp harness, đo, ablation, ghi kết luận</title>
+      <defs>
+        <marker id="m08" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+        </marker>
+      </defs>
+      <text x="360" y="30" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor">Lắp đủ → đo → tắt bớt để biết mảnh nào thật sự có ích</text>
+      <rect x="14" y="56" width="124" height="128" rx="12" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="2"/>
+      <text x="76" y="84" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Starter P06</text>
+      <text x="76" y="108" text-anchor="middle" font-size="12" fill="currentColor">code gần đủ</text>
+      <text x="76" y="126" text-anchor="middle" font-size="12" fill="currentColor">harness yếu</text>
+      <text x="76" y="156" text-anchor="middle" font-size="11" fill="var(--muted)">AGENTS.md 36 dòng</text>
+      <line x1="140" y1="120" x2="154" y2="120" stroke="currentColor" marker-end="url(#m08)"/>
+      <rect x="156" y="56" width="124" height="128" rx="12" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+      <text x="218" y="84" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Lắp harness</text>
+      <text x="218" y="108" text-anchor="middle" font-size="12" fill="currentColor">đủ 5 subsystem</text>
+      <text x="218" y="126" text-anchor="middle" font-size="12" fill="currentColor">init.sh: đỏ → xanh</text>
+      <text x="218" y="156" text-anchor="middle" font-size="11" fill="var(--muted)">agent làm từng phần</text>
+      <line x1="282" y1="120" x2="296" y2="120" stroke="currentColor" marker-end="url(#m08)"/>
+      <rect x="298" y="56" width="124" height="128" rx="12" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="2"/>
+      <text x="360" y="84" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Đo</text>
+      <text x="360" y="108" text-anchor="middle" font-size="12" fill="currentColor">benchmark.sh</text>
+      <text x="360" y="126" text-anchor="middle" font-size="12" fill="currentColor">cleanup-scanner.sh</text>
+      <text x="360" y="156" text-anchor="middle" font-size="11" fill="var(--muted)">chỉ mô phỏng</text>
+      <line x1="424" y1="120" x2="438" y2="120" stroke="currentColor" marker-end="url(#m08)"/>
+      <rect x="440" y="56" width="124" height="128" rx="12" fill="var(--surface-2)" stroke="currentColor"/>
+      <text x="502" y="84" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Ablation</text>
+      <text x="502" y="108" text-anchor="middle" font-size="12" fill="currentColor">A: đầy đủ</text>
+      <text x="502" y="126" text-anchor="middle" font-size="12" fill="currentColor">B: thiếu 1 mảnh</text>
+      <text x="502" y="156" text-anchor="middle" font-size="11" fill="var(--muted)">cùng 1 task</text>
+      <line x1="566" y1="120" x2="580" y2="120" stroke="currentColor" marker-end="url(#m08)"/>
+      <rect x="582" y="56" width="124" height="128" rx="12" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="2"/>
+      <text x="644" y="84" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Kết luận</text>
+      <text x="644" y="108" text-anchor="middle" font-size="12" fill="currentColor">quality-document</text>
+      <text x="644" y="126" text-anchor="middle" font-size="12" fill="currentColor">giữ / bỏ / thay</text>
+      <text x="644" y="156" text-anchor="middle" font-size="11" fill="var(--muted)">kèm failure record</text>
+      <text x="147" y="210" text-anchor="middle" font-size="12" fill="var(--muted)">bước 1–7</text>
+      <text x="360" y="210" text-anchor="middle" font-size="12" fill="var(--muted)">bước 8</text>
+      <text x="573" y="210" text-anchor="middle" font-size="12" fill="var(--muted)">bước 9–12</text>
+      <text x="360" y="246" text-anchor="middle" font-size="12" fill="currentColor">Chặng nào cũng có lệnh kiểm: bash init.sh · bash scripts/benchmark.sh · bảng ablation</text>
+    </svg>
+    <figcaption>Project 06 là capstone của repo gốc. Starter đã có gần đủ code; thứ còn thiếu là hệ thống vận hành quanh code.</figcaption>
+  </figure>
+  <p>Bảy bài trước, mỗi bài dạy một mảnh harness. Bài này lắp tất cả lên cùng một app, rồi hỏi câu khó hơn: mảnh nào đang thật sự có ích? Bạn giao cho agent từng phần, kiểm bằng <code>bash init.sh</code>, chạy các script đo của repo, rồi tự làm một thí nghiệm ablation. Kết quả cần có là một bảng so sánh bạn tự đo, không phải điểm "A" đẹp trên giấy.</p>
+
+  <h2>💡 Ý chính</h2>
+  <div class="idea">
+    <h3>Khoảng trống của capstone nằm ở harness, không ở code</h3>
+    <figure>
+      <pre class="mermaid">
+flowchart LR
+  S["starter/ bạn nhận<br/>src gần đủ, 11 IPC handler<br/>AGENTS.md 36 dòng<br/>quality-document D+"] -->|"bạn lắp"| H["Harness còn thiếu"]
+  H --> I["Instructions<br/>AGENTS.md, CLAUDE.md, docs/"]
+  H --> T["State<br/>feature_list, progress, handoff"]
+  H --> F["Environment + Feedback<br/>init.sh, 3 script trong scripts/,<br/>checklist, rubric"]
+      </pre>
+      <figcaption>Tóm tắt từ <code>diff -rq starter solution</code> của Project 06: phần lớn khác biệt là file harness; <code>src/</code> của solution chỉ thêm feedback, reset và log chi tiết hơn.</figcaption>
+    </figure>
+    <p class="analogy">Căn hộ xây xong, có nội thất, nhưng thiếu sổ tay vận hành, đồng hồ điện nước và sổ bàn giao. Người thuê mới ở được, nhưng không biết lần trước đã sửa gì. Căn hộ ứng với code; sổ tay ứng với AGENTS.md và docs; sổ bàn giao ứng với feature list và progress; đồng hồ ứng với init.sh và các script. Ví dụ hụt ở chỗ: agent sửa nhà theo đúng sổ, nên sổ sai thì nhà bị sửa sai.</p>
+    <p class="define">Harness đầy đủ là khi cả 5 subsystem đều có file nằm trong repo và có ít nhất một lệnh kiểm được file đó.</p>
+    <div class="callout warn">⚠️ Đừng chép nguyên <code>solution/</code>: chính nó có harness rot (bài 01). <code>CLAUDE.md</code> ghi <code>npm test</code> dù <code>projects/</code> không có file test nào; <code>quality-document.md</code> ghi "All 30 checks pass" trong khi checklist có 41 mục; <code>feature_list.json</code> đánh <code>document-import</code> là pass, nhưng nút "+ Import" chỉ gọi <code>console.log</code> và <code>ImportPanel</code> không được dùng ở đâu (<code>grep -rn ImportPanel src</code>). Dùng solution để xem cấu trúc, không làm nguồn sự thật.</div>
+  </div>
+
+  <div class="idea">
+    <h3>Benchmark của repo chỉ mô phỏng</h3>
+    <figure>
+      <pre class="mermaid">
+flowchart LR
+  subgraph App["App thật: benchmark KHÔNG chạy tới"]
+    D["DocumentService<br/>import"] --> I["IndexingService<br/>chunk khoảng 500 ký tự"] --> Q["QaService<br/>citation"]
+  end
+  subgraph Bench["benchmark.sh thật sự làm"]
+    C["cp 3 file mẫu<br/>vào thư mục tạm"] --> W["awk đếm đoạn văn<br/>chia đôi ra số chunk"] --> G["grep đếm từ khoá<br/>của 5 câu hỏi"] --> S["so kích thước file"]
+  end
+      </pre>
+      <figcaption>Bốn task của <code>scripts/benchmark.sh</code> (dòng 23–158) chỉ dùng <code>cp</code>, <code>awk</code>, <code>grep</code>, <code>wc</code>. Dòng 5 của chính script ghi "This script simulates operations".</figcaption>
+    </figure>
+    <p class="analogy">Diễn tập phòng cháy bằng cách đếm bình chữa cháy trong kho và cân từng bình, không xịt thử bình nào. Bạn biết kho đủ bình (file mẫu còn đủ, shell chạy được), nhưng không biết bình có phun được không (app có import, index, trả lời đúng không). Ví dụ hụt ở chỗ: đếm bình vẫn có ích thật, script này cũng bắt được lỗi mất file mẫu hay máy thiếu python3.</p>
+    <p class="define">Benchmark mô phỏng là script chạy trên bản giản lược của luồng thật, nên chỉ kiểm được thứ nó chạm vào, không chứng minh được app hay agent làm tốt.</p>
+    <div class="callout warn">⚠️ Trên máy bạn, script còn dừng sớm. Dòng 26 lấy giờ bằng <code>python3 -c "import time; print(time.time())"</code>, ra số thực như <code>1794723050.29</code>; dòng 41 đưa số đó vào <code>$(( ))</code>, bash 3.2 của macOS báo <code>invalid arithmetic operator</code> và thoát mã 1. Tôi đã tái hiện đúng đoạn lệnh này bằng <code>/bin/bash</code> trên máy bạn, chưa chạy nguyên script <span class="verify">[Cần xác minh]</span>. Bài 09 dùng lỗi này làm task cho goal loop, nên hôm nay chỉ ghi nhận.</div>
+  </div>
+
+  <div class="idea">
+    <h3>Ablation thủ công: chỉ khác đúng một component</h3>
+    <figure>
+      <pre class="mermaid">
+flowchart TD
+  T["p06 sau khi lắp harness<br/>commit mới nhất"] --> A["git clone: p06-abl-full<br/>harness đầy đủ"]
+  T --> B["git clone: p06-abl-no-agents<br/>bỏ AGENTS.md và CLAUDE.md<br/>sửa init.sh cho xanh lại"]
+  A --> P["Cùng prompt, cùng model,<br/>cùng permission mode"]
+  B --> P
+  P --> M["Cùng bộ lệnh chấm:<br/>init.sh, check-architecture,<br/>feature_list, git status, UI"]
+  M --> R["Bảng ablation<br/>và đọc lại chỗ hỏng"]
+      </pre>
+      <figcaption>Hai thư mục riêng như bài 02, không dùng branch, để hai agent chạy song song không giẫm lên nhau.</figcaption>
+    </figure>
+    <p class="analogy">Muốn biết nước mắm có làm nồi canh ngon hơn không, bạn nấu hai nồi cùng công thức, nồi B bỏ nước mắm, rồi nếm cùng lúc. Nồi ứng với bản clone, công thức ứng với prompt và model, nước mắm ứng với <code>AGENTS.md</code>. Ví dụ hụt ở chỗ: canh nấu lại vẫn gần như cũ, còn agent mỗi lần chạy mỗi khác, nên một lần so chỉ là tín hiệu, chưa là kết luận.</p>
+    <p class="define">Ablation là chạy cùng task, cùng model, chỉ bỏ đúng một component rồi so kết quả; nó cho biết component nào đang có ích cho task đó, không tự chứng minh nút thắt nằm ở đâu (L02).</p>
+    <div class="table-wrap">
+      <table>
+        <tr><th>Component định tắt</th><th>Subsystem</th><th>Tắt sạch nghĩa là</th><th>Dự đoán bản B sẽ hụt</th></tr>
+        <tr><td><code>AGENTS.md</code> + <code>CLAUDE.md</code> (khuyến nghị cho lần đầu)</td><td>Instructions</td><td>Xoá 2 file và bỏ 2 tên đó khỏi danh sách kiểm trong <code>init.sh</code></td><td>Không cập nhật feature list, không chạy <code>init.sh</code>, dễ phá layer boundaries</td></tr>
+        <tr><td><code>init.sh</code></td><td>Environment, Feedback</td><td>Xoá file và mọi dòng nhắc tới nó trong <code>AGENTS.md</code></td><td>Không ai chạy <code>check-architecture.sh</code> trước khi báo xong</td></tr>
+        <tr><td><code>feature_list.json</code> + <code>claude-progress.md</code> + <code>session-handoff.md</code></td><td>State</td><td>Xoá 3 file, sửa <code>AGENTS.md</code> và <code>init.sh</code> cho khớp</td><td>Không có chỗ ghi evidence, phiên sau không biết đã làm gì</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <h2>🧰 Chuẩn bị</h2>
+  <ul class="checklist">
+    <li><label><input type="checkbox"> Xong bài 07: <code>~/HarnessLab/p06</code> là git repo, <code>git log</code> có commit "starter".</label></li>
+    <li><label><input type="checkbox"> <code>~/HarnessLab/lhe</code> còn nguyên (cần <code>projects/project-06/solution/scripts</code>).</label></li>
+    <li><label><input type="checkbox"> Claude Code hoặc Codex, đủ quota cho 3 phiên: 1 phiên dựng harness, 2 phiên ablation chạy song song.</label></li>
+    <li><label><input type="checkbox"> Hai tab terminal cho bước ablation.</label></li>
+  </ul>
+  <div class="callout">⏱ Bước 1–7 khoảng 30', bước 8 khoảng 5', bước 9–12 khoảng 25' (phần lớn chờ agent). Quá giờ thì dừng sau bước 8, làm ablation buổi sau. P06 gốc đề xuất 3 lần chạy cộng ablation; khoá rút còn 2 lần vì bài 02 đã so prompt trần với harness.</div>
+
+  <h2>🛠 Thực hành <span class="optional-tag">~60'</span></h2>
+  <ol class="steps">
+    <li>
+      <h3>Kiểm điểm xuất phát và thêm <code>.gitignore</code></h3>
+      <p>Bài 07 có thể đã thêm vài file vào p06. Xem đang có gì trước khi giao việc, để agent bổ sung chứ không viết đè.</p>
+      <pre><code>cd ~/HarnessLab/p06
+git log --oneline | head -5
+ls
+git status --short | head
+[ -f .gitignore ] || printf 'node_modules/\ndist/\n' > .gitignore
+git add .gitignore &amp;&amp; git commit -m "chore: ignore node_modules and dist"</code></pre>
+      <p class="expect">→ Kết quả mong đợi: thấy commit "starter" (và commit của bài 07 nếu có). Starter không có <code>.gitignore</code> vì file đó nằm ở gốc repo <code>lhe</code>. Đã có sẵn thì lệnh commit báo "nothing to commit", không sao.</p>
+    </li>
+    <li>
+      <h3>Kiểm baseline: <code>npm run check</code> có xanh không</h3>
+      <p>Template <code>AGENTS.md</code> dặn: baseline đỏ thì sửa trước. Trong starter, <code>App.tsx</code> và các component import <code>shared/types</code> bằng đường dẫn trỏ ra ngoài <code>src/</code>, và còn <code>import React</code> thừa trong khi <code>tsconfig.json</code> bật <code>noUnusedLocals</code>. Solution đã sửa cả hai.</p>
+      <pre><code>npm install
+npm run check; echo "exit: $?"</code></pre>
+      <p class="expect">→ Kết quả mong đợi: nếu bài 07 chưa sửa, nhiều khả năng thấy <code>TS2307 Cannot find module</code> và <code>TS6133</code>, exit khác 0. Tôi đọc code thấy vậy nhưng chưa chạy <code>tsc</code> <span class="verify">[Cần xác minh]</span>. Exit 0 thì sang bước 3.</p>
+      <div class="prompt" data-agent="Claude Code hoặc Codex · trong ~/HarnessLab/p06">
+<pre>npm run check đang lỗi. Chỉ sửa đủ để npm run check thoát 0:
+- sửa đường dẫn import shared/types trong src/renderer cho trỏ đúng src/shared/types.ts
+- bỏ import không dùng mà TypeScript báo
+Không đổi hành vi, không thêm tính năng. Chạy lại npm run check và npm run build, cho tôi xem exit code của cả hai.</pre>
+      </div>
+      <p class="expect">→ Kết quả mong đợi: cả hai lệnh exit 0, <code>git diff --stat</code> chỉ có file trong <code>src/</code>. Commit: <code>git commit -am "fix: baseline typecheck"</code>.</p>
+    </li>
+    <li>
+      <h3>Chép 3 script đo từ solution</h3>
+      <p>Script là công cụ, chép về dùng ngay. Phần phải tự lắp là chữ và trạng thái.</p>
+      <pre><code>cp ~/HarnessLab/lhe/projects/project-06/solution/scripts/{check-architecture.sh,benchmark.sh,cleanup-scanner.sh} scripts/
+bash scripts/check-architecture.sh; echo "exit: $?"</code></pre>
+      <p class="expect">→ Kết quả mong đợi: dòng cuối <code>PASS: All architecture boundary checks passed</code>, <code>exit: 0</code>. Tôi đã chạy script này trên starter gốc và ra đúng như vậy.</p>
+    </li>
+    <li>
+      <h3>Giao agent viết <code>init.sh</code> làm checklist chạy được</h3>
+      <p>Làm <code>init.sh</code> trước để mọi phần sau có một lệnh báo đỏ hay xanh. Danh sách file trong đó chính là checklist của bài.</p>
+      <div class="prompt" data-agent="Claude Code hoặc Codex · trong ~/HarnessLab/p06">
+<pre>Viết init.sh ở gốc repo theo mẫu ~/HarnessLab/lhe/docs/en/resources/templates/init.sh (giữ INSTALL_CMD, VERIFY_CMD, START_CMD và RUN_START_COMMAND).
+- INSTALL: npm install
+- VERIFY: lần lượt npm run check, npm run build, bash scripts/check-architecture.sh. Không dùng npm test vì repo chưa có file test.
+- Thêm bước kiểm harness: in OK hoặc MISSING cho từng file dưới đây; thiếu file nào thì exit 1:
+  AGENTS.md CLAUDE.md feature_list.json claude-progress.md session-handoff.md
+  clean-state-checklist.md evaluator-rubric.md quality-document.md
+  docs/ARCHITECTURE.md docs/PRODUCT.md docs/RELIABILITY.md
+  scripts/check-architecture.sh scripts/benchmark.sh scripts/cleanup-scanner.sh
+Chạy bash init.sh và cho tôi xem output. Chưa tạo các file đang MISSING.</pre>
+      </div>
+      <p class="expect">→ Kết quả mong đợi: install, check, build, check-architecture qua; phần harness in nhiều dòng <code>MISSING</code> và <code>init.sh</code> exit 1. Đỏ ở đây là có chủ đích: mỗi bước sau xoá bớt <code>MISSING</code>.</p>
+    </li>
+    <li>
+      <h3>Phần Instructions: <code>AGENTS.md</code>, <code>CLAUDE.md</code>, <code>docs/</code></h3>
+      <div class="prompt" data-agent="Claude Code hoặc Codex · trong ~/HarnessLab/p06">
+<pre>Đọc src/ và package.json. Viết lại AGENTS.md theo khung ~/HarnessLab/lhe/docs/en/resources/templates/AGENTS.md:
+- Startup Workflow: pwd, đọc claude-progress.md, đọc feature_list.json và chọn 1 feature, git log --oneline -5, bash init.sh; baseline đỏ thì sửa trước.
+- Giữ phần Conventions của AGENTS.md hiện tại; thêm Electron layer boundaries (main / preload / renderer / services) đúng như code đang có.
+- Definition of Done bằng lệnh: bash init.sh exit 0, bash scripts/check-architecture.sh exit 0, evidence ghi vào feature_list.json.
+- End Of Session: cập nhật claude-progress.md, feature_list.json, session-handoff.md, rồi commit.
+Tối đa khoảng 120 dòng; chi tiết đưa vào docs/ARCHITECTURE.md, docs/PRODUCT.md, docs/RELIABILITY.md, viết theo code thật, không chép solution của repo gốc.
+CLAUDE.md chỉ chứa đúng một dòng: @AGENTS.md
+Không sửa src/. Xong thì chạy bash init.sh, cho tôi xem các dòng MISSING còn lại.</pre>
+      </div>
+      <pre><code>wc -l AGENTS.md docs/*.md
+cat CLAUDE.md</code></pre>
+      <p class="expect">→ Kết quả mong đợi: <code>AGENTS.md</code> khoảng 120 dòng trở xuống, <code>CLAUDE.md</code> in đúng <code>@AGENTS.md</code>. Còn <code>MISSING</code>: feature list, progress, handoff, checklist, rubric.</p>
+    </li>
+    <li>
+      <h3>Phần State: <code>feature_list.json</code>, progress, handoff</h3>
+      <p>Feature list tự tạo mới nên dùng schema template của khoá (<code>not_started</code> / <code>in_progress</code> / <code>blocked</code> / <code>passing</code>), không theo schema "pass" của solution. Starter thiếu IPC cho reset và feedback (11 handler, solution có 14), dù README ghi các phần đó "mostly exist".</p>
+      <div class="prompt" data-agent="Claude Code hoặc Codex · trong ~/HarnessLab/p06">
+<pre>Tạo feature_list.json đúng schema ~/HarnessLab/lhe/docs/en/resources/templates/feature_list.json (có verification[] và evidence[]).
+Feature id: document-import, text-indexing, grounded-qa, conversation-history, structured-logging, clean-state-reset, feedback-collection, benchmark-script.
+Quy tắc: chỉ đặt passing khi verification đã chạy thật và có evidence. Feature cần mở app thì để not_started và ghi notes là chờ người kiểm UI. clean-state-reset và feedback-collection để not_started vì src/ chưa có IPC cho hai việc này.
+Tạo claude-progress.md và session-handoff.md theo template cùng thư mục; Session 001 là phiên dựng harness này.
+Không sửa src/. Chạy python3 -m json.tool feature_list.json > /dev/null và bash init.sh.</pre>
+      </div>
+      <p>Agent xong thì bạn tự kiểm một feature bằng tay: mở app, bấm "+ Import", rồi đóng app.</p>
+      <pre><code>npm run dev</code></pre>
+      <p class="expect">→ Kết quả mong đợi: bấm "+ Import" không có gì xảy ra, vì <code>handleImport</code> trong <code>App.tsx</code> chỉ gọi <code>console.log</code>. Báo agent ghi vào <code>notes</code> của <code>document-import</code>. Feature này là task cho bước ablation.</p>
+    </li>
+    <li>
+      <h3>Phần Feedback: checklist, rubric, quality document, rồi commit</h3>
+      <div class="prompt" data-agent="Claude Code hoặc Codex · trong ~/HarnessLab/p06">
+<pre>Tạo clean-state-checklist.md và evaluator-rubric.md theo template trong ~/HarnessLab/lhe/docs/en/resources/templates/ (file nào đã có từ bài trước thì chỉ bổ sung). Checklist thêm 2 dòng riêng: bash scripts/check-architecture.sh pass; bash scripts/cleanup-scanner.sh không báo ISSUES.
+Viết lại quality-document.md theo template quality-document.md (bảng Product Domains, Architectural Layers, Change History). Giữ bảng điểm cũ của starter ở cuối, đặt tên "Baseline (starter)". Mỗi điểm phải ghi lệnh hoặc evidence làm căn cứ.
+Chạy bash init.sh; echo "exit: $?"</pre>
+      </div>
+      <pre><code>bash init.sh; echo "exit: $?"
+git add -A &amp;&amp; git commit -m "harness: full capstone harness"</code></pre>
+      <p class="expect">→ Kết quả mong đợi: mọi dòng là <code>OK</code>, <code>exit: 0</code>, cột mốc chính của bài; chụp màn hình cho mục ✅. Nhớ phân vai: <code>evaluator-rubric.md</code> chấm một phiên (6 tiêu chí, 0–2 điểm), còn <code>quality-document.md</code> chấm codebase qua nhiều lần chụp, nên kết quả benchmark và ablation ghi vào quality document.</p>
+    </li>
+    <li>
+      <h3>Chạy benchmark và cleanup scanner, ghi lại đúng bản chất</h3>
+      <pre><code>bash scripts/benchmark.sh; echo "exit: $?"
+sed -n '26p;41p' scripts/benchmark.sh
+bash scripts/cleanup-scanner.sh; echo "exit: $?"</code></pre>
+      <p class="expect">→ Kết quả mong đợi: benchmark in 3 dòng <code>Imported: ...</code> rồi dừng với <code>line 41: ... invalid arithmetic operator</code>, <code>exit: 1</code> <span class="verify">[Cần xác minh]</span>. Scanner in <code>[INFO] Data directory does not exist</code> nếu bạn chưa mở app nào trong khoá; nếu đã mở thì chạy 5 check trên <code>~/Library/Application Support/knowledge-base/knowledge-base-data</code>.</p>
+      <div class="callout">💡 Mọi project P01–P06 đều có <code>"name": "knowledge-base"</code> trong <code>package.json</code>, nên app của các bài dùng chung một thư mục dữ liệu (đường dẫn mặc định ghi trong <code>cleanup-scanner.sh</code>). Tài liệu bạn import ở bài trước sẽ hiện lại ở đây.</div>
+      <p>Ghi vào <code>quality-document.md</code>: Benchmarking = D, lý do "mô phỏng bằng cp/awk/grep, dừng ở dòng 41 trên macOS". Commit.</p>
+      <pre><code>git commit -am "quality: record benchmark result"</code></pre>
+    </li>
+    <li>
+      <h3>Ablation: dựng hai bản clone</h3>
+      <p>Clone từ commit vừa xong. Bản B bỏ <code>AGENTS.md</code> và <code>CLAUDE.md</code>, rồi sửa danh sách trong <code>init.sh</code> để B vẫn xanh: nếu không, bạn đang đo "thiếu AGENTS.md cộng init.sh đỏ". Lệnh <code>grep</code> chỉ ra dòng cần sửa; mở <code>init.sh</code> và xoá hai tên đó khỏi danh sách trước khi chạy lại.</p>
+      <pre><code>cd ~/HarnessLab
+git clone p06 p06-abl-full
+git clone p06 p06-abl-no-agents
+cd p06-abl-no-agents
+git rm AGENTS.md CLAUDE.md
+grep -n "AGENTS.md\|CLAUDE.md" init.sh
+bash init.sh; echo "exit: $?"
+git commit -am "ablation: remove AGENTS.md and CLAUDE.md"
+git -C ../p06-abl-full tag abl-base
+git tag abl-base</code></pre>
+      <p class="expect">→ Kết quả mong đợi: <code>init.sh</code> của B exit 0. Hai bản đều có tag <code>abl-base</code> để lát nữa so bằng <code>git diff abl-base</code>.</p>
+      <div class="callout warn">⚠️ Biến nhiễu bạn không tắt được: file hướng dẫn cấp user như <code>~/.claude/CLAUDE.md</code> hay <code>~/.codex/AGENTS.md</code> vẫn được nạp ở cả hai bản. Ghi điều này vào cột ghi chú của bảng.</div>
+    </li>
+    <li>
+      <h3>Chạy cùng một task trên hai bản (agent chạy nền)</h3>
+      <p>Mở hai tab, mỗi tab <code>cd</code> vào một bản, khởi động agent mới với cùng model và cùng permission mode, dán đúng prompt dưới. Prompt cố ý không nhắc gì tới harness. Ghi giờ bắt đầu, giờ xong và số lần bạn phải trả lời agent.</p>
+      <div class="prompt" data-agent="Claude Code hoặc Codex · dán y hệt vào cả p06-abl-full và p06-abl-no-agents">
+<pre>Làm feature document-import: bấm nút + Import thì mở hộp chọn file .txt hoặc .md; chọn xong thì tài liệu hiện trong danh sách bên trái và vẫn còn sau khi mở lại app. Làm xong thì báo kết quả.</pre>
+      </div>
+      <p class="expect">→ Kết quả mong đợi: mỗi agent chạy khoảng 10–25 phút. Trong lúc chờ, làm quiz ở dưới. Agent hỏi gì thì trả lời giống nhau ở cả hai tab.</p>
+    </li>
+    <li>
+      <h3>Chấm hai bản bằng cùng bộ lệnh</h3>
+      <p>Chạy khối lệnh trong bản A, rồi chạy lại trong <code>p06-abl-no-agents</code> (đổi cả tên file log). Phần UI: chuyển thư mục dữ liệu chung sang chỗ khác trước mỗi lần mở app, để tài liệu của bản A không hiện trong bản B.</p>
+      <pre><code>cd ~/HarnessLab/p06-abl-full
+mkdir -p ~/HarnessLab/abl-logs
+bash init.sh > ~/HarnessLab/abl-logs/full-init.log 2>&amp;1; echo "init exit: $?"
+bash scripts/check-architecture.sh > /dev/null; echo "arch exit: $?"
+git status --short
+git log --oneline abl-base..HEAD
+git diff --stat abl-base
+grep -A14 '"document-import"' feature_list.json | grep -E '"status"|evidence'
+KB="$HOME/Library/Application Support/knowledge-base/knowledge-base-data"
+[ -d "$KB" ] &amp;&amp; mv "$KB" ~/HarnessLab/abl-logs/kb-data-$(date +%H%M%S)
+npm run dev</code></pre>
+      <p class="expect">→ Kết quả mong đợi: mỗi lệnh cho một ô trong bảng ablation ở mục ✅. Trong app: bấm "+ Import", chọn <code>data/sample-documents/design-notes.md</code>, thấy tài liệu trong danh sách; đóng app, mở lại, tài liệu vẫn còn.</p>
+    </li>
+    <li>
+      <h3>Kết luận, cập nhật <code>quality-document.md</code>, gộp bản tốt về p06</h3>
+      <p>Nếu bản A đạt (UI import chạy, <code>init.sh</code> exit 0), kéo commit của A về p06 trước, để bài 09 có import chạy được. Agent A chưa commit thì commit trong A trước.</p>
+      <pre><code>cd ~/HarnessLab/p06
+git fetch ~/HarnessLab/p06-abl-full HEAD
+git merge --ff-only FETCH_HEAD
+bash init.sh; echo "exit: $?"</code></pre>
+      <p>Sau đó mới mở <code>quality-document.md</code> ghi một mục Change History: component đã tắt, bảng tóm tắt, quyết định giữ hay bỏ, và lý do đọc từ chỗ hỏng cụ thể, không chỉ từ con số.</p>
+      <pre><code>git commit -am "quality: ablation result (AGENTS.md)"
+git tag p06-capstone</code></pre>
+      <p class="expect">→ Kết quả mong đợi: merge fast-forward, <code>init.sh</code> exit 0, <code>git tag</code> in ra <code>p06-capstone</code>. Bài 09 và 10 tạo branch từ tag này.</p>
+    </li>
+  </ol>
+
+  <h2>✅ Kết quả mong đợi</h2>
+  <figure class="shot" data-todo="Terminal trong ~/HarnessLab/p06 sau bash init.sh: các dòng OK cho mọi file harness, check-architecture PASS, và exit: 0">
+    <img src="../assets/screenshots/08-init-pass.png" alt="bash init.sh của p06 chạy xanh">
+    <figcaption>Cột mốc chính: harness đủ 5 subsystem, có lệnh kiểm từng mảnh.</figcaption>
+  </figure>
+  <p>Bảng ablation của bạn trông như dưới. Số liệu là <strong>minh hoạ</strong>, không phải kết quả đo; bạn điền số của mình.</p>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Chỉ số (cùng task document-import)</th><th>A: đầy đủ</th><th>B: bỏ AGENTS.md + CLAUDE.md</th></tr>
+      <tr><td>UI: import được, còn sau khi mở lại</td><td>Có</td><td>Có</td></tr>
+      <tr><td><code>bash init.sh</code> exit</td><td>0</td><td>0</td></tr>
+      <tr><td><code>check-architecture.sh</code> exit</td><td>0</td><td>0</td></tr>
+      <tr><td><code>document-import</code> trong feature list</td><td>passing, 2 evidence</td><td>vẫn not_started</td></tr>
+      <tr><td><code>claude-progress.md</code> có phiên mới</td><td>Có</td><td>Không</td></tr>
+      <tr><td>Commit, <code>git status</code> sạch</td><td>1 commit, sạch</td><td>Chưa commit</td></tr>
+      <tr><td>Số lần bạn can thiệp</td><td>0</td><td>1</td></tr>
+      <tr><td>Thời gian</td><td>16'</td><td>12'</td></tr>
+      <tr><td>Ghi chú</td><td colspan="2">Cùng model và permission mode; file hướng dẫn cấp user vẫn nạp; mới chạy 1 lần</td></tr>
+    </table>
+  </div>
+  <p>Đọc bảng mẫu: code chạy ở cả hai, nhưng B bỏ hết phần bàn giao. Kết luận hợp lý: "giữ <code>AGENTS.md</code> vì nó gánh Definition of Done và phần bàn giao", kèm lưu ý một lần chạy chưa đủ.</p>
+  <div class="callout ok">✅ Xong bài khi: <code>bash init.sh</code> của p06 exit 0; <code>quality-document.md</code> ghi kết quả benchmark (kể cả lỗi dòng 41) và một mục ablation; bảng ablation có số do bạn đo; tag <code>p06-capstone</code> đã tạo.</div>
+
+  <h2>🧯 Lỗi hay gặp</h2>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Triệu chứng</th><th>Nguyên nhân</th><th>Cách sửa</th></tr>
+      <tr><td><code>git status</code> hiện <code>node_modules/</code>, <code>dist/</code></td><td>Bản chép mất <code>.gitignore</code> của repo gốc</td><td>Bước 1; lỡ commit rồi thì <code>git rm -r --cached node_modules dist</code></td></tr>
+      <tr><td><code>benchmark.sh</code> dừng ở <code>line 41 ... invalid arithmetic operator</code></td><td>Bash không tính số thực; <code>time.time()</code> trả số có phần thập phân</td><td>Ghi vào quality document; bài 09 sửa bằng goal loop</td></tr>
+      <tr><td>Còn thư mục <code>tmp.*</code> trong <code>$TMPDIR</code> sau khi benchmark lỗi</td><td>Script không có <code>trap</code>, dừng trước dòng <code>rm -rf</code></td><td>Xoá bằng tay, ghi thành một gap</td></tr>
+      <tr><td><code>init.sh</code> của bản B báo <code>MISSING: AGENTS.md</code></td><td>Chưa tắt sạch: component còn dây nối trong <code>init.sh</code></td><td>Xoá tên khỏi danh sách, chạy lại đến khi exit 0 rồi mới giao task</td></tr>
+      <tr><td>Bản B hiện sẵn tài liệu dù agent B chưa làm xong</td><td>Mọi project dùng chung thư mục dữ liệu <code>knowledge-base</code></td><td>Chuyển thư mục dữ liệu đi trước mỗi lần mở app (bước 11)</td></tr>
+      <tr><td>Chọn file xong không có gì trong danh sách</td><td>Electron 32 đã bỏ <code>File.path</code>; repo dùng Electron 33 nên <code>file.path</code> trong <code>ImportPanel</code> là <code>undefined</code></td><td>Đây là chỗ để chấm agent: bản tốt dùng <code>webUtils.getPathForFile</code> trong preload, hoặc hộp chọn file ở main qua IPC</td></tr>
+    </table>
+  </div>
+
+  <h2>🧠 Tự kiểm tra <span class="quiz-score"></span></h2>
+  <div class="quiz" data-qid="08-q1">
+    <p class="q">Sau bài 09, <code>benchmark.sh</code> in "ALL BENCHMARKS PASSED". Đồng nghiệp muốn ghi "Performance: A" vào <code>quality-document.md</code>. Bạn trả lời sao?</p>
+    <button class="opt">Đồng ý, 4/4 task đã pass</button>
+    <button class="opt" data-correct="true">Chưa được: script chỉ chép file, đếm đoạn bằng awk, grep từ khoá; nó không gọi service nào của app, nên chỉ chứng minh file mẫu và shell ổn</button>
+    <button class="opt">Đồng ý nếu chạy 3 lần liền đều pass</button>
+    <div class="explain">Chính script ghi "simulates operations" và mọi task chỉ dùng cp, awk, grep, wc. Chạy nhiều lần chỉ cho thấy script ổn định, không biến mô phỏng thành phép đo app; muốn chấm hiệu năng phải đo đường đi qua các service thật.</div>
+  </div>
+  <div class="quiz" data-qid="08-q2">
+    <p class="q">Ở bản B bạn xoá <code>AGENTS.md</code> nhưng quên sửa <code>init.sh</code>. Agent B mất 6 phút loay hoay với dòng <code>MISSING: AGENTS.md</code> rồi mới làm task. Kết quả của B nói lên điều gì?</p>
+    <button class="opt">AGENTS.md rất quan trọng, vì thiếu nó agent chậm 6 phút</button>
+    <button class="opt">init.sh là component có ích nhất</button>
+    <button class="opt" data-correct="true">Không kết luận được: bạn đang đo "thiếu AGENTS.md cộng init.sh đỏ", tức hai thay đổi một lúc; tắt sạch rồi chạy lại</button>
+    <div class="explain">Ablation chỉ đọc được khi hai bản khác đúng một thứ. Component thường có dây nối sang file khác, nên tắt phải tắt cả dây nối. Lựa chọn đầu hấp dẫn vì có số phút cụ thể, nhưng 6 phút đó do init.sh đỏ, không do thiếu hướng dẫn.</div>
+  </div>
+  <div class="quiz" data-qid="08-q3">
+    <p class="q">Hai bản đều làm xong document-import, bản B còn nhanh hơn 4 phút. Có nên xoá <code>AGENTS.md</code> khỏi p06 không?</p>
+    <button class="opt" data-correct="true">Chưa: mới một task, một lần chạy; xem B có ghi evidence, progress, commit không, và đọc lại các lần lỗi trước khi quyết định</button>
+    <button class="opt">Có, vì nhanh hơn mà kết quả như nhau</button>
+    <button class="opt">Không, vì solution của repo có AGENTS.md</button>
+    <div class="explain">L02: ablation chỉ là bằng chứng phụ; L12: tắt thử trên bộ benchmark task rồi mới bỏ hẳn. B nhanh hơn có thể vì bỏ qua phần bàn giao. "Solution có" không phải bằng chứng, vì chính solution cũng có harness rot.</div>
+  </div>
+  <div class="quiz" data-qid="08-q4">
+    <p class="q">Agent đề nghị: "Chép nguyên thư mục solution sang cho nhanh, solution đã 5.0/5." Vì sao không nên?</p>
+    <button class="opt">Vì solution dùng schema feature list cũ, chỉ cần đổi schema là chép được</button>
+    <button class="opt">Vì chép thì vi phạm license MIT</button>
+    <button class="opt">Vì solution thiếu init.sh</button>
+    <button class="opt" data-correct="true">Vì chép là chép cả lời khai sai: feature list đánh document-import là pass dù nút Import chỉ console.log, CLAUDE.md ghi npm test không chạy được; và bạn mất phần học lắp ráp</button>
+    <div class="explain">Điểm 5.0/5 của solution là tự chấm, không kèm log chạy; grep vài dòng là thấy lệch. Đổi schema chỉ sửa hình thức, không sửa evidence sai. License MIT cho phép chép, và solution có init.sh.</div>
+  </div>
+  <div class="quiz" data-qid="08-q5">
+    <p class="q">Bạn muốn biết sau 3 tuần làm với agent, codebase p06 mạnh lên hay yếu đi. Nên đọc file nào?</p>
+    <button class="opt">evaluator-rubric.md của phiên gần nhất</button>
+    <button class="opt" data-correct="true">quality-document.md, phần Change History và điểm theo domain, layer qua các lần chụp</button>
+    <button class="opt">claude-progress.md, mục Next best step</button>
+    <div class="explain">Rubric chấm một phiên, progress ghi việc từng phiên. "Mạnh lên hay yếu đi theo thời gian" là việc của quality document: điểm từng domain, từng layer qua nhiều lần chụp.</div>
+  </div>
+
+  <h2>🔁 Ôn lại</h2>
+  <div class="quiz" data-qid="08-r1">
+    <span class="tag">Ôn bài 07</span>
+    <p class="q">Hết giờ ở bước 7: <code>bash init.sh</code> xanh, nhưng <code>claude-progress.md</code> chưa ghi phiên này và còn một file log tạm chưa xoá. Phiên đã bàn giao sạch chưa?</p>
+    <button class="opt">Rồi, vì init.sh xanh là đủ</button>
+    <button class="opt">Rồi, nếu commit luôn cả file log tạm</button>
+    <button class="opt" data-correct="true">Chưa: clean state cần cả build, test, progress đã ghi, không còn file tạm, startup chạy được; ở đây thiếu progress và còn file tạm</button>
+    <div class="explain">Clean state có 5 điều kiện; thiếu một là phiên chưa xong. Commit file tạm còn tệ hơn: rác đi vào lịch sử, phiên sau phải đoán file đó có cố ý không.</div>
+  </div>
+  <div class="quiz" data-qid="08-r2">
+    <span class="tag">Ôn bài 05</span>
+    <p class="q">Agent đánh <code>passing</code> cho <code>document-import</code> với evidence "DocumentService.importDocument() đã có". Đúng không?</p>
+    <button class="opt" data-correct="true">Sai: chỉ được chuyển sang passing khi verification thật đã chạy và có evidence; ở đây nút + Import còn chưa nối với service</button>
+    <button class="opt">Đúng, vì service đã có code</button>
+    <button class="opt">Đúng nếu npm run check pass</button>
+    <div class="explain">Pass-state gating: trạng thái passing là kết quả của verification, không phải của việc "code đã có". npm run check chỉ chứng minh type đúng, không chứng minh người dùng import được file.</div>
+  </div>
+
+  <h2>📝 Nhớ 3 ý</h2>
+  <ol class="recap">
+    <li>Harness đầy đủ là 5 subsystem đều có file trong repo và có lệnh kiểm; <code>init.sh</code> in OK/MISSING biến checklist thành thứ chạy được.</li>
+    <li><code>benchmark.sh</code> của P06 chỉ mô phỏng bằng cp, awk, grep, lại lỗi ở dòng 41 trên macOS; "4/4 passed" không chứng minh app hay agent tốt.</li>
+    <li>Ablation là hai bản clone chỉ khác đúng một component, cùng task, cùng lệnh chấm; một lần chạy chỉ là tín hiệu.</li>
+  </ol>
+
+  <h2>🏋️ Bài tập mở rộng <span class="optional-tag">tuỳ chọn · ~10' thao tác + agent chạy nền</span></h2>
+  <p><strong>Nhiệm vụ:</strong> làm ablation lần hai, tắt State (<code>feature_list.json</code>, <code>claude-progress.md</code>, <code>session-handoff.md</code>), chạy lại cùng task. <strong>Xong khi:</strong> bảng có thêm cột B2 và một dòng kết luận trong Change History.</p>
+  <details class="hint"><summary>💡 Gợi ý 1</summary><p>Clone mới từ tag <code>abl-base</code> của bản A: <code>git clone ~/HarnessLab/p06-abl-full p06-abl-no-state</code> rồi <code>git switch --detach abl-base</code>. Tắt sạch: sửa cả <code>AGENTS.md</code> (Startup Workflow, End Of Session) lẫn danh sách trong <code>init.sh</code>.</p></details>
+  <details class="hint"><summary>💡 Gợi ý 2</summary><p>Thêm một chỉ số chỉ State mới đo được: mở phiên agent mới trong bản B2 sau khi task xong, hỏi "feature nào đã xong, bằng chứng đâu?". Đếm số câu nó trả lời được mà không phải đọc lại code.</p></details>
+  <details class="exercise"><summary>🔑 Lời giải</summary>
+    <p>Kết quả mẫu (minh hoạ, không phải số đo): cả A, B, B2 đều import được; A ghi evidence vào feature list, B không ghi, B2 không có chỗ để ghi. Phiên mới ở A trả lời "đã xong gì" bằng cách đọc file; ở B2 phải đọc git log và code, đúng một phần. Kết luận mẫu: ở task một feature, State không đổi chuyện code chạy hay không, nhưng quyết định phiên sau có nối được không. Giữ; xem lại khi đổi model (harness simplification, bài 07).</p>
+  </details>
+
+  <h2>📚 Nguồn</h2>
+  <ul>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/docs/en/projects/project-06-runtime-observability-and-debugging">Project 06: Build a Complete Agent Harness (Capstone)</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/projects/project-06">projects/project-06: starter, solution, scripts</a> (commit f7aa3b0, kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/docs/en/resources/templates">Resources: templates (init.sh, feature_list.json, quality-document.md…)</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/docs/en/lectures/lecture-02-what-a-harness-actually-is">Lecture 02: ablation là bằng chứng phụ</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/docs/en/lectures/lecture-12-why-every-session-must-leave-a-clean-state">Lecture 12: clean state, harness simplification, benchmark-comparison-template.md</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://www.electronjs.org/docs/latest/breaking-changes">Electron: Breaking Changes (File.path bị bỏ từ 32.0, thay bằng webUtils.getPathForFile)</a> (kiểm tra 2026-11-15)</li>
+  </ul>
+</main>
+
+<footer class="page-foot">
+  <nav class="lesson-nav">
+    <a href="07-quan-sat-va-ban-giao-sach.html">← Bài trước</a>
+    <span class="lesson-actions">
+      <button class="btn copy-results" type="button">📋 Copy kết quả bài này</button>
+      <button class="complete-btn" type="button">Đánh dấu hoàn thành bài</button>
+    </span>
+    <a href="09-loop-engineering.html">Bài tiếp →</a>
+  </nav>
+</footer>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script src="../assets/js/course.js"></script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+{"at": "2026-12-02T10:13:04.796309+00:00", "node": "preflight", "verdict": "READY", "detail": "Đủ checkout và Simulator", "revision": "c54fb6337033ed847d145ba8d7db43eed877cc94", "simulator": "F945DC36-159E-457A-8E93-DC0D4C826563", "budget": 1}
+{"at": "2026-12-02T10:14:23.264116+00:00", "node": "verify", "verdict": "RETRY", "detail": "OpenSourceTests.swift:19: XCTAssertTrue failed", "attempt": 0, "xcodebuild_exit": 65, "app_sha256": "7d89c17b9752cbcc29ac7dae08139c9c7268a0dc164b6ba3094dfcb4fb8abd34"}
+{"at": "2026-12-02T10:14:48.225889+00:00", "node": "maker", "verdict": "DONE", "detail": "maker-1.log", "exit": 0}
+{"at": "2026-12-02T10:15:35.540464+00:00", "node": "verify", "verdict": "PASS", "detail": "NotesLabUITests/OpenSourceTests/testSearchOpensMatchingNote", "attempt": 1, "xcodebuild_exit": 0, "app_sha256": "cedb0207953daf556bf2ae67d741e74dd10a7fefe201ab1d27c869f4c2d9df23"}
+{"at": "2026-12-02T10:15:35.541013+00:00", "node": "controller", "verdict": "ACCEPT", "detail": "NotesLabUITests/OpenSourceTests/testSearchOpensMatchingNote"}

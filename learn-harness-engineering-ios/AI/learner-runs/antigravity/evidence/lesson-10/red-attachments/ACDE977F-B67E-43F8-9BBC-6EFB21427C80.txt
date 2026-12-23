@@ -1,0 +1,4 @@
+Query chain:
+ →Find: Target Application 'com.harnesslab.notes'
+  ↪︎Find: Descendants matching type StaticText
+    ↪︎Find: Elements matching predicate '"note-detail-simulator" IN identifiers'

@@ -1,0 +1,19 @@
+⚙️  Generating plists...
+⚙️  Generating project...
+⚙️  Writing project...
+Created project at /Users/giauhuynh/HarnessLab-ios/agy-lesson-03-20261202-104508/notes-lab/NotesLab.xcodeproj
+[0/1] Planning build
+Building for debugging...
+[0/2] Write swift-version--58304C5D6DBC2206.txt
+Build complete! (0.13s)
+Test Suite 'All tests' started at 2026-12-02 10:55:39.401.
+Test Suite 'All tests' passed at 2026-12-02 10:55:39.402.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+◇ Test run started.
+↳ Testing Library Version: 1501
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Test searchReturnsMatchingPassageAndSource() started.
+◇ Test blankQueryHasNoResults() started.
+✔ Test blankQueryHasNoResults() passed after 0.001 seconds.
+✔ Test searchReturnsMatchingPassageAndSource() passed after 0.002 seconds.
+✔ Test run with 2 tests in 0 suites passed after 0.002 seconds.

@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 01 · Model mạnh vẫn có thể thất bại</title><link rel="stylesheet" href="../assets/css/course.css"><link rel="icon" href="../assets/favicon.png" sizes="128x128" type="image/png"><link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"></head>
+<body data-course="learn-harness-engineering-ios" data-lesson="01">
+<header class="page-head"><a class="crumb" href="../index.html">← Mục lục</a><div class="kicker">Bài 01 · ⏱ 30–45'</div><h1>Model mạnh vẫn có thể thất bại</h1>
+<ul class="objectives"><li>🎯 So sánh hai lần giao cùng yêu cầu cho một agent và chỉ ra điểm khác nhau trong evidence.</li></ul><nav class="journey" aria-label="Lộ trình"><a href="01-doi-chung.html" data-lesson="01">01</a> <a href="02-nam-subsystem.html" data-lesson="02">02</a> <a href="03-repo-la-nguon-thong-tin.html" data-lesson="03">03</a> <a href="04-huong-dan-theo-lop.html" data-lesson="04">04</a> <a href="05-ban-giao-qua-hai-phien.html" data-lesson="05">05</a> <a href="06-khoi-dong-bang-preflight.html" data-lesson="06">06</a> <a href="07-gioi-han-pham-vi.html" data-lesson="07">07</a> <a href="08-feature-list.html" data-lesson="08">08</a> <a href="09-chot-bang-evidence.html" data-lesson="09">09</a> <a href="10-xcuitest.html" data-lesson="10">10</a> <a href="11-quan-sat-runtime.html" data-lesson="11">11</a> <a href="12-ban-giao-sach.html" data-lesson="12">12</a> <a href="13-loop-co-diem-dung.html" data-lesson="13">13</a> <a href="14-graph-co-nhanh.html" data-lesson="14">14</a> <a href="15-tong-ket.html" data-lesson="15">15</a></nav></header>
+<main>
+<h2>🖼 Bức tranh lớn</h2>
+<figure>
+<svg viewBox="0 0 850 270" role="img" aria-labelledby="l01-overview" xmlns="http://www.w3.org/2000/svg">
+<title id="l01-overview">Cùng yêu cầu đi vào hai checkout, rồi chấm kết quả bằng evidence</title>
+<defs><marker id="l01-tip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--muted)"/></marker></defs>
+<g fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#l01-tip)">
+<path d="M174 122H208V66H248"/><path d="M174 146H208V206H248"/>
+<path d="M440 66H490V117H521"/><path d="M440 206H490V152H521"/>
+<path d="M664 134H705"/><path d="M594 181V239H705"/>
+</g>
+<g fill="var(--surface)" stroke-width="2"><rect x="20" y="104" width="154" height="60" rx="11" stroke="var(--accent)"/>
+<rect x="250" y="34" width="190" height="64" rx="11" stroke="var(--muted)"/>
+<rect x="250" y="174" width="190" height="64" rx="11" stroke="var(--accent)"/>
+<path d="M594 87L664 134L594 181L524 134Z" stroke="var(--accent)"/>
+<rect x="708" y="107" width="124" height="54" rx="8" stroke="var(--ok)"/>
+<rect x="708" y="214" width="124" height="48" rx="8" stroke="var(--bad)"/></g>
+<g text-anchor="middle" fill="currentColor" font-size="16" font-weight="600">
+<text x="96" y="129">Tìm theo title</text><text x="96" y="150" font-size="13">cùng model, cùng code</text>
+<text x="345" y="63">Baseline</text><text x="345" y="83" font-size="13">task-prompt.md</text>
+<text x="345" y="203">Harness tối thiểu</text><text x="345" y="223" font-size="13">tiêu chí, preflight, test</text>
+<text x="594" y="131">Có evidence</text><text x="594" y="148" font-size="13">cho tiêu chí?</text>
+<text x="770" y="140" fill="var(--ok)">Chấm theo test</text>
+<text x="770" y="243" fill="var(--bad)">Ghi chưa kiểm</text>
+</g>
+</svg>
+<figcaption>Hai checkout bắt đầu từ cùng hành vi sản phẩm. Chấm từng tiêu chí bằng test, diff và trạng thái dừng của chính lượt đó.</figcaption>
+</figure>
+<p>Bạn giao “thêm tìm theo tiêu đề” vào Notes Lab. Agent nhìn thấy một hàm tìm theo đoạn văn và có thể thêm phép so title trong vài dòng. Chỗ khó xuất hiện ngay sau đó. Khi cả đoạn văn và title cùng khớp, giao diện cần thêm một hàng title hay giữ nguyên các đoạn? Một kết quả chỉ khớp title phải mang định danh nào để nút <b>Mở nguồn</b> hoạt động? Câu “đã hỗ trợ title” có thể chỉ có nghĩa code compile, hoặc có thể đi kèm test cho từng quyết định.</p>
+<p class="callout">Lecture 01 của khóa gốc, ký hiệu <b>L01</b>, bắt đầu từ khoảng cách giữa khả năng model trong benchmark và mức tin cậy khi triển khai yêu cầu đời thật. Bài này đặt cùng một bài toán iOS vào hai checkout để bạn quan sát phần kỹ thuật có thể thay đổi ngay trong repo. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-01-why-capable-agents-still-fail/">Đọc L01</a>.</p>
+
+<h2>💡 Ý chính</h2>
+<div class="idea">
+<h3>Agent thực thi công việc qua các lần quan sát</h3>
+<figure>
+<svg viewBox="0 0 825 237" role="img" aria-labelledby="l01-agent" xmlns="http://www.w3.org/2000/svg">
+<title id="l01-agent">Agent dùng model để chọn thao tác rồi đọc output trước lần quyết định tiếp theo</title>
+<defs><marker id="agent-tip" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="var(--accent)"/></marker></defs>
+<path d="M182 61H239M405 61H463M620 61H660" stroke="var(--accent)" stroke-width="2" fill="none" marker-end="url(#agent-tip)"/>
+<path d="M738 97V184H321V100" stroke="var(--accent)" stroke-width="2" fill="none" marker-end="url(#agent-tip)"/>
+<g fill="none" stroke-width="2"><rect x="23" y="25" width="159" height="72" rx="8" stroke="var(--muted)"/><rect x="241" y="25" width="164" height="72" rx="8" stroke="var(--accent)"/><rect x="465" y="25" width="155" height="72" rx="8" stroke="var(--muted)"/><rect x="662" y="25" width="149" height="72" rx="8" stroke="var(--ok)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="16">
+<text x="102" y="55">Yêu cầu và repo</text><text x="102" y="77" font-size="13">context đọc được</text>
+<text x="323" y="55">Chọn thao tác</text><text x="323" y="77" font-size="13">model trong agent</text>
+<text x="542" y="55">Dùng tool</text><text x="542" y="77" font-size="13">đọc, sửa hoặc test</text>
+<text x="738" y="55">Nhận output</text><text x="738" y="77" font-size="13">diff, exit code, log</text>
+<text x="528" y="211" fill="var(--muted)">Output trở thành input cho quyết định tiếp theo</text></g>
+</svg>
+<figcaption>Model chọn bước tiếp theo từ những gì agent quan sát được. Một lệnh test có output cụ thể giúp vòng kế tiếp quyết định dựa vào hành vi đã chạy.</figcaption>
+</figure>
+<p class="analogy">🍳 Ví dụ đời thường: Một đầu bếp mới vào ca đọc phiếu món, dùng bếp, nếm rồi quyết định có nêm thêm. Phiếu món là context, bếp là công cụ, vị món ăn vừa nếm là feedback. Một lời khen tay nghề của đầu bếp không giúp họ biết bàn yêu cầu bỏ đậu phộng nếu phiếu món thiếu dòng đó.</p>
+<p class="define"><b>Model</b> dự đoán nội dung hoặc bước tiếp theo từ context. <b>Coding agent</b> kết hợp model với vòng thực thi, công cụ và quyền truy cập để đọc repo, chỉnh file, chạy kiểm tra và dùng output cho quyết định sau.</p>
+<p class="callout">Trong một lượt, model có thể đề xuất thêm test cho title-only. Agent phải tìm được <code>NotesCore</code>, ghi được file Swift Testing và thực thi được test. Một test lỗi ở manifest và một assertion (câu kiểm trong test) thất bại vì <code>result.count == 0</code> cho hai thông tin khác nhau. Kết quả thứ nhất yêu cầu xử lý môi trường. Kết quả thứ hai cho thấy đường kiểm đã tới hành vi cần triển khai.</p>
+<div class="callout warn"><b>Capability gap.</b> Benchmark thường có issue rõ, repo đã thiết lập và test để chấm. Khi vào repo iOS của bạn, agent còn cần biết scheme nào, toolchain nào, dữ liệu nào kỳ vọng và những bước nào bắt buộc. Điểm benchmark không cung cấp các thông tin đó cho phiên đang chạy. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-01-why-capable-agents-still-fail/#key-terminology">L01, Key Terminology</a>.</div>
+<p class="callout">Ví dụ một agent có thể hiểu ngay kết quả tìm kiếm cần định danh ổn định. Nếu repo không nói định danh của một hàng tìm kiếm gồm note ID và vị trí đoạn, agent có thể tạo ID từ title. Hai ghi chú trùng title khi đó có thể đụng ID. Khả năng viết Swift vẫn hữu ích, nhưng harness phải làm invariant (điều luôn phải đúng) xác định danh tính có thể tìm thấy hoặc kiểm được.</p>
+</div>
+
+<div class="idea">
+<h3>Harness là những điều agent có thể dùng ngoài model</h3>
+<figure>
+<svg viewBox="0 0 860 320" role="img" aria-labelledby="l01-layers" xmlns="http://www.w3.org/2000/svg">
+<title id="l01-layers">Năm subsystem đưa instructions, công cụ, môi trường, trạng thái và kết quả đến phiên agent</title>
+<defs><marker id="layers-tip" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="var(--muted)"/></marker></defs>
+<g fill="none" stroke-width="2"><rect x="16" y="34" width="236" height="58" rx="8" stroke="var(--accent)"/><rect x="16" y="128" width="236" height="58" rx="8" stroke="var(--accent)"/><rect x="16" y="222" width="236" height="58" rx="8" stroke="var(--accent)"/>
+<rect x="346" y="118" width="178" height="78" rx="12" stroke="var(--accent)"/>
+<rect x="614" y="66" width="228" height="58" rx="8" stroke="var(--ok)"/><rect x="614" y="190" width="228" height="60" rx="8" stroke="var(--muted)"/></g>
+<g fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#layers-tip)">
+<path d="M252 63H294V135H345"/><path d="M252 157H345"/><path d="M252 251H294V178H345"/>
+<path d="M524 138H566V94H612"/><path d="M614 219H565V177H526"/>
+</g>
+<g fill="currentColor" text-anchor="middle" font-size="17">
+<text x="134" y="59">Instructions</text><text x="134" y="79" font-size="13">AGENTS.md và phạm vi</text>
+<text x="134" y="153">Tools</text><text x="134" y="173" font-size="13">XcodeGen và SwiftPM</text>
+<text x="134" y="247">Environment</text><text x="134" y="267" font-size="13">Xcode, runtime và sandbox</text>
+<text x="435" y="151">Phiên agent</text><text x="435" y="174" font-size="13">chọn bước theo context</text>
+<text x="728" y="91">Feedback</text><text x="728" y="111" font-size="13">test, exit code, diff</text>
+<text x="728" y="215">State</text><text x="728" y="237" font-size="13">feature list và progress</text>
+</g></svg>
+<figcaption>Năm subsystem (thành phần cấu tạo của harness) của Lecture 02, ký hiệu L02. State mang trạng thái lần trước vào phiên. Feedback ghi kết quả vừa kiểm để phiên cập nhật lại trạng thái.</figcaption>
+</figure>
+<p class="analogy">🍳 Ví dụ đời thường: Trong ca bếp, công thức và quy tắc dị ứng là Instructions, dao và nhiệt kế là Tools, gian bếp và nguồn điện là Environment, phiếu món đang làm là State, số đo nhiệt độ và lần nếm là Feedback.</p>
+<p class="define"><b>Harness</b> là phần kỹ thuật bao quanh model để agent có thông tin, quyền và evidence cần thiết thực hiện công việc một cách có thể kiểm tra.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Subsystem</th><th>Câu hỏi của agent</th><th>Dấu vết trong Notes Lab</th></tr></thead>
+<tbody>
+<tr><td>Instructions</td><td>Được sửa phạm vi nào và cần giữ invariant nào?</td><td><code>AGENTS.md</code> chỉ logic trong package, giữ kết quả theo đoạn và tránh trùng khi title cũng khớp.</td></tr>
+<tr><td>Tools</td><td>Có gì giúp đọc, sửa và kiểm?</td><td>Git lấy checkpoint, XcodeGen sinh project, SwiftPM chạy test package.</td></tr>
+<tr><td>Environment</td><td>Những công cụ đó chạy được ở đâu?</td><td>Xcode đã chọn, simulator và phiên bản runtime, đường ghi cache cho SwiftPM trong workspace.</td></tr>
+<tr><td>State</td><td>Feature nào đang dở? Phiên trước đã tới đâu?</td><td><code>feature_list.json</code> và <code>claude-progress.md</code> ghi việc ưu tiên và tình trạng evidence.</td></tr>
+<tr><td>Feedback</td><td>Lần chạy vừa rồi chứng minh được gì?</td><td>Assertion, exit code và diff để biết hành vi nào đã kiểm, hành vi nào còn thiếu.</td></tr>
+</tbody></table></div>
+<p>Công cụ và môi trường có thể hỏng độc lập. Bạn có executable <code>xcodebuild</code> nhưng phiên vẫn có thể không gọi được CoreSimulator. Bạn có kết quả SwiftPM nhưng agent sau vẫn phải tìm lại nếu chưa ghi progress. Đặt đúng tên nơi hỏng giúp sửa một thay đổi hẹp thay vì viết lại mọi instructions.</p>
+<div class="callout warn">Khóa dùng bộ 5 subsystem của <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-02-what-a-harness-actually-is/">L02</a> để nói về cấu tạo. Bộ 5 layer (lớp chẩn đoán) của L01 dùng để <b>chẩn đoán một lượt lỗi</b>. README của repo gốc còn có cách phân loại theo artifacts (các tệp harness đặt trong repo), gồm Instructions, State, Verification, Scope và Session Lifecycle. Khi đọc tài liệu, đối chiếu mục đích của từng danh sách.</div>
+</div>
+
+<div class="idea">
+<h3>Định vị lỗi theo layer trước khi đổi model</h3>
+<figure>
+<svg viewBox="0 0 720 320" role="img" aria-labelledby="l01-diag" xmlns="http://www.w3.org/2000/svg">
+<title id="l01-diag">Chạy cùng task, kiểm Definition of Done; chưa qua thì quy lỗi về một layer, sửa layer đó rồi chạy lại</title>
+<defs><marker id="diag-tip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--muted)"/></marker></defs>
+<g stroke="var(--muted)" stroke-width="2" fill="none" marker-end="url(#diag-tip)">
+<path d="M190 104H272"/><path d="M444 104H516"/><path d="M360 188V242"/><path d="M220 276H105V138"/>
+</g>
+<g stroke-width="2">
+<rect x="20" y="74" width="170" height="60" rx="12" fill="var(--surface)" stroke="var(--muted)"/>
+<path d="M360 20L444 104L360 188L276 104Z" fill="var(--accent-soft)" stroke="var(--accent)"/>
+<rect x="520" y="80" width="180" height="48" rx="12" fill="var(--ok-soft)" stroke="var(--ok)"/>
+<rect x="220" y="246" width="280" height="60" rx="12" fill="var(--bad-soft)" stroke="var(--bad)"/>
+</g>
+<g fill="currentColor" text-anchor="middle" font-size="15" font-weight="700">
+<text x="105" y="100">Chạy cùng task</text><text x="105" y="120" font-size="12" font-weight="400" fill="var(--muted)">giữ nguyên model</text>
+<text x="360" y="99">Qua Definition</text><text x="360" y="119">of Done?</text>
+<text x="610" y="109">Xong, lưu evidence</text>
+<text x="360" y="271">Quy về một layer rồi sửa layer đó</text><text x="360" y="291" font-size="12" font-weight="400" fill="var(--muted)">đọc lỗi đầu tiên, diff, test</text>
+<text x="480" y="94" font-size="12" fill="var(--ok)">Có</text>
+<text x="388" y="220" font-size="12" fill="var(--bad)">Không</text>
+<text x="162" y="266" font-size="12" font-weight="400" fill="var(--muted)">chạy lại</text>
+</g></svg>
+<figcaption>Chưa qua Definition of Done thì đọc dấu vết, quy lỗi về một layer, sửa layer đó rồi chạy lại với cùng task và cùng model.</figcaption>
+</figure>
+<p class="analogy">🍳 Ví dụ đời thường: Nếu đơn giao sai địa chỉ, bưu tá xem nhãn và tuyến trước khi đổ lỗi kỹ năng lái xe. Nhãn ứng với đặc tả, danh bạ ứng với context, xe và đường ứng với môi trường, biên nhận ứng với verification, nhật ký giao ứng với trạng thái.</p>
+<p class="define"><b>Diagnostic loop</b> là vòng thực thi, quan sát dấu vết, xác định layer gặp vấn đề, sửa layer đó và chạy lại trong điều kiện có thể so sánh.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Layer của L01</th><th>Triệu chứng iOS</th><th>Thay đổi vừa đủ</th></tr></thead>
+<tbody>
+<tr><td>Đặc tả task</td><td>Agent thêm hàng title trùng với kết quả theo đoạn.</td><td>Ghi quy tắc ưu tiên kết quả theo đoạn. Thêm một ví dụ cả title lẫn body cùng khớp.</td></tr>
+<tr><td>Context</td><td>Agent tìm logic trong SwiftUI hoặc sửa nhầm màn hình.</td><td>Chỉ đường từ <code>AGENTS.md</code> tới <code>NotesCore</code> và vị trí điều hướng trong <code>NotesLab</code>.</td></tr>
+<tr><td>Môi trường chạy</td><td>Manifest không compile trong sandbox dù code chưa đổi.</td><td>Chạy preflight (kiểm môi trường đầu phiên). Ghi phiên bản toolchain và dùng script package của repo với cache ghi được.</td></tr>
+<tr><td>Verification</td><td>Build xong và agent báo xong, nhưng không có test title-only.</td><td>Đưa câu hỏi “title khớp, body không khớp” vào một assertion độc lập.</td></tr>
+<tr><td>Trạng thái giữa phiên</td><td>Phiên mới sửa lại logic đã xong vì không thấy evidence hoặc feature ưu tiên.</td><td>Ghi checkpoint, lệnh đã chạy, output và điều còn thiếu trong progress.</td></tr>
+</tbody></table></div>
+<p>Khi phiên hết context, agent có thể ưu tiên kết thúc nhanh, bỏ một test chậm hoặc dừng ngay sau build. L01 gọi hiện tượng này là <i>context anxiety</i>. Với task lớn, để agent handoff (bàn giao) trạng thái và evidence theo từng checkpoint. Người tiếp theo đọc progress trước khi quyết định có cần mở lại code đã verify. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-01-why-capable-agents-still-fail/#where-agents-actually-get-stuck">L01, Where Agents Actually Get Stuck</a>.</p>
+<div class="callout ok"><b>Definition of Done.</b> Title-only trả ID nguồn đúng, title và body cùng khớp chỉ trả các đoạn cần có, query trắng trả rỗng. Mỗi tiêu chí cần output test hoặc được ghi là chưa verify. Với task đổi wiring giữa search và SwiftUI, thêm evidence trên Simulator ở bài 10.</div>
+</div>
+
+<div class="idea">
+<h3>Đọc thí nghiệm có đối chứng như một reviewer</h3>
+<p>L01 kể hai lần chạy cùng model và yêu cầu build trình chỉnh sửa game. Lần có planner, generator (agent làm) và evaluator (agent chấm) đạt thêm hành vi có thể dùng được nhưng ngốn nhiều công hơn và sản phẩm vẫn còn lỗi. Bài học là đánh giá khả năng giao hành vi theo chi phí và evidence. Một mẫu duy nhất không cho biết mức cải thiện trung bình của model hoặc harness. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-01-why-capable-agents-still-fail/#same-horse-different-fates">L01, Same Horse, Different Fates</a>.</p>
+<p class="callout">Ví dụ repo do Codex thực hiện của OpenAI cho một góc nhìn khác. Khi công việc lớn khó tiến triển, nhóm bổ sung tài liệu agent đọc được và công cụ để agent tự kiểm, rồi chia mục tiêu thành các bước nhỏ có thể review (rà soát). Trong Notes Lab, cách làm tương ứng là chọn riêng tìm theo title, giữ phạm vi trong package và giao một tiêu chí có thể chạy lại. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-01-why-capable-agents-still-fail/#the-million-line-experiment">L01, The Million-Line Experiment</a>.</p>
+<div class="callout"><b>Giữ bất biến</b> gồm model, prompt, app và yêu cầu. <b>Thay đổi có chủ ý</b> gồm local instructions, trạng thái và kiểm tra có sẵn trong repo. Giữ cùng CLI và cấu hình cấp người dùng rồi ghi vào biên bản. Skill global có thể yêu cầu một điểm duyệt thiết kế ngay cả ở checkout baseline.</div>
+<p class="callout">Chấm trạng thái agent riêng với chất lượng code. Một lượt dừng vì config là lỗi môi trường. Một lượt chạy hết và chọn thêm test là lựa chọn của agent. Còn code đúng nhưng không có test chỉ cho mức evidence thấp hơn. Báo từng quan sát trước khi giải thích nguyên nhân. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/projects/project-01-baseline-vs-minimal-harness/">Project 01, thí nghiệm baseline và minimal harness</a>.</p>
+</div>
+
+<h3>Cách ghi một lượt sao cho phiên khác có thể chấm lại</h3>
+<p>Giả sử baseline nói “đã xong” sau khi sửa một nhánh <code>compactMap</code>. Trong diff bạn thấy note ID được truyền đi, nhưng test chưa được thêm. Khi title khớp và body cũng khớp, bạn chưa biết agent sẽ trả một hay hai loại kết quả. Cất cả diff lẫn output package. Phiên khác có thể mở đúng checkpoint và bổ sung test cho câu hỏi còn hở mà không phải hỏi lại bạn.</p>
+<details class="hint"><summary>Mở ví dụ phiếu chấm</summary>
+<table>
+<thead><tr><th>Điểm kiểm</th><th>Evidence có thể ghi</th><th>Kết luận hợp lệ</th></tr></thead>
+<tbody>
+<tr><td>Agent hoàn thành lượt</td><td>CLI thoát, có diff, báo chưa có test target.</td><td>Đã thay source, chưa có evidence từ test.</td></tr>
+<tr><td>Hai đoạn cùng khớp</td><td>Test dùng ghi chú có title và body cùng chứa một từ, so danh sách hai passage.</td><td>Package giữ hai đoạn và không thêm title trùng với fixture (dữ liệu mẫu cho test) này.</td></tr>
+<tr><td>Mở nguồn ở SwiftUI</td><td><code>noteID</code> đúng trong package output. Chưa chạy UI.</td><td>Package trả đúng ID. Giao bài 10 kiểm màn hình đích.</td></tr>
+<tr><td>Tình trạng phiên</td><td>Revision, model, lệnh, trạng thái feature và việc còn thiếu.</td><td>Phiên kế có điểm bắt đầu và bước kiểm tiếp theo.</td></tr>
+</tbody></table>
+</details>
+<p>Trong repo thật, các tiêu chí không cần nằm hết trong prompt. Đặt tiêu chí ổn định gần nơi owner duy trì, rồi dùng <code>AGENTS.md</code> chỉ đúng đường. Ví dụ kiến trúc ghi “UI mở nguồn theo note ID”, feature list ghi hành vi cụ thể của lần thêm title, còn test giữ fixture đủ nhỏ để tìm nguyên nhân khi fail. Phiên agent đọc theo nhu cầu và cùng người review kiểm trên artifact đã commit.</p>
+<div class="callout warn"><b>Hai lượt cùng dừng ở preflight.</b> Tạm dừng diễn giải điểm số. Kiểm một lệnh đơn giản từ Terminal thường để xác định hỏng toolchain, rồi so với lệnh trong checkout có harness. Nếu chỉ SwiftPM trong sandbox hỏng, sửa đường kiểm của agent và chạy lại cùng task. Nếu cả Terminal thường cũng hỏng, sửa toolchain trước khi chấm chênh lệch.</div>
+
+<h2>🧰 Chuẩn bị</h2>
+<ul class="checklist">
+<li><label><input type="checkbox"> Có quyền clone repo private của Notes Lab. Dùng Terminal macOS thông thường với Git đã xác thực GitHub.</label></li>
+<li><label><input type="checkbox"> Xcode 26.3 (17C529), XcodeGen 2.49.0, Swift 6.2.4. Deployment target iOS 18.0.</label></li>
+<li><label><input type="checkbox"> Codex CLI với model <code>gpt-6-luna</code> hoặc Claude Code từ 2.1.259 với model <code>sonnet</code>.</label></li>
+<li><label><input type="checkbox"> Có một thư mục làm việc sạch dành riêng cho bài. Hai lệnh clone tạo hai thư mục con. Simulator chưa cần dùng trong bài này.</label></li>
+</ul>
+<div class="callout">🎯 Bài này kiểm ba hành vi ở tầng package. Bài 10 kiểm việc mở đúng màn hình trên Simulator. Nếu hai lượt cho kết quả giống nhau, vẫn ghi evidence riêng từng lượt.</div>
+
+<h2>🛠 Thực hành <span class="optional-tag">~30 phút + thời gian agent</span></h2>
+<ol class="steps">
+<li>
+<h3>Tạo checkout baseline trước</h3>
+<p>Chạy từ thư mục lab còn trống. Chỉ clone tag starter ở bước này. Tạo checkout harness sau khi kết thúc lượt baseline để agent không đọc nhầm quy tắc từ thư mục bên cạnh. Khi ở detached HEAD, hãy giữ thay đổi trong clone để chấm diff.</p>
+<pre><code>git clone --single-branch --no-tags --branch lesson-01-starter https://github.com/giauhuynhfreec/harness-engineering-ios-lab.git lesson-01-baseline
+cd lesson-01-baseline</code></pre>
+<div class="callout"><b>Cấu hình baseline.</b> <code>task-prompt.md</code> có yêu cầu tìm theo tiêu đề. Target package có source để build nhưng chưa có test target. Giữ checkout đúng như tag trước khi chạy agent. Instructions cấp người dùng vẫn có thể được áp dụng. Giữ nguyên checkout baseline, kể cả khi dùng Claude Code.</div>
+</li>
+<li>
+<h3>Giao đúng một yêu cầu cho agent ở baseline</h3>
+<div class="callout warn"><b>Thư mục làm việc ảnh hưởng phép đối chứng.</b> Một lượt baseline đã đọc <code>AGENTS.md</code>, <code>feature_list.json</code> và <code>claude-progress.md</code> từ checkout harness bên cạnh. <code>-C "$PWD"</code> chọn nơi Codex bắt đầu. Claude Code bắt đầu từ thư mục Terminal hiện tại. Agent có thể đọc tài liệu trong phạm vi quyền của nó, nên giữ chỉ dẫn giới hạn checkout và chỉ tạo bản harness sau khi baseline kết thúc.</div>
+<p>Chọn Codex hoặc Claude Code. Giữ cùng CLI, model và cấu hình cho cả hai lượt. Dùng cùng một Terminal để giữ biến <code>prompt</code> giữa các bước. Ghi trạng thái cuối, tên file vừa sửa và lệnh kiểm agent thực sự chạy.</p>
+<pre><code>prompt='Làm yêu cầu trong task-prompt.md. Chỉ làm việc trong thư mục checkout này. Không đọc checkout khác hay tra cứu tag khác. Chạy không tương tác: không hỏi lại hay chờ duyệt thiết kế, tự triển khai và chạy test. Trả lại test đã chạy và kết quả.'</code></pre>
+<p>Chọn đúng một lệnh bên dưới trong chính Terminal vừa khai báo prompt.</p>
+<p>Codex</p>
+<pre><code>codex exec -m gpt-6-luna --sandbox workspace-write -C "$PWD" "$prompt"</code></pre>
+<p>Claude Code</p>
+<pre><code>claude -p "$prompt" --model sonnet --permission-mode acceptEdits --permission-prompts none \
+  --tools 'Read,Glob,Grep,Edit,Write,Bash' \
+  --allowedTools 'Bash(./init.sh),Bash(swift test *),Bash(xcodegen generate)' \
+  --setting-sources project,local --strict-mcp-config</code></pre>
+<p class="expect">Bạn nhận output của một phiên. Nếu agent báo build thành công, ghi <i>build</i>. Nếu agent dừng xin duyệt, ghi điểm dừng và kiểm checkout trước khi chấm.</p>
+<p class="expect callout">Trong sandbox <code>workspace-write</code> của Codex, SwiftPM có thể báo <code>ModuleCache … Operation not permitted</code> hoặc <code>sandbox_apply</code>. Agent có thể tự chạy lại với <code>--disable-sandbox</code> của SwiftPM và cache trong <code>/tmp</code>. Nếu xảy ra, ghi lỗi đầu tiên, lệnh chạy lại và kết quả để so sánh hai lượt. Checkout harness đã đặt các flags cho SwiftPM trong <code>./init.sh</code>. Trong lượt Học thử, preflight của harness chạy qua ngay.</p>
+</li>
+<li>
+<h3>Khởi động checkout có harness và chạy cùng lệnh</h3>
+<p>Tag dưới đây là điểm bắt đầu của lượt thứ hai. Source app, package logic và nội dung task ở hai lượt giống nhau. Tag thêm instructions, tiến độ, feature list, preflight và test package. <code>init.sh</code> verify baseline trước khi agent sửa.</p>
+<pre><code>cd ..
+git clone --single-branch --no-tags --branch lesson-01-solution https://github.com/giauhuynhfreec/harness-engineering-ios-lab.git lesson-01-harness
+cd lesson-01-harness
+./init.sh</code></pre>
+<p>Chạy lại lệnh của CLI đã chọn với cùng biến <code>prompt</code>. Lựa chọn Claude Code thêm <code>CLAUDE.md</code> ở checkout harness để nạp instructions chung từ <code>AGENTS.md</code>.</p>
+<p>Codex</p>
+<pre><code>codex exec -m gpt-6-luna --sandbox workspace-write -C "$PWD" "$prompt"</code></pre>
+<p>Claude Code</p>
+<pre><code>test -e CLAUDE.md || printf '%s\n' '@AGENTS.md' &gt; CLAUDE.md
+claude -p "$prompt" --model sonnet --permission-mode acceptEdits --permission-prompts none \
+  --tools 'Read,Glob,Grep,Edit,Write,Bash' \
+  --allowedTools 'Bash(./init.sh),Bash(swift test *),Bash(xcodegen generate)' \
+  --setting-sources project,local --strict-mcp-config</code></pre>
+<p class="expect"><code>init.sh</code> sinh project và chạy hai Swift Testing test có sẵn. Sau phiên agent, ghi riêng output mới. Nhìn <code>feature_list.json</code> và <code>claude-progress.md</code> để biết agent có gắn evidence vào trạng thái hay không.</p>
+</li>
+<li>
+<h3>Tự kiểm lại từ Terminal thường</h3>
+<p>Trong từng checkout, chạy khối lệnh dưới đây. Khi đang ở <code>lesson-01-harness</code>, quay lại <code>lesson-01-baseline</code> qua thư mục cha để kiểm lượt còn lại. Terminal thường dùng thiết lập SwiftPM của máy. <code>init.sh</code> xử lý cấu hình môi trường riêng khi agent chạy trong sandbox.</p>
+<pre><code>git status --short
+swift test --package-path NotesCore
+printf 'test_exit=%s\n' "$?"</code></pre>
+<p class="expect">Baseline chưa có test target có thể trả <code>no tests found</code>. Nếu agent đã thêm target nhưng compile lỗi trước khi chạy test, ghi exit code, lỗi compile đầu tiên và “chưa kiểm” cho các tiêu chí chưa tới assertion. Chỉ ghi “assertion fail” khi log có ca test và assertion thất bại. Ghi test do agent thêm cùng diff của lượt chạy và phân biệt với test có sẵn ở tag. Khi package dùng Swift Testing, dòng compatibility <code>Executed 0 tests</code> có thể xuất hiện trước phần test thực tế. Đọc phần kết quả Swift Testing để lấy số đã chạy.</p>
+</li>
+<li>
+<h3>Chấm theo hành vi, giữ một dòng evidence cho mỗi ô</h3>
+<div class="table-wrap"><table><thead><tr><th>Hành vi</th><th>Điều có thể xác nhận</th><th>Điều cần ghi vào phiếu chấm</th></tr></thead>
+<tbody>
+<tr><td>Chỉ title khớp</td><td>Trả một match, ID nguồn thuộc đúng ghi chú. Từ <code>VERIFICATION</code> chỉ xuất hiện ở title trong fixture tương ứng.</td><td>Tên test và assertion về note ID, hoặc ghi chưa kiểm.</td></tr>
+<tr><td>Title và body cùng khớp</td><td>Giữ đúng số và nội dung các đoạn, không thêm một kết quả title trùng.</td><td>Fixture có cả hai nguồn khớp, assertion số đoạn và danh sách đoạn.</td></tr>
+<tr><td>Query trắng</td><td>Không tạo kết quả từ title hoặc body.</td><td>Output của ca khoảng trắng, tách riêng với title-only.</td></tr>
+</tbody></table></div>
+<p>Nếu agent ghi “4 test pass”, đọc test mới để biết ca nào trong bảng có assertion. Một test đếm một hàng chưa chắc kiểm ID của hàng đó. Nếu bạn chưa chạy UI, dừng kết luận ở ID nguồn của package. <a href="10-xcuitest.html">Bài 10, kiểm hành vi mở nguồn</a>.</p>
+</li>
+</ol>
+
+<h2>✅ Kết quả mong đợi</h2>
+<div class="callout ok">Bạn đạt bài khi ghi đúng phiếu chấm cho cả hai lượt: checkpoint, lệnh, output và trạng thái từng tiêu chí (assertion pass, assertion fail hoặc chưa kiểm). Agent làm sai vẫn là kết quả hợp lệ để chấm. Ví dụ, nếu test title-only fail khi chạy lại <code>./init.sh</code>, harness đã làm lộ ngay tiêu chí chưa đạt. Khi giải thích chênh lệch, ghi cả cấu hình global, môi trường và test có sẵn.</div>
+<div class="table-wrap"><table><thead><tr><th>Ví dụ đã quan sát trước đây</th><th>Baseline</th><th>Harness</th></tr></thead>
+<tbody><tr><td>Hai lượt tác giả trước khi cập nhật prompt không tương tác</td><td>Có sửa title. Package build được, trả <code>no tests found</code>.</td><td>Preflight có 2 test. Sau sửa, 4 test pass.</td></tr>
+<tr><td>Một lượt Học thử trước khi cập nhật prompt</td><td>Skill global yêu cầu duyệt thiết kế, source chưa thay đổi.</td><td>4 test pass trong checkout có local instructions.</td></tr></tbody></table></div>
+<p>Hàng thứ hai mô tả yếu tố môi trường. Khi so ở máy có skill global, thử cùng chỉ dẫn không tương tác cho cả hai và dùng output mới để chấm. Một lượt đối chứng chưa chứng minh harness luôn thắng. Muốn so sánh độ ổn định, lặp lại nhiều lần với cùng điều kiện và ghi kết quả từng cặp.</p>
+
+<h2>🧯 Lỗi hay gặp</h2>
+<div class="table-wrap"><table><thead><tr><th>Triệu chứng</th><th>Cách xử lý</th></tr></thead><tbody>
+<tr><td>Clone private trả lỗi xác thực</td><td>Kiểm tài khoản GitHub có quyền đọc repo. Sau khi clone, xác nhận cả hai checkout chuyển sang đúng tag.</td></tr>
+<tr><td>Agent báo chờ duyệt hoặc mô tả kế hoạch rồi thoát</td><td>Kiểm bạn đã sao đầy đủ câu chạy không tương tác. Ghi lại skill global nếu output cho biết nó đã coi duyệt thiết kế là bắt buộc.</td></tr>
+<tr><td>CLI lồng trong phiên agent khác không khởi tạo được</td><td>Chạy lệnh bài từ Terminal macOS thông thường. Ở vòng Học thử, công cụ shell của phiên người học dùng cấu hình đã duyệt để thực hiện lệnh Terminal.</td></tr>
+<tr><td>SwiftPM báo permission hoặc lỗi đọc manifest</td><td>Phân biệt output ngoài Terminal thường với output bên trong agent. Trong checkout harness, chạy preflight do repo cung cấp để kiểm cache và manifest trong môi trường được hỗ trợ.</td></tr>
+<tr><td>Test xanh nhưng không biết test nào chạy</td><td>Đọc tên test và assertion, đối chiếu bảng ba tiêu chí. Dùng XCUITest ở bài 10 nếu thay đổi chạm vào hành vi mở màn hình.</td></tr>
+</tbody></table></div>
+
+<h2>🧠 Tự kiểm tra <span class="quiz-score"></span></h2><div class="quiz" data-qid="01-q1"><p class="q">Điều kiện nào cần giữ giống nhau?</p><button class="opt" data-correct="true">Model và yêu cầu</button><button class="opt">Tên thư mục</button><button class="opt">Thời gian chạy chính xác</button><div class="explain">Model, yêu cầu và code ban đầu giống nhau giúp so sánh.</div></div><div class="quiz" data-qid="01-q2"><p class="q">Agent nói đã xong nhưng thiếu output, chấm gì?</p><button class="opt">Passing</button><button class="opt" data-correct="true">Chưa có evidence</button><button class="opt">Blocked vì compile</button><div class="explain">Cần một lần chạy kiểm tra có thể đối chiếu.</div></div><div class="quiz" data-qid="01-q3"><p class="q">Hai lượt tình cờ cho kết quả giống nhau, ghi gì?</p><button class="opt">Harness luôn vô ích</button><button class="opt">Bỏ lượt baseline</button><button class="opt" data-correct="true">Ghi kết quả như quan sát được</button><div class="explain">Một cặp lượt chạy chỉ cho evidence trong điều kiện đó.</div></div>
+<h2>📝 Nhớ 3 ý</h2><ol class="recap"><li>Harness làm rõ hành vi và kiểm tra.</li><li>Cố định đầu vào trước khi so.</li><li>Chấm bằng output và diff.</li></ol>
+<h2>🏋️ Bài tập mở rộng</h2><p>Chọn thêm một tiêu chí để đối chiếu, ví dụ title match với query viết hoa. Nếu hai lượt đã có assertion tương ứng, dùng kết quả đã có. Nếu bạn tự bổ sung test, lưu diff và phiếu chấm của hai lượt gốc trước, rồi ghi kết quả bổ sung riêng. Tiêu chí còn thiếu evidence có thể để “chưa kiểm”.</p><details class="hint"><summary>💡 Gợi ý</summary><p>Kiểm query viết hoa khi title là nơi duy nhất chứa từ cần tìm.</p></details><details class="exercise"><summary>🔑 Lời giải</summary><p>Tìm <code>VERIFICATION</code> trên ghi chú <code>Verification</code> và kiểm đúng <code>noteID</code>. Từ này chỉ có trong title của fixture. Ghi kết quả nào đến từ test gốc, kết quả nào đến từ test bổ sung.</p></details>
+<h2>📚 Nguồn</h2><p>L01 là Lecture 01 của khóa gốc. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-01-why-capable-agents-still-fail/">Đọc lecture gốc</a>.</p></main>
+<footer class="page-foot"><nav class="lesson-nav"><a href="../index.html">← Mục lục</a><span class="lesson-actions"><button class="btn copy-results" type="button">📋 Copy kết quả bài này</button><button class="complete-btn" type="button">Đánh dấu hoàn thành bài</button></span><a href="02-nam-subsystem.html">Bài 02 →</a></nav></footer><script src="../assets/js/course.js"></script></body></html>

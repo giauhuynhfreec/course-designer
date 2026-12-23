@@ -1,0 +1,31 @@
+[preflight] 1/2 Sinh project
+⚙️  Generating plists...
+⚙️  Generating project...
+⚙️  Writing project...
+Created project at /Users/giauhuynh/HarnessLab-ios/agy-lesson-06-20261202-111957/notes-lab/NotesLab.xcodeproj
+[preflight] 2/2 Kiểm package baseline
+Building for debugging...
+[0/7] /Users/giauhuynh/HarnessLab-ios/agy-lesson-06-20261202-111957/notes-lab/NotesCore/.build/arm64-apple-macosx/debug/NotesCorePackageTests.derived/runner.swift
+[1/7] Write sources
+[4/7] Write swift-version--58304C5D6DBC2206.txt
+[6/9] Emitting module NotesCore
+[7/9] Compiling NotesCore Note.swift
+[8/11] Compiling NotesCoreTests NotesSearchTests.swift
+[9/11] Emitting module NotesCoreTests
+[10/13] Compiling NotesCorePackageTests runner.swift
+[11/13] Emitting module NotesCorePackageTests
+[11/13] Write Objects.LinkFileList
+[12/13] Linking NotesCorePackageTests
+Build complete! (4.52s)
+Test Suite 'All tests' started at 2026-12-02 11:21:21.671.
+Test Suite 'All tests' passed at 2026-12-02 11:21:21.673.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.002) seconds
+◇ Test run started.
+↳ Testing Library Version: 1501
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Test blankQueryHasNoResults() started.
+◇ Test searchReturnsMatchingPassageAndSource() started.
+✔ Test blankQueryHasNoResults() passed after 0.001 seconds.
+✔ Test searchReturnsMatchingPassageAndSource() passed after 0.002 seconds.
+✔ Test run with 2 tests in 0 suites passed after 0.003 seconds.
+[preflight] READY: package baseline đã kiểm

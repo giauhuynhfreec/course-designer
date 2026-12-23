@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 07 · Nhìn thấy agent làm gì và bàn giao sạch</title>
+<link rel="stylesheet" href="../assets/css/course.css">
+<link rel="icon" href="../assets/favicon.png" sizes="128x128" type="image/png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-course="learn-harness-engineering" data-lesson="07">
+<header class="page-head">
+  <a class="crumb" href="../index.html">← Mục lục</a>
+  <div class="kicker">Bài 07 · ⏱ 40' <span class="optional-tag">(+10' bài tập tuỳ chọn)</span></div>
+  <h1>Nhìn thấy agent làm gì và bàn giao sạch</h1>
+  <ul class="objectives">
+    <li>🎯 Sau bài này bạn có thể phân biệt runtime observability với process observability, và viết một sprint contract (Scope / Verification Standards / Exclusions) cho một task của Project 06.</li>
+    <li>🎯 Sau bài này bạn có thể chạy <code>cleanup-scanner.ts</code> trên <code>~/HarnessLab/p06</code>, đọc đúng kết quả kể cả chỗ scanner bỏ sót, và đưa repo về clean state.</li>
+    <li>🎯 Sau bài này bạn có thể viết Session Exit Checklist 5 điều kiện cho p06 và nêu giả định mà một thành phần harness đang "mã hoá" để biết khi nào bỏ nó.</li>
+  </ul>
+  <nav class="journey" aria-label="Lộ trình">
+    <a href="01-model-manh-van-hong.html" data-lesson="01">01</a>
+    <a href="02-thi-nghiem-prompt-vs-harness.html" data-lesson="02">02</a>
+    <a href="03-repo-la-nguon-su-that.html" data-lesson="03">03</a>
+    <a href="04-noi-cac-phien.html" data-lesson="04">04</a>
+    <a href="05-mot-feature-mot-luc.html" data-lesson="05">05</a>
+    <a href="06-dung-tin-xong-roi.html" data-lesson="06">06</a>
+    <a href="07-quan-sat-va-ban-giao-sach.html" data-lesson="07">07</a>
+    <a href="08-capstone-harness-day-du.html" data-lesson="08">08</a>
+    <a href="09-loop-engineering.html" data-lesson="09">09</a>
+    <a href="10-graph-engineering.html" data-lesson="10">10</a>
+    <a href="11-harness-claude-code-codex.html" data-lesson="11">11</a>
+    <a href="12-harness-cho-repo-ios.html" data-lesson="12">12</a>
+    <a href="13-tong-ket.html" data-lesson="13">13</a>
+  </nav>
+</header>
+
+<main>
+  <h2>🖼 Bức tranh lớn</h2>
+  <figure>
+    <svg viewBox="0 0 720 300" role="img" aria-labelledby="t07-bigpic">
+      <title id="t07-bigpic">Hai lớp observability nuôi người chấm, rồi phiên kết thúc bằng clean state 5 điều kiện cho phiên sau</title>
+      <defs>
+        <marker id="m07" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+        </marker>
+      </defs>
+      <rect x="16" y="20" width="240" height="90" rx="12" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+      <text x="136" y="46" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Runtime observability</text>
+      <text x="136" y="68" text-anchor="middle" font-size="12" fill="currentColor">log JSON, correlationId, health check</text>
+      <text x="136" y="90" text-anchor="middle" font-size="12" fill="var(--muted)">hệ thống đã làm gì?</text>
+      <rect x="16" y="130" width="240" height="90" rx="12" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="2"/>
+      <text x="136" y="156" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Process observability</text>
+      <text x="136" y="178" text-anchor="middle" font-size="12" fill="currentColor">sprint contract, rubric, tiêu chí</text>
+      <text x="136" y="200" text-anchor="middle" font-size="12" fill="var(--muted)">vì sao chấp nhận thay đổi này?</text>
+      <line x1="256" y1="65" x2="300" y2="105" stroke="currentColor" marker-end="url(#m07)"/>
+      <line x1="256" y1="175" x2="300" y2="135" stroke="currentColor" marker-end="url(#m07)"/>
+      <rect x="304" y="80" width="130" height="80" rx="12" fill="var(--surface-2)" stroke="currentColor" stroke-width="2"/>
+      <text x="369" y="112" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Người chấm</text>
+      <text x="369" y="132" text-anchor="middle" font-size="11" fill="var(--muted)">có bằng chứng</text>
+      <line x1="434" y1="120" x2="466" y2="120" stroke="currentColor" marker-end="url(#m07)"/>
+      <rect x="470" y="20" width="234" height="200" rx="14" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="2"/>
+      <text x="587" y="46" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Kết phiên: clean state</text>
+      <text x="490" y="78" font-size="12" fill="currentColor">✓ build pass</text>
+      <text x="490" y="104" font-size="12" fill="currentColor">✓ test pass</text>
+      <text x="490" y="130" font-size="12" fill="currentColor">✓ progress đã ghi</text>
+      <text x="490" y="156" font-size="12" fill="currentColor">✓ không còn file tạm, code debug</text>
+      <text x="490" y="182" font-size="12" fill="currentColor">✓ lệnh khởi động chuẩn vẫn chạy</text>
+      <line x1="587" y1="220" x2="587" y2="242" stroke="currentColor" marker-end="url(#m07)"/>
+      <rect x="470" y="246" width="234" height="40" rx="10" fill="var(--surface-2)" stroke="currentColor"/>
+      <text x="587" y="271" text-anchor="middle" font-size="12" fill="currentColor">Phiên sau bắt đầu làm ngay</text>
+      <rect x="16" y="246" width="418" height="40" rx="10" fill="var(--surface)" stroke="var(--border)" stroke-dasharray="5 4"/>
+      <text x="225" y="271" text-anchor="middle" font-size="12" fill="currentColor">Định kỳ: cleanup loop và tắt thử từng thành phần harness</text>
+      <line x1="434" y1="266" x2="466" y2="210" stroke="var(--muted)" stroke-dasharray="4 3" marker-end="url(#m07)"/>
+    </svg>
+    <figcaption>Nửa trái theo L11: hai lớp quan sát, mỗi lớp trả lời một câu hỏi. Nửa phải theo L12: phiên nào cũng phải để lại trạng thái mà phiên sau dùng được ngay.</figcaption>
+  </figure>
+  <p>Bài 06 tách người làm và người chấm. Người chấm chỉ chấm đúng khi nhìn thấy hai thứ: hệ thống thật sự đã chạy thế nào, và thay đổi này được hứa đạt tiêu chí gì. Bài này dựng cả hai trên Project 06, rồi kết phiên bằng một bàn giao sạch. Thư mục <code>~/HarnessLab/p06</code> tạo ở bài này sẽ dùng tiếp ở bài 08 tới 11.</p>
+
+  <h2>💡 Ý chính</h2>
+  <div class="idea">
+    <h3>Runtime observability: log có cấu trúc thôi chưa đủ, cần correlationId</h3>
+    <figure>
+      <svg viewBox="0 0 720 300" role="img" aria-labelledby="t07-corr">
+        <title id="t07-corr">Log của hai câu hỏi chạy cùng lúc trộn lẫn khi không có correlationId</title>
+        <rect x="16" y="12" width="688" height="186" rx="12" fill="var(--bad-soft)" stroke="var(--bad)"/>
+        <text x="32" y="34" font-size="13" font-weight="700" fill="currentColor">Không có correlationId: 2 câu hỏi gửi gần như cùng lúc</text>
+        <text x="32" y="58" font-size="10" font-family="ui-monospace, Menlo, monospace" fill="currentColor">{"service":"ipc-handlers","message":"IPC: ASK_QUESTION","data":{"question":"how does indexing work"}}</text>
+        <text x="32" y="76" font-size="10" font-family="ui-monospace, Menlo, monospace" fill="currentColor">{"service":"qa-service","message":"Processing question","data":{"question":"how does indexing work"}}</text>
+        <text x="32" y="94" font-size="10" font-family="ui-monospace, Menlo, monospace" fill="currentColor">{"service":"ipc-handlers","message":"IPC: ASK_QUESTION","data":{"question":"what did the meeting decide"}}</text>
+        <text x="32" y="112" font-size="10" font-family="ui-monospace, Menlo, monospace" fill="currentColor">{"service":"qa-service","message":"Processing question","data":{"question":"what did the meeting decide"}}</text>
+        <text x="32" y="130" font-size="10" font-family="ui-monospace, Menlo, monospace" fill="currentColor">{"service":"qa-service","message":"Answer generated","data":{"confidence":0.3,"citationCount":0}}</text>
+        <text x="32" y="148" font-size="10" font-family="ui-monospace, Menlo, monospace" fill="currentColor">{"service":"qa-service","message":"Answer generated","data":{"confidence":0.85,"citationCount":2}}</text>
+        <text x="32" y="176" font-size="12" fill="currentColor">→ Câu nào ra 0 citation? Không biết: dòng "Answer generated" không mang câu hỏi,</text>
+        <text x="32" y="192" font-size="12" fill="currentColor">   và QaService chờ ngẫu nhiên 100–500 ms nên thứ tự trả lời có thể đảo.</text>
+        <rect x="16" y="210" width="688" height="78" rx="12" fill="var(--ok-soft)" stroke="var(--ok)"/>
+        <text x="32" y="232" font-size="13" font-weight="700" fill="currentColor">Có correlationId: grep "qa-2" ra trọn hành trình của câu thứ hai</text>
+        <text x="32" y="256" font-size="10" font-family="ui-monospace, Menlo, monospace" fill="currentColor">…"message":"Answer generated","data":{"correlationId":"qa-2","confidence":0.3,"citationCount":0}}</text>
+        <text x="32" y="276" font-size="12" fill="currentColor">→ Biết ngay câu "what did the meeting decide" không có citation, đi tìm chunk của file meeting.</text>
+      </svg>
+      <figcaption>Minh hoạ dựng theo đúng các lệnh <code>logger.info</code> trong <code>ipc-handlers.ts</code> và <code>qa-service.ts</code> của P06 starter (đã bỏ <code>timestamp</code>, <code>level</code> cho gọn). Logger của P06 đã in JSON nhưng <code>grep -rn correlation src</code> ra 0 kết quả.</figcaption>
+    </figure>
+    <p class="analogy">Bếp nhận 2 order món gà cùng lúc. Phiếu không ghi số bàn thì ra 2 đĩa, một đĩa thiếu sốt, không ai biết của bàn nào. Ghi số bàn lên phiếu và mỗi trạm ghi lại số đó thì tra ra ngay. Số bàn ứng với correlationId, các trạm ứng với IPC handler, QaService, IndexingService. Ví dụ hụt: bếp có người nhìn tận mắt, còn agent chỉ có log, trường nào không in ra là không tồn tại.</p>
+    <p class="define">Runtime observability là tín hiệu hệ thống (log, trace, health check) cho biết hệ thống đã làm gì; correlationId là mã gắn vào mọi dòng log của cùng một yêu cầu để lọc ra trọn hành trình của nó.</p>
+  </div>
+
+  <div class="idea">
+    <h3>Process observability: sprint contract và evaluator rubric</h3>
+    <figure>
+      <svg viewBox="0 0 720 270" role="img" aria-labelledby="t07-contract">
+        <title id="t07-contract">Sprint contract ba mục Scope, Verification Standards, Exclusions và rubric mà evaluator dùng để chấm</title>
+        <rect x="16" y="14" width="424" height="242" rx="12" fill="var(--surface-2)" stroke="currentColor"/>
+        <text x="32" y="38" font-size="13" font-weight="700" font-family="ui-monospace, Menlo, monospace" fill="currentColor">sprint-contract.md</text>
+        <text x="32" y="66" font-size="13" font-weight="700" fill="var(--accent)">## Scope</text>
+        <text x="44" y="86" font-size="12" fill="currentColor">• sửa gì, ở file nào</text>
+        <text x="44" y="104" font-size="12" fill="currentColor">• hành vi mới người dùng thấy</text>
+        <text x="32" y="134" font-size="13" font-weight="700" fill="var(--warn)">## Verification Standards</text>
+        <text x="44" y="154" font-size="12" fill="currentColor">• lệnh nào phải pass, output nào phải thấy</text>
+        <text x="44" y="172" font-size="12" fill="currentColor">• luồng E2E nào phải chạy được</text>
+        <text x="32" y="202" font-size="13" font-weight="700" fill="var(--bad)">## Exclusions</text>
+        <text x="44" y="222" font-size="12" fill="currentColor">• những gì cố ý không làm trong sprint này</text>
+        <text x="44" y="240" font-size="12" fill="currentColor">• để generator không "tiện tay" mở rộng</text>
+        <rect x="468" y="54" width="236" height="160" rx="12" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="2"/>
+        <text x="586" y="80" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Evaluator rubric (L11)</text>
+        <text x="484" y="108" font-size="12" fill="currentColor">Grounding · 1–5</text>
+        <text x="484" y="130" font-size="12" fill="currentColor">Citation quality · 1–5</text>
+        <text x="484" y="152" font-size="12" fill="currentColor">Functionality · 1–5</text>
+        <text x="484" y="174" font-size="12" fill="currentColor">Product coherence · 1–5</text>
+        <text x="484" y="200" font-size="11" fill="var(--muted)">+ ngưỡng đạt, + bằng chứng</text>
+        <line x1="400" y1="160" x2="464" y2="140" stroke="currentColor" marker-end="url(#m07)"/>
+        <text x="420" y="194" font-size="11" fill="var(--muted)">chấm theo</text>
+      </svg>
+      <figcaption>Ba mục của sprint contract theo L11; 4 tiêu chí rubric lấy từ <code>code/evaluator-rubric.md</code> của L11. Contract viết trước khi code, rubric dùng sau khi code.</figcaption>
+    </figure>
+    <p class="analogy">Thuê thợ sửa nhà, bạn ký biên bản trước: sơn phòng khách (phạm vi), nghiệm thu khi đủ 2 lớp và không loang (tiêu chuẩn), không sơn trần (loại trừ). Lúc nghiệm thu, cả hai cầm cùng biên bản chấm từng mục. Biên bản ứng với sprint contract, bảng nghiệm thu ứng với rubric. Ví dụ hụt: thợ thật gọi hỏi lại giữa chừng, agent thường không hỏi nên phải viết trước.</p>
+    <p class="define">Process observability là các tài liệu quyết định (sprint contract, rubric, tiêu chí nghiệm thu) trả lời "vì sao thay đổi này được chấp nhận"; sprint contract là thoả thuận ngắn chốt trước khi code gồm phạm vi, tiêu chuẩn verify và những gì không làm.</p>
+    <div class="callout">💡 Trong bài của Anthropic, generator đề xuất sẽ làm gì và verify thế nào, evaluator duyệt, hai bên thống nhất "xong" trông ra sao trước khi viết code. Evaluator chấm có ngưỡng cứng: một tiêu chí dưới ngưỡng là sprint fail và generator nhận phản hồi cụ thể. L11 có case "45 phút không contract vs 15 phút có contract" cho task dark mode: không có nguồn đo, chỉ là minh hoạ.</div>
+  </div>
+
+  <div class="idea">
+    <h3>Clean state 5 điều kiện và Session Exit Checklist (danh sách kiểm trước khi kết phiên)</h3>
+    <figure>
+      <svg viewBox="0 0 720 400" role="img" aria-labelledby="t07-exit">
+        <title id="t07-exit">Luồng kết phiên: kiểm build, test, ghi feature list và progress, dọn file tạm, kiểm lệnh khởi động chuẩn; bước kiểm nào fail thì sửa rồi kiểm lại từ build, qua hết mới bàn giao sạch</title>
+        <defs>
+          <marker id="m07exit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+          </marker>
+        </defs>
+        <rect x="10" y="62" width="120" height="56" rx="12" fill="var(--surface)" stroke="currentColor"/>
+        <text x="70" y="86" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Xong việc</text>
+        <text x="70" y="105" text-anchor="middle" font-size="12" fill="var(--muted)">của phiên</text>
+        <polygon points="240,30 300,90 240,150 180,90" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+        <text x="240" y="95" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Build pass?</text>
+        <polygon points="410,30 470,90 410,150 350,90" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+        <text x="410" y="95" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Test pass?</text>
+        <rect x="510" y="62" width="190" height="56" rx="12" fill="var(--surface)" stroke="currentColor"/>
+        <text x="605" y="86" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Cập nhật feature list</text>
+        <text x="605" y="105" text-anchor="middle" font-size="12" fill="var(--muted)">và progress</text>
+        <rect x="180" y="186" width="280" height="48" rx="12" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="2"/>
+        <text x="320" y="215" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Sửa trước khi thoát</text>
+        <rect x="510" y="302" width="190" height="56" rx="12" fill="var(--surface)" stroke="currentColor"/>
+        <text x="605" y="326" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Xoá file tạm,</text>
+        <text x="605" y="345" text-anchor="middle" font-size="12" fill="var(--muted)">code debug</text>
+        <polygon points="410,270 485,330 410,390 335,330" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+        <text x="410" y="326" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Lệnh khởi động</text>
+        <text x="410" y="344" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">chuẩn chạy?</text>
+        <rect x="150" y="306" width="150" height="48" rx="12" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="2"/>
+        <text x="225" y="335" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Bàn giao sạch</text>
+        <line x1="130" y1="90" x2="176" y2="90" stroke="currentColor" marker-end="url(#m07exit)"/>
+        <line x1="300" y1="90" x2="346" y2="90" stroke="currentColor" marker-end="url(#m07exit)"/>
+        <text x="323" y="82" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok)">có</text>
+        <line x1="470" y1="90" x2="506" y2="90" stroke="currentColor" marker-end="url(#m07exit)"/>
+        <text x="488" y="82" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok)">có</text>
+        <line x1="240" y1="150" x2="240" y2="182" stroke="currentColor" marker-end="url(#m07exit)"/>
+        <text x="248" y="172" text-anchor="start" font-size="12" font-weight="700" fill="var(--bad)">không</text>
+        <line x1="410" y1="150" x2="410" y2="182" stroke="currentColor" marker-end="url(#m07exit)"/>
+        <text x="418" y="172" text-anchor="start" font-size="12" font-weight="700" fill="var(--bad)">không</text>
+        <line x1="605" y1="118" x2="605" y2="298" stroke="currentColor" marker-end="url(#m07exit)"/>
+        <line x1="510" y1="330" x2="489" y2="330" stroke="currentColor" marker-end="url(#m07exit)"/>
+        <line x1="410" y1="270" x2="410" y2="238" stroke="currentColor" marker-end="url(#m07exit)"/>
+        <text x="418" y="258" text-anchor="start" font-size="12" font-weight="700" fill="var(--bad)">không</text>
+        <line x1="335" y1="330" x2="304" y2="330" stroke="currentColor" marker-end="url(#m07exit)"/>
+        <text x="320" y="322" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok)">có</text>
+        <path d="M180,210 L155,210 L155,90" fill="none" stroke="currentColor"/>
+        <text x="148" y="160" text-anchor="end" font-size="12" fill="var(--muted)">kiểm lại</text>
+        <text x="148" y="176" text-anchor="end" font-size="12" fill="var(--muted)">từ build</text>
+      </svg>
+      <figcaption>Luồng kết phiên theo L12. Thiếu một điều kiện là phiên chưa xong, dù code đã commit.</figcaption>
+    </figure>
+    <p class="analogy">Giao ca ở phòng trực: máy móc vẫn chạy, bệnh án ghi tới phút cuối, không để kim tiêm trên bàn, ca sau vào là trực được. Máy nào đang báo lỗi thì ca trước ghi rõ vào sổ chứ không im lặng ra về. Những việc đó ứng với 5 điều kiện của clean state. Ví dụ hụt: ca trực còn dặn miệng được, phiên agent sau chỉ đọc được file và git log.</p>
+    <p class="define">Clean state là trạng thái cuối phiên đạt đủ 5 điều kiện: build pass, test pass, progress đã ghi, không còn file tạm hay code debug, và lệnh khởi động chuẩn vẫn chạy; điều kiện nào chưa đạt phải được ghi rõ là chưa đạt.</p>
+    <div class="table-wrap"><table>
+      <tr><th>Điều kiện (L12)</th><th>Lệnh kiểm ở p06</th><th>Ghi chú</th></tr>
+      <tr><td>Build pass</td><td><code>npm run check</code></td><td>Có thể fail ngay từ starter <span class="verify">[Cần xác minh]</span>: renderer import <code>'../../shared/types'</code></td></tr>
+      <tr><td>Test pass</td><td><code>npm test</code></td><td>P06 starter chưa có file test nào: ghi "unverified", không ghi "pass"</td></tr>
+      <tr><td>Progress đã ghi</td><td><code>claude-progress.md</code> có mục của phiên này</td><td>Theo template <code>session-handoff.md</code>: đã verify gì, đổi gì, còn hỏng gì, bước tiếp</td></tr>
+      <tr><td>Không còn file tạm</td><td><code>cleanup-scanner.ts</code> + <code>git status --short</code></td><td>Scanner có điểm mù, xem bước 4</td></tr>
+      <tr><td>Khởi động chuẩn chạy</td><td><code>npm run dev</code></td><td>Mở cửa sổ "Knowledge Base"</td></tr>
+    </table></div>
+  </div>
+
+  <div class="idea">
+    <h3>Cleanup loop và harness simplification: mỗi thành phần mã hoá một giả định</h3>
+    <figure>
+      <svg viewBox="0 0 720 220" role="img" aria-labelledby="t07-cadence">
+        <title id="t07-cadence">Ba nhịp dọn dẹp: mỗi phiên, mỗi tuần, mỗi tháng</title>
+        <text x="20" y="48" font-size="13" font-weight="700" fill="currentColor">Mỗi phiên</text>
+        <rect x="120" y="24" width="584" height="40" rx="8" fill="var(--ok-soft)" stroke="var(--ok)"/>
+        <text x="136" y="49" font-size="12" fill="currentColor">Dọn ngay: file tạm, code debug, cập nhật feature list và progress, chạy Exit Checklist</text>
+        <text x="20" y="118" font-size="13" font-weight="700" fill="currentColor">Mỗi tuần</text>
+        <rect x="120" y="86" width="584" height="56" rx="8" fill="var(--accent-soft)" stroke="var(--accent)"/>
+        <text x="136" y="110" font-size="12" fill="currentColor">Cleanup loop: quét doc cũ, vi phạm cấu trúc, cập nhật điểm chất lượng,</text>
+        <text x="136" y="128" font-size="12" fill="currentColor">mở PR dọn dẹp nhỏ, chạy lại một lát benchmark cố định</text>
+        <text x="20" y="188" font-size="13" font-weight="700" fill="currentColor">Mỗi tháng</text>
+        <rect x="120" y="164" width="584" height="40" rx="8" fill="var(--warn-soft)" stroke="var(--warn)"/>
+        <text x="136" y="189" font-size="12" fill="currentColor">Tắt thử 1 thành phần harness, chạy task chuẩn: không tụt thì bỏ, tụt thì giữ hoặc thay bản nhẹ hơn</text>
+      </svg>
+      <figcaption>Nhịp tuần lấy từ <code>code/cleanup-loop.md</code> của L12, nhịp tháng từ mục "Periodically Simplify the Harness". Bài 08 sẽ làm ablation thật trên p06.</figcaption>
+    </figure>
+    <p class="analogy">Xe đạp của bé có bánh phụ, lắp vì giả định "bé chưa giữ được thăng bằng". Thỉnh thoảng tháo thử cho bé đạp một vòng: không ngã thì tháo hẳn, ngã thì lắp lại. Bánh phụ ứng với thành phần harness, giả định ứng với "model chưa tự làm được việc X", vòng đạp thử ứng với chạy lại task chuẩn. Ví dụ hụt: bé lớn lên giỏi đều, model mới có thể giỏi chỗ này mà vẫn yếu chỗ khác.</p>
+    <p class="define">Harness simplification là định kỳ tắt thử từng thành phần rồi chạy lại task chuẩn, không tụt thì bỏ, vì mỗi thành phần mã hoá một giả định về việc model chưa tự làm được.</p>
+    <div class="table-wrap"><table>
+      <tr><th>Thành phần</th><th>Giả định nó mã hoá</th><th>Dấu hiệu có thể bỏ</th></tr>
+      <tr><td>Sprint construct (chia việc theo sprint) của Anthropic</td><td>Model không tự chia được một việc dài</td><td>Với Opus 4.6, builder chạy liền hơn 2 giờ không lệch: họ đã bỏ</td></tr>
+      <tr><td>Evaluator riêng</td><td>Model tự chấm rộng tay</td><td>Task nằm gọn trong mức model làm một mình vẫn chắc; Anthropic vẫn giữ khi task sát giới hạn năng lực</td></tr>
+      <tr><td>Luật WIP=1 (bài 05)</td><td>Agent ôm nhiều việc rồi bỏ dở</td><td>Nhiều lần chạy không giới hạn mà VCR vẫn bằng 1</td></tr>
+      <tr><td><code>check-architecture.sh</code> (bài 05, 06)</td><td>Agent chép pattern sai có sẵn trong repo</td><td>Hiếm khi bỏ: OpenAI coi rule cơ học là nơi giữ "gu" lâu dài</td></tr>
+    </table></div>
+    <div class="callout">💡 Anthropic viết: "every component in a harness encodes an assumption" (mỗi thành phần của harness mã hoá một giả định), và giả định thì nên được thử lại. OpenAI kể từng dành mỗi thứ Sáu, khoảng 20% thời gian tuần, để dọn "AI slop" (code kém do agent sinh ra) bằng tay. Họ chuyển sang ghi golden principles (vài nguyên tắc cơ học, kiểm tự động được) vào repo và chạy các task Codex nền định kỳ để quét lệch chuẩn và mở PR dọn dẹp nhỏ. Đó là cleanup loop: dọn đều đặn theo lịch, không đợi tới lúc cháy.</div>
+  </div>
+
+  <h2>🧰 Chuẩn bị</h2>
+  <ul class="checklist">
+    <li><label><input type="checkbox"> Đã làm bài 05 và 06. Có <code>~/HarnessLab/lhe</code>.</label></li>
+    <li><label><input type="checkbox"> Node v22.22.0 trên máy bạn chạy thẳng được file <code>.ts</code> chỉ dùng <code>node:fs</code>, <code>node:path</code> (đã thử với <code>runtime-logger.ts</code> và <code>cleanup-scanner.ts</code>). Không cần cài tsx cho bài này.</label></li>
+    <li><label><input type="checkbox"> Có mạng cho <code>npm install</code> (tải Electron, mất vài phút lần đầu).</label></li>
+  </ul>
+
+  <h2>🛠 Thực hành <span class="optional-tag">~20'</span></h2>
+  <ol class="steps">
+    <li>
+      <h3>Chép starter P06 ra <code>~/HarnessLab/p06</code></h3>
+      <p>Lần này cố ý không thêm <code>.gitignore</code> trước, để scanner ở bước 4 có thứ để bắt. Commit ngay sau khi chép, trước <code>npm install</code>, nên <code>node_modules</code> không lọt vào commit.</p>
+      <pre><code>cd ~/HarnessLab
+cp -R lhe/projects/project-06/starter p06
+cd p06
+git init &amp;&amp; git add -A &amp;&amp; git commit -m "starter"
+npm install</code></pre>
+      <p class="expect">→ Kết quả mong đợi: 1 commit "starter"; <code>npm install</code> xong. Starter có product code gần đủ nhưng harness yếu: chỉ có AGENTS.md ngắn và <code>quality-document.md</code> tự chấm D+.</p>
+    </li>
+    <li>
+      <h3>Xem runtime observability: demo của L11, rồi log thật của p06</h3>
+      <p>Demo dùng dữ liệu giả lập 5 bước của một pipeline Q&amp;A, có một lỗi cài sẵn ở bước retrieval. So hai kiểu log, rồi kiểm p06 đã có correlationId chưa.</p>
+      <pre><code>L11=~/HarnessLab/lhe/docs/en/lectures/lecture-11-why-observability-belongs-inside-the-harness/code
+node $L11/runtime-logger.ts
+grep -rn "correlation" src | wc -l
+grep -n "logger\." src/services/qa-service.ts src/main/ipc-handlers.ts</code></pre>
+      <p class="expect">→ Kết quả mong đợi (đã chạy demo trên máy này): Scenario A chỉ có <code>RetrievalEngine: something went wrong</code>; Scenario B in <code>ROOT CAUSE: RetrievalEngine.<wbr>semantic_search</code>, <code>Vector dimension mismatch: query embedding dim=768, index embedding dim=1536</code> và một <code>Correlation ID: req-…</code> ngẫu nhiên. Có thể kèm một warning <code>MODULE_<wbr>TYPELESS_<wbr>PACKAGE_<wbr>JSON</code>, vô hại. Ở p06, <code>wc -l</code> in <code>0</code>; dòng <code>'Answer generated'</code> chỉ có <code>confidence</code> và <code>citationCount</code>.</p>
+    </li>
+    <li>
+      <h3>Viết sprint contract cho task "gắn correlationId cho luồng hỏi đáp"</h3>
+      <p>Đây là process observability: viết trước khi có ai code. Mỗi dòng ở Verification Standards phải là lệnh hoặc quan sát kiểm được. Tự viết, rồi mới mở mẫu.</p>
+      <pre><code>cat &gt; sprint-contract.md &lt;&lt;'EOF'
+# Sprint Contract: correlationId cho luồng hỏi đáp
+
+## Scope
+-
+
+## Verification Standards
+-
+
+## Exclusions
+-
+EOF</code></pre>
+      <p class="expect">→ Kết quả mong đợi: file có đủ 3 mục, Scope có tên file, Verification Standards có lệnh chạy được, Exclusions có ít nhất 2 dòng.</p>
+      <details class="exercise"><summary>🔑 Contract và rubric mẫu</summary>
+        <pre><code># Sprint Contract: correlationId cho luồng hỏi đáp
+
+## Scope
+- Sinh correlationId (vd "qa-" + uuid) trong handler ASK_QUESTION ở src/main/ipc-handlers.ts
+- QaService.ask nhận thêm correlationId (tham số tuỳ chọn; thiếu thì tự sinh)
+- Mọi dòng log của một câu hỏi (IPC và qa-service) có data.correlationId
+- Thêm scripts/ask-once.ts: gọi QaService.ask 2 lần song song, không cần Electron
+
+## Verification Standards
+- npx tsx scripts/ask-once.ts: mỗi câu hỏi có ít nhất 2 dòng JSON cùng correlationId,
+  hai câu có hai correlationId khác nhau, dòng "Answer generated" nào cũng có correlationId
+- npm run dev, hỏi 1 câu: terminal có dòng ipc-handlers và qa-service cùng correlationId
+- npm run check không phát sinh lỗi mới so với starter (dán output trước và sau)
+
+## Exclusions
+- Không đổi cấu trúc JSON của logger.ts, chỉ thêm trường trong data
+- Không đụng renderer, không thêm OpenTelemetry hay thư viện mới
+- Không sửa các lỗi npm run check có sẵn từ starter trong sprint này</code></pre>
+        <div class="table-wrap"><table>
+          <tr><th>Tiêu chí rubric</th><th>Đạt (4–5) khi</th></tr>
+          <tr><td>Traceability</td><td><code>grep</code> một correlationId ra đủ các dòng của đúng một câu hỏi</td></tr>
+          <tr><td>Scope</td><td><code>git diff --stat</code> chỉ có file nằm trong Scope</td></tr>
+          <tr><td>Verification</td><td>Output của mọi dòng Verification Standards được dán nguyên</td></tr>
+          <tr><td>Clean exit</td><td>Session Exit Checklist đủ 5 mục; mục nào chưa đạt ghi rõ</td></tr>
+        </table></div>
+      </details>
+    </li>
+    <li>
+      <h3>Chạy <code>cleanup-scanner.ts</code>, sửa đúng chỗ nó chỉ, thử chỗ nó bỏ sót</h3>
+      <p>Cách gọi lấy từ chính source: đối số đầu là thư mục cần quét, bỏ trống thì quét thư mục hiện tại. Dòng "Run:" trong file ghi <code>docs/lectures/…</code> là đường dẫn cũ; file thật nằm ở <code>docs/en/lectures/…</code>.</p>
+      <pre><code>L12=~/HarnessLab/lhe/docs/en/lectures/lecture-12-why-every-session-must-leave-a-clean-state/code
+cd ~/HarnessLab/p06
+node $L12/cleanup-scanner.ts .
+echo "scanner exit: $?"
+git status --short</code></pre>
+      <p class="expect">→ Kết quả mong đợi (đã chạy trên bản chép của starter): chỉ một dòng có dấu <code>*</code> là <code>Missing .gitignore</code> (warning), <code>Clean checks: 8/9</code>, <code>Total issues found: 1</code>, và <code>scanner exit: 0</code>. <code>git status --short</code> có <code>?? node_modules/</code>, <code>?? package-lock.json</code>, <code>?? sprint-contract.md</code>.</p>
+      <pre><code>printf 'node_modules/\ndist/\n' &gt; .gitignore
+node $L12/cleanup-scanner.ts . | grep -E "Total issues|clean state"
+echo "debug" &gt; src/debug.log
+node $L12/cleanup-scanner.ts . | grep "Debug/log"
+git status --short
+rm src/debug.log</code></pre>
+      <p class="expect">→ Kết quả mong đợi (đã chạy thử): sau khi thêm <code>.gitignore</code>, scanner in <code>Project is in a clean state. No issues found.</code> Có <code>src/debug.log</code> mà dòng <code>Debug/log files in source</code> vẫn ghi <code>0</code>, <code>(clean)</code>; chỉ <code>git status</code> thấy <code>?? src/debug.log</code>. Lý do: scanner so khớp chuỗi <code>"/src/"</code> trên đường dẫn tương đối <code>src/debug.log</code>, không có dấu <code>/</code> ở đầu nên không khớp.</p>
+      <div class="callout warn">⚠️ Đọc source <code>cleanup-scanner.ts</code> thấy thêm: nó luôn thoát với exit 0 kể cả khi có lỗi critical; mục "Uncommitted changes indicator" chỉ tìm vài tên file như <code>WIP.md</code>, <code>scratch.ts</code>, không chạy <code>git status</code>; TODO/FIXME chỉ quét 50 dòng đầu mỗi file. Nó là một báo cáo, không phải cổng. Muốn dùng làm cổng thì luôn chạy kèm <code>git status --short</code>, hoặc bọc lại bằng <code>grep -q "No issues found"</code>.</div>
+    </li>
+    <li>
+      <h3>Viết Session Exit Checklist cho p06, chạy một lần, ghi kết quả thật</h3>
+      <p>Chép template <code>clean-state-checklist.md</code> của khoá rồi thêm 5 điều kiện dạng lệnh. Chạy các lệnh, ghi exit code thật vào <code>claude-progress.md</code>, rồi commit.</p>
+      <pre><code>cp ~/HarnessLab/lhe/docs/en/resources/templates/clean-state-checklist.md .
+cat &gt;&gt; clean-state-checklist.md &lt;&lt;'EOF'
+
+## Session Exit Checklist (p06): 5 conditions
+1. Build: npm run check exits 0
+2. Tests: npm test exits 0. No test files yet: write "unverified", never "pass"
+3. Progress: claude-progress.md has an entry for this session (verified / changed / broken / next)
+4. No stale artifacts: node ~/HarnessLab/lhe/docs/en/lectures/lecture-12-why-every-session-must-leave-a-clean-state/code/cleanup-scanner.ts . reports no issues AND git status --short is empty
+5. Startup path: npm run dev opens the Knowledge Base window
+EOF
+npm run check; echo "check exit: $?"
+npm test; echo "test exit: $?"</code></pre>
+      <p class="expect">→ Kết quả mong đợi: <code>npm run check</code> nhiều khả năng exit khác 0 vì đường import của renderer, còn <code>npm test</code> nhiều khả năng báo không có file test và exit 1 <span class="verify">[Cần xác minh]</span>. Bài này không sửa hai lỗi đó. Ghi đúng con số vào progress, đó mới là bàn giao sạch.</p>
+      <pre><code>cat &gt;&gt; claude-progress.md &lt;&lt;'EOF'
+## &lt;ngày&gt; · Bài 07 · thiết lập p06
+- Verified: cleanup-scanner sạch; git status sạch sau commit
+- Changed: .gitignore, package-lock.json, sprint-contract.md, clean-state-checklist.md
+- Broken or unverified: npm run check exit &lt;số&gt;; npm test exit &lt;số&gt; (chưa có file test); npm run dev chưa chạy
+- Next: làm npm run check pass trước mọi việc khác
+EOF
+git add -A &amp;&amp; git commit -m "harness: sprint contract, exit checklist, progress"
+git status --short
+node $L12/cleanup-scanner.ts . | grep -E "Total issues|clean state"</code></pre>
+      <p class="expect">→ Kết quả mong đợi: <code>git status --short</code> không in gì; scanner in <code>Project is in a clean state. No issues found.</code>; <code>git log --oneline</code> có 2 commit. Nếu đã mở terminal mới thì gán lại biến <code>L12</code> như ở bước 4.</p>
+    </li>
+  </ol>
+
+  <h2>✅ Kết quả mong đợi</h2>
+  <figure class="shot" data-todo="Terminal trong ~/HarnessLab/p06: cleanup-scanner in 'Project is in a clean state. No issues found.', git status --short rỗng, git log --oneline có 2 commit">
+    <img src="../assets/screenshots/07-p06-clean-state.png" alt="p06 ở clean state sau bài 07">
+    <figcaption>Bàn giao sạch không có nghĩa là mọi thứ xanh, mà là không còn gì phiên sau phải đoán.</figcaption>
+  </figure>
+  <div class="callout ok">✅ Xong bài khi: <code>~/HarnessLab/p06</code> có <code>.gitignore</code>, <code>sprint-contract.md</code> đủ 3 mục, <code>clean-state-checklist.md</code> có 5 điều kiện, <code>claude-progress.md</code> ghi exit code thật của <code>npm run check</code> và <code>npm test</code>; <code>git status --short</code> rỗng; bạn giải thích được vì sao scanner báo sạch chưa đủ để kết luận clean state.</div>
+
+  <h2>🧯 Lỗi hay gặp</h2>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Triệu chứng</th><th>Nguyên nhân</th><th>Cách sửa</th></tr>
+      <tr><td><code>node …/cleanup-scanner.ts</code> báo "Unknown file extension .ts"</td><td>Node cũ chưa tự bỏ kiểu TypeScript khi chạy; mốc Node 22.18 <span class="verify">[Cần xác minh]</span></td><td>Dùng đúng dòng "Run:" của file: <code>npx tsx &lt;đường dẫn file&gt; .</code></td></tr>
+      <tr><td><code>No such file</code> khi chạy theo dòng "Run:" trong comment của file</td><td>Comment ghi <code>docs/lectures/…</code>, repo đã dời vào <code>docs/en/lectures/…</code></td><td>Dùng biến <code>L11</code>, <code>L12</code> như bước 2 và 4</td></tr>
+      <tr><td>Scanner báo sạch nhưng <code>git status</code> vẫn còn file</td><td>Scanner không đọc git, và bỏ sót file <code>.log</code> ngay dưới <code>src/</code></td><td>Luôn chạy kèm <code>git status --short</code></td></tr>
+      <tr><td>Lỡ commit cả <code>node_modules/</code></td><td>Chạy <code>npm install</code> trước khi commit starter, chưa có <code>.gitignore</code></td><td>Thêm <code>.gitignore</code>, <code>git rm -r --cached node_modules</code>, commit lại</td></tr>
+      <tr><td>Scanner có dòng critical mà exit code vẫn 0</td><td>Scanner được viết để in báo cáo, không bao giờ <code>process.exit(1)</code></td><td>Làm cổng thì bọc: <code>node … . | grep -q "No issues found"</code></td></tr>
+      <tr><td>Ghi "tests pass" vào progress dù repo không có test</td><td>Nhầm "không có lỗi" với "đã verify"</td><td>Ghi "unverified" và lý do; phiên sau sẽ biết phải viết test</td></tr>
+    </table>
+  </div>
+
+  <h2>🧠 Tự kiểm tra <span class="quiz-score"></span></h2>
+  <div class="quiz" data-qid="07-q1">
+    <p class="q">Hai người hỏi gần như cùng lúc. Log của p06 có 2 dòng "Answer generated", một dòng <code>citationCount: 0</code>. Thêm gì để biết dòng đó của câu nào?</p>
+    <button class="opt">Thêm timestamp vào mỗi dòng</button>
+    <button class="opt">Hạ <code>LOG_LEVEL</code> xuống <code>DEBUG</code> để in nhiều hơn</button>
+    <button class="opt" data-correct="true">Sinh correlationId ở IPC handler, truyền vào <code>QaService.ask</code>, in trong <code>data</code> của mọi dòng thuộc câu hỏi đó</button>
+    <button class="opt">Ghi log của mỗi service ra một file riêng</button>
+    <div class="explain">Timestamp đã có sẵn, nhưng QaService chờ ngẫu nhiên 100–500 ms nên thứ tự thời gian không cho biết dòng nào thuộc câu nào. In nhiều hơn mà không có khoá chung chỉ thêm nhiễu. Tách file theo service còn làm khó nối hành trình hơn. Chỉ một mã đi xuyên các thành phần mới lọc được trọn một yêu cầu.</div>
+  </div>
+  <div class="quiz" data-qid="07-q2">
+    <p class="q">Evaluator trả lời generator: "Chưa ổn, cảm giác chưa đúng ý". Harness đang thiếu gì nhất?</p>
+    <button class="opt" data-correct="true">Process observability: sprint contract có Verification Standards cụ thể và rubric có ngưỡng, để evaluator chỉ ra tiêu chí nào fail và ở đâu</button>
+    <button class="opt">Runtime log chi tiết hơn cho evaluator đọc</button>
+    <button class="opt">Một model mạnh hơn cho vai evaluator</button>
+    <div class="explain">Lời chê mơ hồ là dấu hiệu không có tiêu chí chung từ trước. L11 tả đúng vòng này: generator sửa mò theo lời chê mơ hồ, lặp 3–4 lần. Log chi tiết giúp trả lời "hệ thống làm gì", nhưng không trả lời "thế nào là đạt". Model mạnh hơn vẫn phải đoán ý bạn nếu không có contract.</div>
+  </div>
+  <div class="quiz" data-qid="07-q3">
+    <p class="q">Cuối phiên, <code>cleanup-scanner.ts</code> in "Project is in a clean state. No issues found." Đã kết luận clean state được chưa?</p>
+    <button class="opt">Được, vì scanner đã quét đủ 9 nhóm lỗi</button>
+    <button class="opt" data-correct="true">Chưa: scanner không chạy build, test, lệnh khởi động, không đọc <code>git status</code>, và còn bỏ sót file <code>.log</code> ngay dưới <code>src/</code></button>
+    <button class="opt">Được, vì scanner trả exit code 0</button>
+    <div class="explain">Scanner chỉ phủ một phần điều kiện thứ 4 (không còn file tạm). Exit 0 càng không nói gì: scanner luôn thoát 0 kể cả khi có critical. Clean state cần đủ 5 điều kiện, mỗi điều kiện có lệnh kiểm riêng.</div>
+  </div>
+  <div class="quiz" data-qid="07-q4">
+    <p class="q">Có model mới, team muốn bỏ evaluator "cho nhanh". Theo bài này nên làm gì?</p>
+    <button class="opt">Bỏ ngay, model mới chắc chắn tự chấm tốt hơn</button>
+    <button class="opt">Giữ mãi, vì evaluator lúc nào cũng có ích</button>
+    <button class="opt">Bỏ hết mọi thành phần harness rồi thêm lại khi thấy lỗi</button>
+    <button class="opt" data-correct="true">Ghi ra giả định evaluator đang mã hoá (model tự chấm rộng tay), tắt thử trên bộ task chuẩn có cả task sát giới hạn năng lực; không tụt mới bỏ</button>
+    <div class="explain">Mỗi thành phần là một giả định có thể đã cũ, nên phải thử chứ không đoán. Anthropic bỏ sprint construct khi lên Opus 4.6 vì thử thấy không cần, nhưng giữ evaluator vì nó vẫn bắt được lỗi khi task sát giới hạn. Bỏ hết một lượt thì không biết thành phần nào gây tụt.</div>
+  </div>
+
+  <h2>🔁 Ôn lại</h2>
+  <div class="quiz" data-qid="07-r1">
+    <span class="tag">Ôn bài 06</span>
+    <p class="q">Điều kiện "lệnh khởi động chuẩn vẫn chạy" trong Session Exit Checklist ứng với lớp nào trong kiểm tra kết thúc 3 lớp của bài 06?</p>
+    <button class="opt">Lớp 1 static</button>
+    <button class="opt" data-correct="true">Lớp 2 runtime</button>
+    <button class="opt">Lớp 3 E2E</button>
+    <div class="explain">App build và mở được cửa sổ là bằng chứng runtime: code không chỉ đúng kiểu mà còn chạy lên. Lớp 1 chỉ đọc code, không chạy app. Lớp 3 đòi đi trọn một luồng người dùng (import, index, hỏi, thấy citation); mở được cửa sổ mới là điều kiện cần của lớp đó.</div>
+  </div>
+  <div class="quiz" data-qid="07-r2">
+    <span class="tag">Ôn bài 04</span>
+    <p class="q">Cuối phiên, <code>npm run check</code> vẫn fail từ starter và bạn chưa sửa. Theo bài 04, cách bàn giao nào giữ được "why" cho phiên sau?</p>
+    <button class="opt">Chỉ cần commit; <code>git log</code> là đủ</button>
+    <button class="opt">Dặn agent trong chat là phiên sau nhớ sửa</button>
+    <button class="opt" data-correct="true">Ghi vào progress hoặc handoff: đã verify gì, cái gì hỏng và vì sao chưa sửa, bước tiếp và lệnh kiểm; rồi commit làm checkpoint</button>
+    <div class="explain">Git log giữ "what" (đổi file nào) nhưng không giữ lý do chưa sửa. Lời dặn trong chat biến mất khi phiên kết thúc hoặc bị compaction rút gọn. Chỉ file versioned trong repo mới đi theo sang phiên sau.</div>
+  </div>
+
+  <h2>📝 Nhớ 3 ý</h2>
+  <ol class="recap">
+    <li>Có hai lớp quan sát: runtime (log có cấu trúc, correlationId) cho biết hệ thống đã làm gì; process (sprint contract, rubric) cho biết vì sao chấp nhận thay đổi.</li>
+    <li>Phiên chỉ xong khi để lại clean state đủ 5 điều kiện, điều gì chưa đạt thì ghi rõ; <code>cleanup-scanner.ts</code> là báo cáo có điểm mù, không phải cổng.</li>
+    <li>Mỗi thành phần harness mã hoá một giả định về việc model chưa tự làm được; định kỳ tắt thử trên task chuẩn, không tụt thì bỏ.</li>
+  </ol>
+
+  <h2>🏋️ Bài tập mở rộng <span class="optional-tag">tuỳ chọn · ~10' của bạn + agent chạy</span></h2>
+  <div class="callout"><strong>Nhiệm vụ:</strong> giao task correlationId cho agent theo đúng <code>sprint-contract.md</code> của bạn, trên một nhánh riêng, và bắt agent kết phiên bằng Session Exit Checklist. <strong>Xong khi:</strong> <code>grep</code> một correlationId ra đủ các dòng của đúng một câu hỏi; tin nhắn cuối của agent có 5 điều kiện kèm output thật; <code>git status --short</code> rỗng.</div>
+  <details class="hint"><summary>💡 Gợi ý 1</summary><p>Ghi lại tên nhánh hiện tại rồi tạo nhánh mới trước khi giao: <code>BASE=$(git branch --show-current); git switch -c b07-correlation-id</code>. Xong thì <code>git switch "$BASE"</code> để về nhánh cũ, giữ p06 đúng trạng thái cuối bài này cho bài 08.</p></details>
+  <details class="hint"><summary>💡 Gợi ý 2</summary><p>Chấm bằng rubric 4 tiêu chí ở bước 3 trong một phiên mới (cách tách evaluator của bài 06). Tiêu chí Scope kiểm nhanh nhất bằng <code>git diff --stat</code> so với nhánh cũ.</p></details>
+  <details class="exercise"><summary>🔑 Lời giải: prompt và cách kiểm</summary>
+    <div class="prompt" data-agent="Claude Code hoặc Codex · trong ~/HarnessLab/p06, nhánh b07-correlation-id">
+<pre>Đọc AGENTS.md, sprint-contract.md, clean-state-checklist.md và claude-progress.md.
+Làm đúng Scope của sprint-contract.md. Không làm gì trong Exclusions.
+Chạy từng dòng Verification Standards, dán output thật.
+Trước khi dừng: chạy đủ 5 điều kiện trong Session Exit Checklist, báo từng điều kiện là pass / fail / unverified kèm output.
+Thêm một mục vào claude-progress.md theo mẫu có sẵn, rồi commit.</pre>
+    </div>
+    <pre><code>npx tsx scripts/ask-once.ts | grep correlationId
+git diff --stat "$BASE"...HEAD
+git status --short</code></pre>
+    <p>Lấy một giá trị correlationId từ output, <code>grep</code> lại đúng giá trị đó: phải ra ít nhất 2 dòng, đều cùng một câu hỏi. Nếu agent báo "tests pass" trong khi repo không có test, đó là premature completion: chấm Clean exit dưới ngưỡng và yêu cầu ghi lại là "unverified".</p>
+  </details>
+
+  <h2>📚 Nguồn</h2>
+  <ul>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/docs/en/lectures/lecture-11-why-observability-belongs-inside-the-harness">Lecture 11: Making the Agent's Runtime Observable</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/docs/en/lectures/lecture-12-why-every-session-must-leave-a-clean-state">Lecture 12: Leave a Clean Handoff at the End of Every Session</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/docs/en/resources/templates">Templates: clean-state-checklist.md, session-handoff.md</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/projects/project-06">projects/project-06: starter</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://www.anthropic.com/engineering/harness-design-long-running-apps">Anthropic: Harness design for long-running application development</a> (2026-03-24, kiểm tra 2026-11-15)</li>
+    <li><a href="https://openai.com/index/harness-engineering/">OpenAI: Harness engineering: leveraging Codex in an agent-first world</a> (2026-02-11, kiểm tra 2026-11-15)</li>
+  </ul>
+</main>
+
+<footer class="page-foot">
+  <nav class="lesson-nav">
+    <a href="06-dung-tin-xong-roi.html">← Bài trước</a>
+    <span class="lesson-actions">
+      <button class="btn copy-results" type="button">📋 Copy kết quả bài này</button>
+      <button class="complete-btn" type="button">Đánh dấu hoàn thành bài</button>
+    </span>
+    <a href="08-capstone-harness-day-du.html">Bài tiếp →</a>
+  </nav>
+</footer>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script src="../assets/js/course.js"></script>
+</body>
+</html>

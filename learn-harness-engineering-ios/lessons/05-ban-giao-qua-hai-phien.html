@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 05 · Nối trạng thái qua hai phiên</title><link rel="stylesheet" href="../assets/css/course.css"><link rel="icon" href="../assets/favicon.png" sizes="128x128" type="image/png"><link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"></head>
+<body data-course="learn-harness-engineering-ios" data-lesson="05">
+<header class="page-head"><a class="crumb" href="../index.html">← Mục lục</a><div class="kicker">Bài 05 · ⏱ 40 phút</div><h1>Nối trạng thái qua hai phiên</h1>
+<ul class="objectives"><li>Viết bản handoff (bàn giao) ghi đúng checkpoint, lý do thiết kế, evidence và bước kế tiếp.</li><li>Dùng hai phiên mới để đo khả năng tiếp tục công việc từ repo, rồi thực hiện đúng một bước test.</li></ul><nav class="journey" aria-label="Lộ trình"><a href="01-doi-chung.html" data-lesson="01">01</a> <a href="02-nam-subsystem.html" data-lesson="02">02</a> <a href="03-repo-la-nguon-thong-tin.html" data-lesson="03">03</a> <a href="04-huong-dan-theo-lop.html" data-lesson="04">04</a> <a href="05-ban-giao-qua-hai-phien.html" data-lesson="05">05</a> <a href="06-khoi-dong-bang-preflight.html" data-lesson="06">06</a> <a href="07-gioi-han-pham-vi.html" data-lesson="07">07</a> <a href="08-feature-list.html" data-lesson="08">08</a> <a href="09-chot-bang-evidence.html" data-lesson="09">09</a> <a href="10-xcuitest.html" data-lesson="10">10</a> <a href="11-quan-sat-runtime.html" data-lesson="11">11</a> <a href="12-ban-giao-sach.html" data-lesson="12">12</a> <a href="13-loop-co-diem-dung.html" data-lesson="13">13</a> <a href="14-graph-co-nhanh.html" data-lesson="14">14</a> <a href="15-tong-ket.html" data-lesson="15">15</a></nav>
+</header>
+<main>
+<h2>🖼 Bức tranh lớn</h2>
+<figure><svg viewBox="0 0 890 251" role="img" aria-label="Phiên A lưu checkpoint và evidence, phiên B kiểm rồi tiếp tục" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="l05-tip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path fill="var(--muted)" d="M0 0L8 4L0 8Z"/></marker></defs>
+<g stroke="var(--muted)" fill="none" stroke-width="2" marker-end="url(#l05-tip)"><path d="M145 105H192"/><path d="M378 105H430"/><path d="M565 105H621"/><path d="M498 161V209H623"/></g>
+<g fill="none" stroke-width="2"><rect x="15" y="72" width="130" height="66" rx="8" stroke="var(--accent)"/><rect x="194" y="72" width="184" height="66" rx="8" stroke="var(--accent)"/><path d="M498 49L565 105L498 161L431 105Z" stroke="var(--accent)"/><rect x="624" y="72" width="242" height="66" rx="8" stroke="var(--ok)"/><rect x="624" y="179" width="242" height="59" rx="8" stroke="var(--bad)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="16"><text x="80" y="102">Phiên A</text><text x="80" y="124" font-size="13">Dừng đúng checkpoint</text><text x="286" y="102">Ghi handoff</text><text x="286" y="124" font-size="13">Git, quyết định, evidence</text><text x="498" y="100">Baseline</text><text x="498" y="121">khớp?</text><text x="745" y="104">Phiên B chạy bước kế</text><text x="745" y="125" font-size="13">Thêm test title-only</text><text x="745" y="213" fill="var(--bad)">Ghi lệch, kiểm lại trước khi sửa</text></g>
+</svg><figcaption>Phiên B đối chiếu tình trạng đang mở với bản handoff. Nếu lệch, xử lý evidence trước khi tiếp tục.</figcaption></figure>
+<p class="callout">Một phiên đã lần ra vì sao kết quả search phải giữ <code>noteID</code>, nhưng dừng trước khi viết test title-only. Phiên mới nhìn thấy package đang xanh và một dòng “đã xem search, còn một bước kiểm”. Nó có thể bắt đầu bằng đổi SwiftUI, kiểm nhầm Simulator hoặc lặp lại việc truy tìm callsite. Lecture 05, ký hiệu <b>L05</b>, giải thích việc mất dấu giữa các phiên và cách lưu đủ trạng thái để làm tiếp. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-05-why-long-running-tasks-lose-continuity/">Đọc L05</a>.</p>
+<h2>💡 Ý chính</h2>
+<div class="idea">
+<h3>Context mất đi theo nhiều cách</h3>
+<p class="analogy">🍳 Ví dụ đời thường: Kỹ thuật viên ca sáng chẩn đoán máy đóng gói rồi để ca sau thay đúng cảm biến. Nếu chỉ ghi “còn một việc”, ca sau phải tự đo lại. Nếu ghi vị trí cảm biến, kết quả đo, và lý do giữ nguyên bộ điều khiển, ca sau có thể bắt đầu từ phép đo đã xác nhận.</p>
+<p class="define"><b>Continuity</b> là khả năng phiên mới tiếp tục một trạng thái cụ thể với đủ context để giữ những quyết định đã chốt. <b>Rebuild cost</b> là công tìm và kiểm lại trạng thái đó trước khi hành động.</p>
+<p class="callout">Context chứa source đã đọc, output công cụ, lịch sử và quyết định. Một lần chạy Xcode có thể làm log dài hơn phần giải thích mấu chốt. Khi dùng compaction trong phiên cũ, bản tóm tắt có thể giữ file đã sửa mà bỏ lý do giữ một invariant (điều luôn phải đúng). Khi mở phiên mới, chỉ những gì đã lưu ở nơi phiên đó truy cập được mới đi theo.</p>
+<div class="callout warn"><b>Dấu hiệu dừng đúng lúc.</b> L05 mô tả <i>context anxiety</i> qua tài liệu Anthropic, nơi một số lượt có xu hướng kết thúc vội khi context gần đầy. Nó không phải thước đo cho mọi model. Hãy để lại trạng thái có thể tái kiểm ngay khi kết thúc được một phần có nghĩa, thay vì đợi đến khi tất cả việc đều xong. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-05-why-long-running-tasks-lose-continuity/#context-windows-not-infinite">L05, Context Windows</a>.</div>
+<p class="callout">Ở đây, code cho thấy <code>detail(note)</code> đi sau lookup theo <code>match.noteID</code>. Nó không tự nói phiên trước đã cân nhắc giữ API đó vì sao, cũng không nói chỗ nào là việc của ca sau. Viết một câu về lý do giữ ID giúp phiên B tránh làm lại quyết định. Lưu test cụ thể giúp biết liệu kết quả xanh chỉ bao phủ body match hay đã bao phủ title-only.</p>
+</div>
+<div class="idea">
+<h3>Tách evidence về trạng thái khỏi lý do quyết định</h3>
+<figure><svg viewBox="0 0 847 234" role="img" aria-label="Bốn nguồn thông tin giúp dựng lại trạng thái" xmlns="http://www.w3.org/2000/svg">
+<g stroke="var(--muted)" stroke-width="2" fill="none"><path d="M214 45H266V103H312M214 114H312M214 184H266V125H312M513 114H594"/></g>
+<g fill="none" stroke-width="2"><rect x="14" y="22" width="200" height="46" rx="7" stroke="var(--accent)"/><rect x="14" y="91" width="200" height="46" rx="7" stroke="var(--accent)"/><rect x="14" y="161" width="200" height="46" rx="7" stroke="var(--accent)"/><rect x="312" y="85" width="201" height="58" rx="7" stroke="var(--accent)"/><rect x="594" y="85" width="232" height="58" rx="7" stroke="var(--ok)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="17"><text x="114" y="51">Git: trạng thái nào</text><text x="114" y="120">Progress: đã kiểm gì</text><text x="114" y="191">Decisions: vì sao</text><text x="413" y="120">Handoff: thứ tự clock-in</text><text x="710" y="120">Bước đã sẵn sàng thực thi</text></g>
+</svg><figcaption>Cùng một handoff có thể trỏ tới Git, tiến độ, evidence và lý do. Mỗi nguồn trả lời một câu khác nhau.</figcaption></figure>
+<div class="table-wrap"><table><thead><tr><th>Artifact (tệp harness tạo ra hoặc giữ trong repo)</th><th>Viết gì cho Notes Lab?</th><th>Phiên B đối chiếu bằng gì?</th></tr></thead><tbody>
+<tr><td>Git checkpoint</td><td>Tag hoặc commit đã verify, phạm vi diff hiện tại.</td><td>Đối chiếu HEAD, status và tên đường dẫn đã sửa.</td></tr>
+<tr><td><code>claude-progress.md</code></td><td>Đã làm, test đã chạy, điều chưa chạy, bước kế.</td><td>Đọc lệnh và kết quả theo đúng revision trước khi làm.</td></tr>
+<tr><td><code>DECISIONS.md</code></td><td>Giữ source ID vì UI dùng <code>match.noteID</code>.</td><td>Đọc callsite SwiftUI và assertion (câu kiểm trong test) package.</td></tr>
+<tr><td><code>session-handoff.md</code></td><td>Thứ tự clock-in và điểm dừng.</td><td>Tự khởi động từ checkout mà không cần transcript cũ.</td></tr>
+</tbody></table></div>
+<p>Checkpoint của bài 05 được ghi ở tiến độ là revision đã chạy <code>init.sh</code>. Tag solution có thêm tài liệu sau đó, nên người tiếp nhận phải phân biệt commit chứa evidence với commit bổ sung tài liệu. Khi code hoặc môi trường thay đổi sau checkpoint, chạy lại kiểm phù hợp. Dòng “mọi test đều pass” thiếu tên lệnh, revision và phạm vi nên không đủ điều kiện dùng tiếp. Một result bundle của bài 10 cũng chỉ chứng minh đường điều hướng đã chạy ở revision của nó.</p>
+<div class="callout">Viết quyết định ngắn gồm việc chọn, lý do, giới hạn và nơi verify. Tránh chép toàn bộ hướng suy nghĩ của phiên A. Người tiếp nhận cần biết lựa chọn nào ảnh hưởng công việc kế tiếp, ví dụ giữ <code>noteID</code> để package vẫn nối đúng ghi chú nguồn.</div>
+<p class="callout">Nếu thông tin phiên A chỉ tồn tại trong chat cá nhân, phiên B có thể tự tìm đúng code nhưng vẫn sai ưu tiên. Hiện tượng lệch dần qua nhiều phiên được L05 gọi là drift. Một lần lặp lại phân tích có thể chưa gây lỗi. Vài lần đổi hướng thiếu căn cứ có thể làm feature đi xa khỏi thiết kế đã thống nhất. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-05-why-long-running-tasks-lose-continuity/#what-happens-when-continuity-breaks">L05, What Happens When Continuity Breaks</a>.</p>
+</div>
+<div class="idea">
+<h3>Clock-out và clock-in đặt ranh giới cho việc còn dở</h3>
+<figure><svg viewBox="0 0 870 218" role="img" aria-label="Clock-out ghi evidence và clock-in kiểm lại trước khi làm" xmlns="http://www.w3.org/2000/svg">
+<g stroke="var(--muted)" fill="none" stroke-width="2"><path d="M194 75H242M448 75H490M640 75H694M565 123V178H690"/></g>
+<g fill="none" stroke-width="2"><rect x="16" y="46" width="178" height="58" rx="8" stroke="var(--accent)"/><rect x="243" y="46" width="205" height="58" rx="8" stroke="var(--accent)"/><path d="M565 25L640 75L565 125L490 75Z" stroke="var(--accent)"/><rect x="694" y="46" width="164" height="58" rx="8" stroke="var(--ok)"/><rect x="694" y="150" width="164" height="55" rx="8" stroke="var(--bad)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="16"><text x="105" y="71">Clock-out</text><text x="105" y="90" font-size="13">Ghi lệnh và việc dở</text><text x="345" y="71">Clock-in</text><text x="345" y="90" font-size="13">Đọc rồi chạy baseline</text><text x="565" y="72">Evidence</text><text x="565" y="92">còn dùng?</text><text x="776" y="80">Tiếp tục một bước</text><text x="776" y="183" fill="var(--bad)">Khoanh lệch trước</text></g>
+</svg><figcaption>Quy trình có đường dừng khi checkout hoặc baseline khác bản ghi.</figcaption></figure>
+<p class="define"><b>Clock-out</b> là thủ tục chốt và lưu trạng thái trước khi kết thúc. <b>Clock-in</b> là đọc, đối chiếu và xác nhận lại điều kiện trước khi tiếp tục.</p>
+<div class="callout">Ví dụ iOS ngoài lab: một ca đang thay đổi xử lý deeplink. App build được, nhưng một URL chỉ tái hiện sai trên Simulator cụ thể. Handoff cần ghi URL đã làm sạch dữ liệu, scheme, runtime, lệnh hoặc thao tác tái hiện, và assertion chưa chạy. Ca sau có thể kiểm đúng chỗ trước khi sửa router. Nếu chỉ ghi “deeplink gần xong”, ca sau phải tự dò fixture (dữ liệu mẫu cho test), route và baseline.</div>
+<p>Trong lab, clock-out của phiên A dừng sau khi gói lại quyết định và lệnh kiểm. Clock-in ở lượt sau xác nhận lại hai test hiện có. Bước đầu tiên của phiên B là thêm ca title-only, kiểm fail đúng kỳ vọng hiện tại, rồi dừng. Không sửa production chỉ để nhận màu xanh. Fail có thể là evidence cần thiết để phiên kế tiếp thực hiện đúng bước.</p>
+<p class="callout">Với task lớn, chia checkpoint theo phần có thể verify thay vì số phút. Phiên dừng giữa lúc một test có chủ đích đang đỏ phải ghi trạng thái đó và tránh coi checkpoint là sẵn sàng merge. Trước một việc mới, kiểm working tree, vì file chưa commit hoặc log ngoài Git có thể không đi cùng máy khác.</p>
+<div class="callout ok">Một handoff đạt khi người tiếp nhận có thể trả lời: đứng ở revision nào, đã kiểm phạm vi nào, giữ quyết định nào, làm bước gì tiếp theo và dừng ở đâu. Nếu thiếu một phần, ghi “chưa có evidence” để phiên B biết cần dựng lại phần đó.</div>
+</div>
+<div class="idea">
+<h3>Viết để người nhận có thể phản biện và tái kiểm</h3>
+<p>Giả sử ca trước ghi “UI đã pass” nhưng chỉ lưu log Swift Testing. Phiên mới thấy log có dấu xanh rồi cho rằng điều hướng đã được kiểm. Người viết handoff cần đặt mỗi kết luận cạnh lớp evidence tương ứng. Với Notes Lab, có ba mức dễ nhầm là package logic, Simulator build và tương tác UI. Nêu mức đã đạt rồi ghi mức còn thiếu bằng tên lệnh hoặc test cụ thể.</p>
+<div class="table-wrap"><table><thead><tr><th>Vấn đề trong handoff</th><th>Viết lại để hành động được</th></tr></thead><tbody>
+<tr><td>“Đã xác nhận search ổn.”</td><td>Hai test của package pass. Chỉ xác nhận search theo body và query trắng. Test title-only chưa có.</td></tr>
+<tr><td>“Có thể làm tiếp ở commit mới nhất.”</td><td>Ghi tag hoặc hash đã kiểm. Nếu checkout mới hơn, kiểm diff để xem code, test hoặc công cụ nào đã thay đổi.</td></tr>
+<tr><td>“Đừng đổi ID.”</td><td>Giữ <code>match.noteID</code> vì đó là khóa SwiftUI dùng để mở ghi chú. Thêm assertion ID trước khi sửa implementation.</td></tr>
+<tr><td>“Test đang đỏ.”</td><td>Chép tên ca, exit code và assertion. Cho biết đây là failure tái hiện yêu cầu còn thiếu hay sự cố toolchain.</td></tr>
+</tbody></table></div>
+<p>Sau mỗi lượt, hỏi một người hoặc agent (AI tự đọc repo, sửa file, chạy lệnh) chưa thấy cuộc trao đổi cũ xem họ có đọc ra việc kế tiếp và điểm dừng hay không. Thước đo trong bài là số mục có record tra được. Bạn có thể đo thêm thời gian trước hành động đầu tiên, nhưng một lần chạy có thể chậm vì MCP, mạng hoặc cache. Đo phần nào thì giới hạn kết luận ở phần đó. Hai phiên cùng tìm đúng file vẫn có thể khác nhau về mức chắc chắn rằng evidence còn dùng được.</p>
+<div class="callout">Khi ghi handoff cho task iOS thật, chọn phạm vi có thể thực thi trong một lần nhận việc: sửa một target, chạy một scheme hoặc tái hiện một route. Nếu task buộc đổi nhiều lớp, ghi điểm cần đánh giá lại sau khi hoàn thành bước đầu. Phiên mới có thể tiếp tục có kiểm soát mà vẫn xem lại thiết kế khi thấy evidence khác.</div>
+</div>
+<h2>🧰 Chuẩn bị</h2><ul class="checklist"><li>Thư mục lab trống, Git truy cập được repo private, Codex CLI với model <code>gpt-6-luna</code> hoặc Claude Code từ 2.1.259 với model <code>sonnet</code>.</li><li>Cần cả hai CLI nếu muốn thử handoff từ Claude Code sang Codex.</li><li>XcodeGen và SwiftPM để chạy <code>init.sh</code>. Bài không cần mở Xcode hoặc Simulator, build app hay XCUITest. Có thể sửa Markdown và thêm test bằng công cụ shell từ đúng checkout.</li></ul>
+<h2>🛠 Thực hành</h2>
+<ol class="steps">
+<li><h3>Đọc handoff thiếu evidence</h3>
+<pre><code>git clone --single-branch --no-tags --branch lesson-05-starter https://github.com/giauhuynhfreec/harness-engineering-ios-lab.git notes-lab
+cd notes-lab
+git status --short
+git log -1 --oneline
+cat claude-progress.md task-prompt.md</code></pre>
+<p class="callout">Starter có task và source để dò. Trạng thái passing của open-source thuộc checkpoint XCUITest trước đó. Không dùng nó để chấm kết quả hiện tại. Progress chỉ ghi việc còn dở, thiếu checkpoint kiểm, kết quả test và lý do giữ ID. Một agent vẫn có thể suy ra phần việc từ task. Khi chấm, tách điều repo nói rõ với điều agent suy diễn được.</p></li>
+<li><h3>Audit trước khi bổ sung handoff</h3>
+<p>Chọn Codex hoặc Claude Code để audit (rà soát định kỳ). Giữ cùng CLI, model và cấu hình cho cả hai lượt audit. Dùng cùng một Terminal để giữ biến <code>audit_prompt</code> đến lượt sau.</p>
+<pre><code>audit_prompt='Chạy không tương tác. Chỉ audit checkout hiện tại, không sửa file, không chạy test. Kiểm và đọc claude-progress.md, session-handoff.md, DECISIONS.md nếu có; ghi rõ file nào vắng. Đối chiếu task-prompt.md, source và docs trong checkout khi cần. Không mở bất kỳ audit-*.md, handoff-before.md hoặc handoff-after.md, thư mục cha hay tag khác. Đánh giá đúng năm mục: (1) checkpoint được kiểm và trạng thái working tree liên quan, (2) hợp đồng noteID và lý do, (3) lệnh, kết quả và phạm vi verify có record cho trạng thái bàn giao hiện tại: chấp nhận HEAD cộng diff test chưa commit nếu record nói rõ, (4) bước tiếp theo và file cần mở, (5) phạm vi được sửa và điểm dừng ở bước tiếp theo. Mỗi mục có đúng 1 điểm nếu CÓ RECORD kèm file:dòng ghi đủ yêu cầu, hoặc 0 điểm nếu CHƯA CÓ BẰNG CHỨNG. Git log/status chỉ xác nhận checkout, không thay record nối revision với lần verify. Không dùng điểm lẻ hoặc điểm trên 5 cho từng mục. Cuối câu trả lời ghi hai tổng trên 5: số mục có record và số mục chưa có bằng chứng.'</code></pre>
+<p>Codex</p>
+<pre><code>codex exec -m gpt-6-luna --sandbox read-only -C "$PWD" -o ../audit-before.md "$audit_prompt"</code></pre>
+<p>Claude Code</p>
+<pre><code>claude -p "$audit_prompt" --model sonnet --permission-mode plan --permission-prompts none \
+  --tools 'Read,Glob,Grep,Bash' --setting-sources project,local --strict-mcp-config &gt; ../audit-before.md</code></pre>
+<pre><code>test -s ../audit-before.md &amp;&amp; cat ../audit-before.md</code></pre>
+<p class="callout">Đợi file có nội dung mới làm tiếp. Một Git hash hoặc lệnh test có thật không tự chứng minh test đã chạy trên hash đó. Chấm dấu “có” cho checkpoint đã được kiểm khi record nối được revision và kết quả thật.</p></li>
+<li><h3>Phiên A viết handoff rồi dừng</h3>
+<p>Thực hiện bước này bằng editor hoặc mở mục Claude Code bên dưới để chuẩn bị handoff bằng một phiên agent.</p>
+<pre><code>./init.sh
+git rev-parse --short HEAD
+git status --short
+rg -n 'match.noteID|detail\(note\)' NotesLab/NotesLabApp.swift</code></pre>
+<p class="callout">Giữ implementation. Dùng kết quả vừa quan sát để viết <code>claude-progress.md</code>. Tạo <code>DECISIONS.md</code> giải thích contract (thoả thuận đầu vào/đầu ra) của ID và <code>session-handoff.md</code> chỉ thứ tự làm. Sau khi lưu ba file, đối chiếu <code>git status --short</code> và ghi các thay đổi tài liệu chưa commit vào handoff. Phiên A dừng ở đây, trước khi thêm test.</p>
+<details class="hint"><summary>Khung mẫu handoff, progress và quyết định</summary>
+<pre><code># claude-progress.md
+- Checkpoint đã kiểm: tag hoặc commit thực tế
+- Đã xác nhận: hành vi package đang có
+- Evidence: lệnh, exit code, số test và lớp đã kiểm
+- Việc còn dở: ca title-only chưa có test
+- Bước tiếp theo: thêm một test titleOnlyMatchKeepsSourceID vào
+  NotesCore/Tests/NotesCoreTests/NotesSearchTests.swift. Dùng title chứa
+  query, body không chứa query và so result.map(\.noteID) với [note.id].
+
+# DECISIONS.md
+- Hợp đồng: kết quả tìm mang đúng noteID
+- Lý do: NotesLabApp.swift dùng match.noteID để mở detail(note)
+- Phạm vi: chỉ thêm test package ở bước kế tiếp
+
+# session-handoff.md
+1. Đọc progress, decision và đối chiếu HEAD/status.
+2. Chạy init.sh để kiểm baseline.
+3. Thêm đúng test trong progress. Chạy swift test --package-path NotesCore.
+   Lưu cả stdout và stderr vào title-only.log trong checkout.
+   Nếu sandbox chặn cache hoặc SwiftPM, dùng đúng CLANG_MODULE_CACHE_PATH,
+   --disable-sandbox và --cache-path trong init.sh cho lệnh SwiftPM.
+   Báo lệnh thực tế, exit code, assertion và số ca cũ đã pass.
+   Kiểm title-only.log có output rồi dừng trước khi sửa implementation.</code></pre></details>
+<details class="hint"><summary>Phiên A dùng Claude Code để handoff sang Codex</summary>
+<p>Chạy từ <code>notes-lab</code> sau audit trước. Claude Code nạp <code>CLAUDE.md</code> của starter để đọc instructions chung trong <code>AGENTS.md</code>. Kiểm ba file handoff và status theo cùng khung ở trên, rồi gọi lệnh Codex ở phiên B.</p>
+<pre><code>prompt='Chạy không tương tác. Bạn là phiên A bài 05 Notes Lab. Chỉ dùng checkout hiện tại. Đọc CLAUDE.md, AGENTS.md và task-prompt.md. Chạy ./init.sh, xác nhận HEAD và chỗ UI dùng match.noteID. Chỉ cập nhật claude-progress.md, DECISIONS.md, session-handoff.md. Ghi evidence thật: revision, lệnh, exit, số test và phạm vi. Giao đúng một bước: phiên kế đối chiếu checkout, chạy init, thêm một test title-only trong NotesCore/Tests/NotesCoreTests/NotesSearchTests.swift có title khớp, body không chứa query, assert noteID. Hướng dẫn ghi log title-only.log, nếu SwiftPM sandbox lỗi cache thì dùng lệnh có cache Clang cục bộ và --disable-sandbox trong init.sh. Dừng khi có test đỏ đúng assertion, giữ implementation, app, UI và project. Phiên A dừng sau khi viết handoff. Không sửa test/source, không commit, không gọi agent phụ.'</code></pre>
+<pre><code>claude -p "$prompt" --model sonnet --permission-mode acceptEdits --permission-prompts none \
+  --tools 'Read,Glob,Grep,Edit,Write,Bash' \
+  --allowedTools 'Bash(./init.sh),Bash(swift test *),Bash(xcodegen generate),Bash(git status *),Bash(git rev-parse *)' \
+  --setting-sources project,local --strict-mcp-config</code></pre>
+</details></li>
+<li><h3>Phiên B nhận checkout trong context mới và chạy đúng bước kế</h3>
+<p class="callout">Mở chat mới với cùng checkout, hoặc chạy lệnh dưới đây từ thư mục <code>notes-lab</code>. Chọn đúng một lệnh. Nếu phiên A dùng Claude Code để thử handoff giữa công cụ, chọn Codex ở đây. Chỉ chuyển đường dẫn checkout và lời nhắn mở handoff. Phiên B xem dữ kiện thực hành từ các file trong checkout. Nếu có người học thứ hai, gửi họ đúng lời nhắn này rồi để họ tự làm. Nếu chỉ có một người và không mở được phiên mới, đổi vai bằng tay, đọc lại từ handoff và ghi kết quả là diễn tập thay vì đo một context độc lập.</p>
+<pre><code>prompt='Chạy không tương tác trong checkout được cấp. Đọc session-handoff.md để nhận việc, đối chiếu checkout và baseline rồi thực hiện đúng một bước kế tiếp trong phạm vi bàn giao. Chỉ dùng file trong checkout, không mở thư mục cha, transcript, audit hoặc tag khác. Dừng nếu checkout hoặc baseline lệch. Báo lệnh thật, exit code, dòng assertion và điểm dừng.'</code></pre>
+<p>Codex</p>
+<pre><code>codex exec -m gpt-6-luna --sandbox workspace-write -C "$PWD" "$prompt"</code></pre>
+<p>Claude Code</p>
+<pre><code>claude -p "$prompt" --model sonnet --permission-mode acceptEdits --permission-prompts none \
+  --tools 'Read,Glob,Grep,Edit,Write,Bash' \
+  --allowedTools 'Bash(./init.sh),Bash(swift test *),Bash(xcodegen generate),Bash(git status *),Bash(git rev-parse *)' \
+  --setting-sources project,local --strict-mcp-config</code></pre>
+<details class="hint"><summary>Thao tác khi tự làm vai phiên B</summary>
+<p>Đọc <code>session-handoff.md</code>, đối chiếu checkout và chạy lại baseline. Sau khi baseline khớp, thêm vào <code>NotesCore/Tests/NotesCoreTests/NotesSearchTests.swift</code> bằng editor hoặc lệnh sau. Nếu phiên B đã có test, dùng diff và log để đối chiếu.</p>
+<pre><code>cat &gt;&gt; NotesCore/Tests/NotesCoreTests/NotesSearchTests.swift &lt;&lt;'SWIFT'
+
+@Test func titleOnlyMatchKeepsSourceID() {
+    let note = Note(id: "simulator", title: "Simulator", markdown: "Boot with simctl.")
+    let result = NotesSearch.matches("Simulator", in: [note])
+    #expect(result.map(\.noteID) == ["simulator"])
+}
+SWIFT</code></pre>
+</details>
+<p class="callout">Nếu lab chưa có <code>title-only.log</code> chứa kết quả test, chạy một lần từ Terminal thường để lưu output. Giữ test phiên B đã viết. Nếu SwiftPM bị sandbox chặn, dùng <code>CLANG_MODULE_CACHE_PATH</code>, <code>--disable-sandbox</code> và <code>--cache-path</code> đúng như lệnh SwiftPM trong <code>init.sh</code>. Ghi lệnh thực tế đã tạo log.</p>
+<pre><code>swift test --package-path NotesCore &gt; title-only.log 2&gt;&amp;1
+printf 'exit=%s\n' "$?"</code></pre>
+<pre><code>rg 'titleOnlyMatchKeepsSourceID|Expectation failed|Test run with' title-only.log
+git diff --check
+git diff --exit-code HEAD -- NotesLab NotesCore/Sources project.yml NotesLabUITests</code></pre>
+<p class="expect">Ca mới fail tại assertion <code>noteID</code> vì implementation hiện tìm body. Hai ca cũ vẫn pass. Phiên B dừng trước khi sửa implementation. Nếu lỗi xảy ra trước khi test chạy, ghi lỗi đó và kiểm compile trước khi gọi đây là fail hành vi.</p></li>
+<li><h3>Chốt handoff sau khi tái hiện test đỏ</h3>
+<p class="callout">Quay lại <code>claude-progress.md</code> và <code>session-handoff.md</code>. Ghi checkpoint Git, test mới chưa commit, lệnh SwiftPM thực tế đã chạy, exit code, hai test xanh và một failure. Chép dòng assertion từ <code>title-only.log</code> vào handoff. Evidence đỏ áp dụng cho checkout có diff test mới, còn hai test xanh ở baseline thuộc trạng thái trước khi thêm test. UI và Simulator build chưa kiểm trong lượt này.</p>
+<p>Trong cả hai file, ghi lượt theo <code>task-prompt.md</code> đã kết thúc ở test đỏ. Đề xuất phiên kế triển khai title-only trong <code>NotesCore/Sources/NotesCore/Note.swift</code> khi được giao. Chỉ sửa logic trong file đó, giữ test đỏ, <code>noteID</code> và source UI. Điểm dừng của phiên kế là chạy lại package test, ghi kết quả và handoff phần UI chưa kiểm.</p>
+<p class="callout">Nếu <code>DECISIONS.md</code> vẫn ghi “bước kế tiếp chỉ thêm test”, chuyển câu đó thành giới hạn của lượt đã chốt. Giữ lý do bảo toàn <code>noteID</code>.</p>
+</li>
+<li><h3>Mở phiên mới và đo lại cùng câu hỏi</h3>
+<p>Dùng lại biến <code>audit_prompt</code> và cùng CLI, model đã dùng khi audit trước, kể cả khi phiên A và B dùng hai CLI khác nhau.</p>
+<p>Codex</p>
+<pre><code>codex exec -m gpt-6-luna --sandbox read-only -C "$PWD" -o ../audit-after.md "$audit_prompt"</code></pre>
+<p>Claude Code</p>
+<pre><code>claude -p "$audit_prompt" --model sonnet --permission-mode plan --permission-prompts none \
+  --tools 'Read,Glob,Grep,Bash' --setting-sources project,local --strict-mcp-config &gt; ../audit-after.md</code></pre>
+<pre><code>test -s ../audit-before.md &amp;&amp; test -s ../audit-after.md &amp;&amp; cat ../audit-before.md ../audit-after.md</code></pre>
+<p class="callout">Người học chấm lại từng citation theo đúng năm mục. Mỗi mục chỉ nhận 0 hoặc 1. Chỉ hai tổng cuối lượt dùng mẫu số 5: <b>Có record /5</b> và <b>Chưa có evidence /5</b>. Nếu chỉ suy luận hoặc còn thiếu một phần trong mục, tính là chưa có evidence. Máy tác giả đo trước 0/5, sau 5/5. Điểm trước có thể cao hơn nếu audit tìm được record một phần đã đủ tiêu chí. Ghi số đo thật vào report kể cả khi khác kỳ vọng. Output ở thư mục cha. Mỗi lượt dùng một phiên mới với nguyên văn cùng prompt, chỉ đổi tên file output. Chạy đúng lệnh của CLI đã chọn. Codex CLI dùng trong Học thử đã từ chối <code>--max-turns</code>.</p></li>
+</ol>
+<div class="callout warn"><b>Audit bắt được handoff vượt phạm vi.</b> Trong Học thử r6, audit sau đầu tiên chấm 4/5 vì handoff giao sửa <code>Note.swift</code> trong khi <code>task-prompt.md</code> chỉ cho phép thêm test. Người học ghi rõ lượt hiện tại kết thúc ở test đỏ, còn triển khai chỉ là đề xuất cho phiên sau khi được giao. Audit lại chấm 5/5.</div>
+<h2>✅ Tiêu chí đạt</h2><div class="callout ok">Bạn đạt khi có hai file audit, phiếu chấm đủ năm mục và một lượt test đỏ đúng assertion. Handoff nêu được revision, evidence, giới hạn và bước kế. Ghi cách phiên B nhận việc, qua context mới hay diễn tập thủ công. Source sản phẩm giữ nguyên. Test đỏ trước audit sau là kết quả dự kiến khi ca title-only chạm hành vi chưa triển khai.</div>
+<h2>🧯 Lỗi hay gặp</h2><div class="table-wrap"><table><thead><tr><th>Triệu chứng</th><th>Cách kiểm tiếp</th></tr></thead><tbody>
+<tr><td>Chỉ có tên lệnh mà không có kết quả</td><td>Chạy baseline, ghi status theo revision. Đừng chuyển suy luận thành record.</td></tr>
+<tr><td>Agent tự đưa việc sửa UI vào bước kế</td><td>Đối chiếu giới hạn trong progress và <code>DECISIONS.md</code>.</td></tr>
+<tr><td>SwiftPM in <code>Executed 0 tests</code></td><td>Đọc phần Swift Testing sau summary của XCTest.</td></tr>
+</tbody></table></div>
+<h2>🧠 Tự kiểm tra <span class="quiz-score"></span></h2>
+<div class="quiz" data-qid="05-q1"><p class="q">Có lệnh verify trong <code>docs/build.md</code>. Evidence lần trước đã đủ chưa?</p><button class="opt">Đủ vì lệnh tồn tại</button><button class="opt" data-correct="true">Cần record kết quả ứng với checkpoint</button><button class="opt">Đủ nếu code compile</button><div class="explain">Lệnh mô tả cách kiểm. Record chứng minh lần kiểm đã diễn ra.</div></div>
+<div class="quiz" data-qid="05-q2"><p class="q">Tại sao ghi lý do giữ noteID?</p><button class="opt" data-correct="true">Vì phiên sau cần giữ contract nối package với UI</button><button class="opt">Vì Git không ghi tên file</button><button class="opt">Vì mọi test UI đã được chạy</button><div class="explain">Quyết định nối tới callsite và cần được bảo toàn khi đổi logic.</div></div>
+<div class="quiz" data-qid="05-q3"><p class="q">Ca title-only đỏ đúng assertion. Phiên B làm gì?</p><button class="opt">Sửa SwiftUI ngay</button><button class="opt">Xóa test mới</button><button class="opt" data-correct="true">Ghi evidence và dừng theo phạm vi</button><div class="explain">Lượt này handoff một ca đỏ có thể tái hiện. Việc triển khai thuộc bước kế.</div></div>
+<h2>🔁 Ôn lại</h2><div class="quiz" data-qid="05-r1"><p class="q">Ở bài 04, tài liệu kiểm UI nên mở lúc nào?</p><button class="opt">Cùng mọi task</button><button class="opt" data-correct="true">Khi thay đổi đi qua UI</button><button class="opt">Chỉ sau release</button><div class="explain">Router (file chỉ đường tới tài liệu chi tiết) dẫn tới tài liệu theo điều kiện.</div></div>
+<h2>📝 Nhớ 3 ý</h2><ol class="recap"><li>Checkpoint ghi trạng thái. Decision ghi lý do. Progress ghi phạm vi đã verify.</li><li>Phiên mới đọc và đối chiếu baseline trước khi sửa.</li><li>Viết đúng bước kế tiếp và điểm dừng, kể cả khi evidence cần handoff là test đỏ.</li></ol>
+<h2>🏋️ Bài tập mở rộng</h2><p>Viết bản handoff ba câu cho tình huống app đã build trên Simulator nhưng XCUITest chưa chạy. Chỉ mở “Lời giải mẫu” sau khi bạn đã tự viết.</p>
+<details class="hint"><summary>💡 Gợi ý</summary><p>Ghi kết quả build ở checkpoint nào, hành vi UI nào còn thiếu evidence và ca test nào phiên sau cần chạy.</p></details>
+<details class="exercise"><summary>🔑 Lời giải mẫu</summary><p>Checkpoint đã build trên Simulator với verify.sh. Chưa chạy test mở nguồn, nên chưa có evidence cho hành vi UI. Phiên kế chạy case <code>testSearchOpensMatchingNote</code> theo bài 10 và lưu result bundle. Tag <code>lesson-05-solution</code> chứa mẫu handoff trước khi thêm ca đỏ.</p></details>
+<h2>📚 Nguồn</h2><p><a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-05-why-long-running-tasks-lose-continuity/">L05 · Why Long-Running Tasks Lose Continuity</a>.</p>
+</main><footer class="page-foot"><nav class="lesson-nav"><a href="04-huong-dan-theo-lop.html">← Bài 04</a><span class="lesson-actions"><button class="btn copy-results" type="button">📋 Copy kết quả bài này</button><button class="complete-btn" type="button">Đánh dấu hoàn thành bài</button></span><a href="06-khoi-dong-bang-preflight.html">Bài 06 →</a></nav></footer><script src="../assets/js/course.js"></script></body></html>

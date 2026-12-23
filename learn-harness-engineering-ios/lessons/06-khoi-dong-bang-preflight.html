@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 06 · Khởi động phiên bằng preflight</title><link rel="stylesheet" href="../assets/css/course.css"><link rel="icon" href="../assets/favicon.png" sizes="128x128" type="image/png"><link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"></head>
+<body data-course="learn-harness-engineering-ios" data-lesson="06">
+<header class="page-head"><a class="crumb" href="../index.html">← Mục lục</a><div class="kicker">Bài 06 · ⏱ 35 phút</div><h1>Khởi động phiên bằng preflight</h1>
+<ul class="objectives"><li>Tách việc dựng điều kiện làm việc khỏi việc triển khai feature.</li><li>Viết và chạy preflight, phân loại hai nhánh BLOCKED rồi ghi phạm vi của READY.</li></ul><nav class="journey" aria-label="Lộ trình"><a href="01-doi-chung.html" data-lesson="01">01</a> <a href="02-nam-subsystem.html" data-lesson="02">02</a> <a href="03-repo-la-nguon-thong-tin.html" data-lesson="03">03</a> <a href="04-huong-dan-theo-lop.html" data-lesson="04">04</a> <a href="05-ban-giao-qua-hai-phien.html" data-lesson="05">05</a> <a href="06-khoi-dong-bang-preflight.html" data-lesson="06">06</a> <a href="07-gioi-han-pham-vi.html" data-lesson="07">07</a> <a href="08-feature-list.html" data-lesson="08">08</a> <a href="09-chot-bang-evidence.html" data-lesson="09">09</a> <a href="10-xcuitest.html" data-lesson="10">10</a> <a href="11-quan-sat-runtime.html" data-lesson="11">11</a> <a href="12-ban-giao-sach.html" data-lesson="12">12</a> <a href="13-loop-co-diem-dung.html" data-lesson="13">13</a> <a href="14-graph-co-nhanh.html" data-lesson="14">14</a> <a href="15-tong-ket.html" data-lesson="15">15</a></nav>
+</header>
+<main>
+<h2>🖼 Bức tranh lớn</h2>
+<figure><svg viewBox="0 0 880 222" role="img" aria-label="Preflight trước khi sửa, rẽ xuống BLOCKED nếu điều kiện chưa đạt" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="l06-tip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path fill="var(--muted)" d="M0 0L8 4L0 8Z"/></marker></defs>
+<g fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#l06-tip)"><path d="M195 80H245"/><path d="M410 80H467"/><path d="M327 138V177H468"/><path d="M628 80H683"/></g>
+<g fill="none" stroke-width="2"><rect x="15" y="52" width="180" height="56" rx="8" stroke="var(--accent)"/><path d="M327 22L410 80L327 138L245 80Z" stroke="var(--accent)"/><rect x="469" y="52" width="159" height="56" rx="8" stroke="var(--ok)"/><rect x="685" y="52" width="180" height="56" rx="8" stroke="var(--accent)"/><rect x="469" y="151" width="267" height="54" rx="8" stroke="var(--bad)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="16"><text x="105" y="86">Checkout + handoff</text><text x="327" y="75">Preflight</text><text x="327" y="96">đạt?</text><text x="438" y="67" fill="var(--ok)">Có</text><text x="353" y="165" fill="var(--bad)">Chưa</text><text x="549" y="86" fill="var(--ok)">READY</text><text x="775" y="86">Chọn bước tiếp</text><text x="602" y="184" fill="var(--bad)">BLOCKED · ghi lỗi đầu tiên</text></g>
+</svg><figcaption>Đặt kết quả kiểm trước quyết định sửa feature. Cùng một checkout có thể đi theo hai nhánh trên hai máy khác nhau.</figcaption></figure>
+<p>Bài 05 để lại đủ evidence cho ca sau. Bây giờ phiên mới phải tự kiểm xem checkout và máy của mình có sẵn sàng chạy bước được giao hay chưa. <b>Preflight</b> là phép kiểm đầu phiên, thực hiện trước khi sửa feature. Bài này chuyển nguyên tắc từ Lecture 06, ký hiệu <b>L06</b>, thành một lệnh cho Notes Lab. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-06-why-initialization-needs-its-own-phase/">L06 · Make the Agent Initialize Before Every Work Session</a>.</p>
+<h2>💡 Ý chính</h2>
+<div class="idea"><h3>Initializer để lại điều kiện làm việc có thể kiểm lại</h3>
+<figure><svg viewBox="0 0 852 228" role="img" aria-label="Initializer tạo cửa vào và checkpoint, hai phiên triển khai cùng dùng lại" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="l06-life" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path fill="var(--muted)" d="M0 0L8 4L0 8Z"/></marker></defs>
+<g stroke="var(--muted)" fill="none" stroke-width="2" marker-end="url(#l06-life)"><path d="M186 113H236"/><path d="M468 113H536V61H592"/><path d="M468 113H536V166H592"/></g>
+<g stroke="var(--accent)" fill="none" stroke-width="2"><rect x="18" y="80" width="168" height="66" rx="10"/><rect x="238" y="73" width="230" height="80" rx="10"/><rect x="595" y="27" width="233" height="68" rx="10" stroke="var(--ok)"/><rect x="595" y="132" width="233" height="68" rx="10" stroke="var(--ok)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="16"><text x="102" y="119">Initializer</text><text x="353" y="103">Checkpoint ban đầu</text><text x="353" y="128" font-size="14">Lệnh · test · bản đồ · trạng thái</text><text x="711" y="56">Phiên triển khai A</text><text x="711" y="77" font-size="14">Chạy lại phép kiểm</text><text x="711" y="161">Phiên triển khai B</text><text x="711" y="182" font-size="14">Chạy lại trên checkout của B</text></g>
+</svg><figcaption>Initializer tạo điều kiện dùng lại. Mỗi phiên triển khai tự chạy preflight trong trạng thái mình sắp sửa.</figcaption></figure>
+<p class="callout analogy">Ca trưởng chuẩn bị cân, bật lò, ghi nhiệt độ chuẩn và chỉ chỗ đặt mẻ đang dở. Người vào ca cân thử một quả cân chuẩn rồi đọc phiếu mẻ. Chuẩn bị dụng cụ tương ứng với initializer. Cân thử ở đầu ca tương ứng với preflight. Phiếu mẻ tương ứng với progress và handoff (bàn giao). Phiếu hôm qua giúp tìm đúng mẻ, còn quả cân cho biết dụng cụ ca này có dùng được hay không.</p>
+<p class="callout define"><b>Initializer</b> dựng đường chạy, đường kiểm và checkpoint cho cả dự án. <b>Phiên triển khai</b> dùng các điều kiện đó để hoàn tất một thay đổi có acceptance criteria. Việc chạy lại lệnh khởi động đầu mỗi phiên chỉ cần kiểm lại các điều kiện mà công việc của phiên đó dựa vào.</p>
+<h4>Khi phát hiện lỗi toolchain sau khi đã sửa</h4>
+<p class="callout">Tưởng tượng một agent nhận việc thêm sắp xếp kết quả search theo tiêu đề. Nó chỉnh comparator trước. Đến lúc verify mới gặp lỗi chọn toolchain: Terminal đang trỏ tới Command Line Tools, trong khi quy trình kiểm đòi công cụ từ bản Xcode đầy đủ. Nếu lượt trước đã để sẵn project generated, agent còn có thể tưởng project mở được là evidence script generate chạy được. Kết quả là một diff chứa đổi logic, sửa script và cập nhật build settings. Reviewer (người rà soát) phải mất thêm lượt chỉ để xác định việc nào giải quyết yêu cầu sản phẩm.</p>
+<h4>Output của phiên khởi tạo</h4>
+<p class="callout">Cho initializer task riêng thì tiêu chí kết thúc cũng thay đổi. Output có thể chỉ gồm template hoặc dependency manifest, một test có assertion (câu kiểm trong test) thực, lệnh tái hiện, bảng việc và commit làm checkpoint. Template giúp các checkout thống nhất entry point và test runner. Dự án vẫn điền phần riêng như scheme, fixture (dữ liệu mẫu cho test) và nguồn cấu hình. Với repo đã có sẵn, hãy kiểm đường có sẵn trước khi thêm framework khác. Notes Lab đã dùng Swift Testing, nên test baseline dùng đúng suite hiện có.</p>
+<div class="callout warn">Lỗi hạ tầng phát hiện muộn cũng làm thí nghiệm kém rõ. Nếu vừa đổi deployment target, vừa thêm test rồi chạy lần đầu, một build đỏ có thể đến từ bất kỳ thay đổi nào. Khi có baseline từ trước, ta biết lỗi nào đã tồn tại trước diff. Phần khởi tạo bỏ dở cũng làm phiên sau tốn context để tìm lại tên lệnh, vị trí cache và quy ước test. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-06-why-initialization-needs-its-own-phase/#what-happens-when-you-mix-them">L06 · What Happens When You Mix Them</a>.</div>
+</div>
+<div class="idea"><h3>Bốn câu hỏi cho đầu phiên</h3>
+<p class="analogy">Mở được cửa kho, quét thử được một kiện, nhìn thấy danh sách kiện đã xử lý và biết kiện nào đến lượt. Thiếu bất kỳ câu trả lời nào, ca sau có thể mở kho thành công nhưng vẫn lấy nhầm đơn.</p>
+<p class="define"><b>Startup readiness checklist</b> nối các kiểm tra có thể thực thi với tài liệu để phiên mới tự bắt đầu và chọn đúng việc. L06 đưa ra bốn điều kiện. Notes Lab triển khai chúng bằng một cách vào ngắn và các trang tra cứu có sẵn.</p>
+<div class="table-wrap"><table><thead><tr><th>Câu hỏi</th><th>Chỗ kiểm ở Notes Lab</th><th>Ví dụ thiếu evidence</th></tr></thead><tbody>
+<tr><td>Chạy được phần nào?</td><td>XcodeGen đọc project.yml và sinh NotesLab.xcodeproj. Đó là điều kiện cho lượt build app.</td><td>Chỉ thấy project generated từ hôm trước.</td></tr>
+<tr><td>Kiểm được gì?</td><td>SwiftPM thực thi hai test baseline của NotesCore. Đọc phần Swift Testing để lấy số test.</td><td>Chỉ thấy công cụ có trong PATH hoặc command trả 0 ở script khác.</td></tr>
+<tr><td>Đang ở đâu?</td><td>feature_list.json, claude-progress.md và session-handoff.md cho biết checkpoint đã ghi. Đối chiếu chúng với HEAD và working tree.</td><td>Record ghi test xanh nhưng diff hiện tại vừa thêm một assertion mới.</td></tr>
+<tr><td>Làm gì kế tiếp?</td><td>Handoff trỏ tới bước đang dở. Bảng feature và bản đồ repo cho biết phạm vi, tiêu chí và file liên quan.</td><td>Có một dòng “xử lý search” nhưng thiếu tiêu chí dừng và lệnh kiểm.</td></tr>
+</tbody></table></div>
+<p class="callout">Nếu hai câu đầu có kết quả, script có thể báo READY trong phạm vi package. Hai câu sau vẫn cần được đọc để chọn việc. Bản đồ từ bài 03 cho biết chỗ đặt source. Các tài liệu theo lớp từ bài 04 giúp triển khai kiểm app hoặc UI khi task yêu cầu. Handoff từ bài 05 ghi evidence đã có ở checkpoint trước. Khi revision hoặc điều kiện máy thay đổi, hãy chạy kiểm lại và thêm kết quả hiện tại vào progress.</p>
+<h4>Ai cập nhật khi đường chạy đổi?</h4>
+<p>Đặt mỗi thông tin ở một nơi có người duy trì. Script thuộc về người đổi cách build hay test. Khi đổi tên package, cùng thay đường dẫn trong script và kiểm trên clone sạch. Khi một feature hoàn thành, cập nhật feature record và handoff. Nếu phải chép trạng thái mới vào ba tài liệu chỉ để bắt đầu phiên, bản đồ dễ chậm hơn thực tế. Tài liệu readiness chỉ trỏ đường đến record, để record giữ vai trò nguồn cho trạng thái.</p>
+<div class="callout ok">So sánh chất lượng khởi tạo qua nhiều phiên độc lập. Ghi thời gian từ lúc mở checkout đến phép kiểm pass đầu tiên, số phiên tự tìm được bước kế và loại blocker phải xử lý. Giữ cùng revision, toolchain và cách tính thời điểm. Cache lạnh có thể phải compile; cache nóng có thể dùng kết quả build trước đó. Lab này đo đầu vào và nhánh lỗi của một workflow. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-06-why-initialization-needs-its-own-phase/#core-concepts">L06 · Core Concepts</a>.</div>
+</div>
+<div class="idea"><h3>READY có phạm vi cụ thể</h3>
+<figure><svg viewBox="0 0 898 238" role="img" aria-label="Sau package xanh, chọn kiểm Simulator theo phạm vi task" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="l06-scope" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path fill="var(--muted)" d="M0 0L8 4L0 8Z"/></marker></defs>
+<g fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#l06-scope)"><path d="M197 93H259"/><path d="M451 93H518"/><path d="M356 151V179H518"/><path d="M678 179H716"/></g>
+<g fill="none" stroke-width="2"><rect x="18" y="63" width="179" height="60" rx="8" stroke="var(--ok)"/><path d="M356 35L451 93L356 151L261 93Z" stroke="var(--accent)"/><rect x="520" y="63" width="350" height="60" rx="8" stroke="var(--ok)"/><rect x="520" y="152" width="158" height="54" rx="8" stroke="var(--accent)"/><rect x="718" y="152" width="152" height="54" rx="8" stroke="var(--accent)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="15"><text x="108" y="98">Package pass</text><text x="356" y="89">Task chạm</text><text x="356" y="109">app / UI?</text><text x="484" y="80">Không</text><text x="387" y="168">Có</text><text x="695" y="98">Ghi evidence trong phạm vi package</text><text x="599" y="184">Build Simulator</text><text x="794" y="175">XCUITest</text><text x="794" y="193" font-size="13">theo tiêu chí UI</text></g>
+</svg><figcaption>Package pass cho evidence về logic đã assert. Khi tiêu chí đi qua app, thêm lớp kiểm phù hợp.</figcaption></figure>
+<p>Trong Notes Lab, test package kiểm query và dữ liệu kết quả. Để biết app có mở đúng ghi chú sau thao tác “Mở nguồn”, XCUITest cần đi qua giao diện trên Simulator. Một thay đổi từ route (định tuyến) detail sang route khác có thể giữ nguyên toàn bộ kết quả package. Ngược lại, kiểm package ngay đầu phiên thường cho tín hiệu nhanh về toolchain và những invariant (điều luôn phải đúng) của logic đã có test. Dùng cả hai ở đúng thời điểm để mỗi status trả lời rõ câu hỏi nào.</p>
+<p class="callout">Ví dụ iOS: một feature thêm app group có thể compile trong Swift Package vì package chỉ dùng protocol lưu trữ. Đến lúc build app, cấu hình entitlement của target mới được đọc. Đến lúc chạy trên thiết bị, khả năng truy cập container còn phụ thuộc quyền của app đã cài. Hãy ghi assertion hoặc cấp kiểm cụ thể trong readiness. Để các bước đòi profile, thiết bị hoặc tài khoản nằm trong quy trình riêng có điều kiện rõ ràng.</p>
+<p class="callout warn">Ở nhánh BLOCKED, đọc diagnostic đầu tiên rồi ghi lại bước, biến thể môi trường và exit code. Khi công cụ có mặt nhưng generate lỗi, xem diagnostic của XcodeGen. Khi package trả lỗi, kiểm xem test đã thực sự chạy hay compiler dừng trước đó. Một dòng cuối của wrapper giúp tìm tầng lỗi; diagnostic phía trên mới giúp quyết định phải sửa gì.</p>
+</div>
+
+<h3>Chọn phép kiểm nhỏ nhất đủ để quyết định làm tiếp</h3>
+<div class="table-wrap"><table><thead><tr><th>Việc sắp làm</th><th>Điều nên biết trước khi sửa</th><th>Khi blocked</th></tr></thead><tbody>
+<tr><td>Sửa ranking trong NotesCore</td><td>Package test hiện chạy và baseline của search đã xanh.</td><td>Ghi test hoặc bước compile fail trên checkout gốc. Nếu đang tái hiện regression (lỗi cũ quay lại), ghi riêng assertion đỏ được mong đợi.</td></tr>
+<tr><td>Sửa route sau khi bấm Mở nguồn</td><td>App build được vào một destination đang khả dụng và fixture có dữ liệu cho ca mở nguồn.</td><td>Phân biệt runtime thiếu với UI assertion sai, vì hai lỗi đòi hai cách xử lý.</td></tr>
+<tr><td>Sửa entitlement cho build release</td><td>Đọc đúng build configuration. Xác định evidence nào chỉ thu được với signing thực.</td><td>Ghi quyền hoặc thiết bị cụ thể còn thiếu và để phần kiểm đó ở trạng thái chưa verify.</td></tr>
+</tbody></table></div>
+<p class="callout">Ví dụ ghi trước khi handoff: “HEAD hiện tại, package pass 2 test. Generate thành công. Mở nguồn chưa kiểm trên Simulator trong phiên này. Phiên kế đọc hướng dẫn UI và chạy đúng ca mở nguồn.” Người đọc có thể quyết định tiếp mà không phải suy từ chữ “xanh”.</p>
+<p class="callout ok">Giữ một cửa vào ổn định cho trạng thái mặc định của repo. Nếu nhóm đổi cơ chế generate hoặc test, kiểm lại cửa vào ở commit đó trên một clone không có artifacts (tệp sinh ra từ lần build hoặc generate trước). Một script đầu phiên chạy lặp được giúp phát hiện khi cấu hình chỉ còn đúng nhờ cache hay một project cũ.</p>
+<h2>🧰 Chuẩn bị</h2>
+<ul class="checklist"><li><label><input type="checkbox"> Terminal hoặc công cụ shell, Git có quyền đọc repo private, XcodeGen và Swift.</label></li><li><label><input type="checkbox"> Thư mục bắt đầu trống. Có thể chỉnh file bằng editor hoặc công cụ sửa file của phiên.</label></li></ul>
+<p>Máy tác giả dùng Xcode 26.3, XcodeGen 2.49.0. Project khai báo iOS deployment target 18.0; máy có iPhone 17 Pro Max / iOS 26.4 cho bài kiểm UI. Bài này chạy XcodeGen và SwiftPM trên macOS, không mở Xcode hay Simulator.</p>
+<h2>🛠 Thực hành</h2>
+<ol class="steps">
+<li><h3>Thử cửa vào trên starter</h3>
+<pre><code>git clone --branch lesson-06-starter https://github.com/giauhuynhfreec/harness-engineering-ios-lab.git notes-lab
+cd notes-lab
+git status --short
+./init.sh
+printf 'exit=%s\n' "$?"</code></pre>
+<p class="expect">Working tree sạch. <code>AGENTS.md</code> và <code>session-handoff.md</code> vẫn trỏ tới <code>./init.sh</code>. Starter cố ý thiếu file để bạn kiểm lệnh thật trước khi tin bản ghi cũ. Máy tác giả nhận “No such file or directory” và exit 127 trước khi generate hay chạy test. Ghi lỗi trước khi tạo file. Ở lượt mô phỏng phía dưới, chính script sẽ dùng 127 để báo thiếu một công cụ cụ thể.</p>
+</li>
+<li><h3>Tạo preflight và tài liệu readiness</h3>
+<p class="callout">Tạo <code>init.sh</code> ở root checkout bằng editor hoặc công cụ sửa file. Dùng khung dưới. Mỗi nhánh lỗi phải in đúng mốc và trả exit khác 0 trước khi in READY. Thư mục cache nằm trong checkout, được bỏ qua bởi Git. Cờ <code>--disable-sandbox</code> dành cho lệnh SwiftPM trong script khi chạy từ agent. Nếu chạy SwiftPM trực tiếp trong Terminal thường, dùng <code>swift test --package-path NotesCore</code>.</p>
+<pre><code>#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+
+generator="${NOTES_LAB_XCODEGEN:-xcodegen}"
+swift_tool="${NOTES_LAB_SWIFT:-swift}"
+
+for tool in "$generator" "$swift_tool"; do
+  if ! command -v "$tool" &gt;/dev/null 2&gt;&amp;1; then
+    printf '[preflight] BLOCKED: thiếu tool %s\n' "$tool" &gt;&amp;2
+    exit 127
+  fi
+done
+printf '%s\n' '[preflight] 1/2 Sinh project'
+if ! "$generator" generate; then
+  printf '%s\n' '[preflight] BLOCKED: XcodeGen thất bại' &gt;&amp;2
+  exit 1
+fi
+printf '%s\n' '[preflight] 2/2 Kiểm package baseline'
+if ! CLANG_MODULE_CACHE_PATH="$PWD/.build/clang-cache" "$swift_tool" test \
+  --package-path NotesCore --disable-sandbox --cache-path "$PWD/.build/swift-cache"; then
+  printf '%s\n' '[preflight] BLOCKED: package baseline thất bại' &gt;&amp;2
+  exit 1
+fi
+printf '%s\n' '[preflight] READY: package baseline đã kiểm'</code></pre>
+<p>Lưu file rồi chạy:</p>
+<pre><code>chmod +x init.sh</code></pre>
+<h4>Chỉ đường cho ca sau</h4>
+<p>Tạo <code>docs/startup-readiness.md</code> theo khung dưới. Điền nguồn trạng thái và lệnh kiểm dựa trên file có sẵn trong checkout. Người làm handoff về sau chỉ phải cập nhật trạng thái ở nguồn được trỏ tới.</p>
+<pre><code># Điều kiện bắt đầu một phiên Notes Lab
+
+## Chạy và kiểm
+- Cửa vào: [lệnh ở root]
+- READY: [hai bước đã chạy thành công]
+- BLOCKED: [evidence cần ghi và quyết định dừng]
+
+## Trạng thái và bước tiếp theo
+- Bản đồ repo: [hai file]
+- Tiến độ và việc kế: [feature list, progress và handoff]
+
+## Phạm vi
+- Đã kiểm ở mức [phạm vi của init.sh].
+- Kiểm Simulator build và UI theo [hai tài liệu tương ứng].</code></pre>
+</li>
+<li><h3>Chạy cùng cửa vào trên toolchain thật</h3>
+<pre><code>./init.sh &gt; ../preflight-ready.log 2&gt;&amp;1
+printf 'exit=%s\n' "$?"
+cat ../preflight-ready.log</code></pre>
+<p class="expect">Hai mốc Sinh project và Kiểm package baseline xuất hiện theo thứ tự. Máy tác giả thấy “Test run with 2 tests in 0 suites passed” rồi “READY: package baseline đã kiểm”, exit 0. Log có thể in “Executed 0 tests” ở phần tổng kết XCTest trước đó. Lấy số test ở phần Swift Testing.</p>
+</li>
+<li><h3>Đo hai nhánh BLOCKED</h3>
+<p>Hai biến sau chỉ áp dụng cho từng lệnh. Giữ nguyên PATH, package và công cụ cài trên máy. Lệnh <code>false</code> đóng vai SwiftPM trả lỗi để thử luồng feedback. Nó không chạy suite test. Chạy hai lượt riêng, chụp mỗi exit code ngay sau lệnh.</p>
+<pre><code>NOTES_LAB_XCODEGEN=notes-lab-missing-generator ./init.sh &gt; ../preflight-missing.log 2&gt;&amp;1
+printf 'exit=%s\n' "$?"
+cat ../preflight-missing.log</code></pre>
+<p class="expect">Máy tác giả nhận “BLOCKED: thiếu tool notes-lab-missing-generator”, exit 127. Log dừng trước mốc 1/2.</p>
+<pre><code>NOTES_LAB_SWIFT=false ./init.sh &gt; ../preflight-baseline.log 2&gt;&amp;1
+printf 'exit=%s\n' "$?"
+cat ../preflight-baseline.log</code></pre>
+<p class="expect">Máy tác giả thấy project đã generate, mốc 2/2 rồi “BLOCKED: package baseline thất bại”, exit 1. READY vắng mặt. Lỗi SwiftPM thật sẽ có thêm diagnostic từ SwiftPM trong log.</p>
+</li>
+<li><h3>Đối chiếu trạng thái trước và sau</h3>
+<pre><code>git diff --exit-code HEAD -- NotesLab NotesCore project.yml NotesLabUITests
+git status --short</code></pre>
+<p class="expect">Diff sản phẩm rỗng. Status chỉ hiện hai file harness mới; Git có thể gộp đường dẫn untracked. Kết quả preflight ở thư mục cha để checkout dễ kiểm.</p>
+<h4>Ghi evidence theo lượt</h4>
+<p>Điền bốn hàng bên dưới bằng output thật. Bước xa nhất đã tới cho thấy feedback có chỉ đúng vị trí cần tiếp tục hay không. Ghi “chưa chạy” nếu log không có dấu hiệu bước đó bắt đầu. So phạm vi của READY với những lớp kiểm sẽ cần cho bước kế tiếp. Dừng sau evidence và tài liệu, giữ nguyên app và test.</p>
+<div class="table-wrap"><table><thead><tr><th>Lượt đo</th><th>Exit thật</th><th>Bước xa nhất</th><th>Dòng evidence</th></tr></thead><tbody><tr><td>Trước khi có cửa vào</td><td>…</td><td>…</td><td>…</td></tr><tr><td>Cửa vào trên toolchain thật</td><td>…</td><td>…</td><td>…</td></tr><tr><td>Mô phỏng thiếu XcodeGen</td><td>…</td><td>…</td><td>…</td></tr><tr><td>Mô phỏng package trả lỗi</td><td>…</td><td>…</td><td>…</td></tr></tbody></table></div>
+</li></ol>
+<h2>✅ Tiêu chí đạt</h2>
+<div class="callout ok">Đủ bốn lượt, mỗi lượt có lệnh, exit code và evidence. Lượt mặc định generate project và chạy hai package test; cả hai lượt mô phỏng đều kết thúc trước READY. Tài liệu chỉ đường cho phiên mới kiểm, đọc trạng thái và chọn bước. Diff phần sản phẩm rỗng. Ghi phạm vi package trong kết quả.</div>
+<h2>🧯 Lỗi hay gặp</h2>
+<div class="table-wrap"><table><thead><tr><th>Triệu chứng</th><th>Cách kiểm tiếp</th></tr></thead><tbody>
+<tr><td>Permission denied khi gọi script vừa viết</td><td>Kiểm file đã lưu ở root checkout và đã chạy chmod ở bước 2.</td></tr>
+<tr><td>Exit 127 cả trước và sau</td><td>Dùng dòng đầu log để phân biệt đường dẫn script vắng với công cụ thiếu.</td></tr>
+<tr><td>Project generated còn tồn tại sau lượt BLOCKED</td><td>Đếm bước đạt theo log lượt vừa chạy. File có thể còn từ lượt trước.</td></tr>
+<tr><td>Package đỏ trước assertion</td><td>Đọc diagnostic đầu và ghi rõ compile, test runner hay assertion. Tái kiểm cùng điều kiện trước khi sửa feature.</td></tr>
+</tbody></table></div>
+<h2>🧠 Tự kiểm tra <span class="quiz-score"></span></h2>
+<div class="quiz" data-qid="06-q1"><p class="q">Handoff nói package xanh hôm qua. Checkout mới nên làm gì đầu tiên?</p><button class="opt">Sửa feature ngay</button><button class="opt" data-correct="true">Chạy preflight trên checkout và máy đang dùng</button><button class="opt">Cài thêm test runner</button><div class="explain">Handoff mô tả một lần đo đã qua. Preflight đo điều kiện của phiên mới.</div></div>
+<div class="quiz" data-qid="06-q2"><p class="q">XcodeGen xong, lệnh package trả 1. Evidence cần ghi gì?</p><button class="opt" data-correct="true">Generate thành công, package BLOCKED và diagnostic đầu</button><button class="opt">READY vì project xuất hiện</button><button class="opt">Test đỏ đúng hành vi ngay cả khi chưa compile</button><div class="explain">Diagnostic cho biết bước nào thất bại và test có tới được assertion hay chưa.</div></div>
+<div class="quiz" data-qid="06-q3"><p class="q">Hai package test đã xanh. Làm sao xác nhận thao tác mở nguồn đi tới đúng màn hình?</p><button class="opt">Đọc exit code thêm lần nữa</button><button class="opt">Đếm file Generated</button><button class="opt" data-correct="true">Chạy XCUITest có assertion màn hình đích</button><div class="explain">Cần evidence đi qua thao tác và route UI trên Simulator.</div></div>
+<h2>🔁 Ôn lại</h2>
+<div class="quiz" data-qid="06-r1"><p class="q">Bài 05 lưu thông tin nào để phiên sau kiểm lại được?</p><button class="opt">Chỉ tên lệnh</button><button class="opt" data-correct="true">Checkpoint, lệnh, kết quả và phạm vi</button><button class="opt">Chỉ dòng cuối “đã xong”</button><div class="explain">Evidence cần gắn lần chạy với đúng trạng thái source.</div></div>
+<div class="quiz" data-qid="06-r2"><p class="q">Bài 03 đặt chi tiết cách build ở đâu?</p><button class="opt" data-correct="true">Tài liệu gần code, có đường dẫn từ bản đồ</button><button class="opt">Chỉ hội thoại của phiên trước</button><button class="opt">Nhân bản vào mọi thư mục</button><div class="explain">Phiên mới có một đường ngắn để tới thông tin cập nhật.</div></div>
+<h2>📝 Nhớ 3 ý</h2>
+<ol class="recap"><li>Initializer dựng môi trường, lệnh kiểm và checkpoint cho các phiên triển khai dùng lại.</li><li>Preflight báo điều kiện hiện tại trước khi sửa feature, với phạm vi và nhánh lỗi rõ.</li><li>Phiên mới cần biết chạy bằng gì, kiểm ra sao, tiến độ ở đâu và bước nào đến lượt.</li></ol>
+<h2>🏋️ Bài tập mở rộng</h2>
+<p>Viết checklist cho một task sửa navigation trong app iOS thật của bạn. Xong khi mỗi điều kiện có cách kiểm và một output quan sát được. Chỉ mở lời giải mẫu sau khi tự hoàn tất bài thực hành.</p>
+<details class="hint"><summary>💡 Gợi ý</summary><p>Ghi rõ kiểm package, build Simulator và kiểm navigation tạo ba loại evidence nào.</p></details>
+<details class="exercise"><summary>🔑 Lời giải mẫu</summary><p>Lấy deployment target từ project, chọn runtime khả dụng, ghi scheme và destination của build. Dùng ca UI kiểm màn hình đích. Task record giữ kết quả từng lớp theo checkpoint. Tag <code>lesson-06-solution</code> lưu một mẫu init.sh và startup-readiness.md cho Notes Lab.</p></details>
+<h2>📚 Nguồn</h2><ul><li><a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-06-why-initialization-needs-its-own-phase/">L06 · Make the Agent Initialize Before Every Work Session</a></li><li><a href="https://www.anthropic.com/research/effective-harnesses-for-long-running-agents">Anthropic · Effective harnesses for long-running agents</a></li></ul>
+</main><footer class="page-foot"><nav class="lesson-nav"><a href="05-ban-giao-qua-hai-phien.html">← Bài 05</a><span class="lesson-actions"><button class="btn copy-results" type="button">📋 Copy kết quả bài này</button><button class="complete-btn" type="button">Đánh dấu hoàn thành bài</button></span><a href="07-gioi-han-pham-vi.html">Bài 07 →</a></nav></footer><script src="../assets/js/course.js"></script></body></html>

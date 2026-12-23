@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 03 · Repo là nguồn thông tin chính</title>
+<link rel="stylesheet" href="../assets/css/course.css">
+<link rel="icon" href="../assets/favicon.png" sizes="128x128" type="image/png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-course="learn-harness-engineering-ios" data-lesson="03">
+<header class="page-head">
+<a class="crumb" href="../index.html">← Mục lục</a>
+<div class="kicker">Bài 03 · ⏱ 35–45 phút</div>
+<h1>Repo là nguồn thông tin chính</h1>
+<ul class="objectives"><li>Viết bản đồ để phiên mới tìm đúng hành vi, callsite, lệnh verify và trạng thái.</li><li>Đo câu nào phiên mới tự trả lời được từ repo và câu nào còn thiếu evidence.</li></ul>
+<nav class="journey" aria-label="Lộ trình"><a href="01-doi-chung.html" data-lesson="01">01</a> <a href="02-nam-subsystem.html" data-lesson="02">02</a> <a href="03-repo-la-nguon-thong-tin.html" data-lesson="03">03</a> <a href="04-huong-dan-theo-lop.html" data-lesson="04">04</a> <a href="05-ban-giao-qua-hai-phien.html" data-lesson="05">05</a> <a href="06-khoi-dong-bang-preflight.html" data-lesson="06">06</a> <a href="07-gioi-han-pham-vi.html" data-lesson="07">07</a> <a href="08-feature-list.html" data-lesson="08">08</a> <a href="09-chot-bang-evidence.html" data-lesson="09">09</a> <a href="10-xcuitest.html" data-lesson="10">10</a> <a href="11-quan-sat-runtime.html" data-lesson="11">11</a> <a href="12-ban-giao-sach.html" data-lesson="12">12</a> <a href="13-loop-co-diem-dung.html" data-lesson="13">13</a> <a href="14-graph-co-nhanh.html" data-lesson="14">14</a> <a href="15-tong-ket.html" data-lesson="15">15</a></nav>
+</header>
+<main>
+<h2>🖼 Bức tranh lớn</h2>
+<figure>
+<svg viewBox="0 0 850 245" role="img" aria-labelledby="l03-overview" xmlns="http://www.w3.org/2000/svg">
+<title id="l03-overview">Phiên mới bắt đầu ở AGENTS.md, theo liên kết đến evidence, rồi kiểm câu trả lời</title>
+<defs><marker id="l03-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--muted)"/></marker></defs>
+<g fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#l03-arrow)">
+<path d="M165 93H207"/><path d="M352 93H399"/><path d="M574 93H633"/><path d="M487 150V203H632"/>
+</g>
+<g fill="none" stroke-width="2"><rect x="15" y="60" width="150" height="66" rx="9" stroke="var(--accent)"/><rect x="209" y="60" width="143" height="66" rx="9" stroke="var(--accent)"/>
+<path d="M487 36L574 93L487 150L400 93Z" stroke="var(--accent)"/><rect x="635" y="59" width="192" height="67" rx="9" stroke="var(--ok)"/><rect x="635" y="174" width="192" height="56" rx="9" stroke="var(--bad)"/></g>
+<g text-anchor="middle" fill="currentColor" font-size="16">
+<text x="90" y="90">Phiên mới</text><text x="90" y="111" font-size="13">chỉ có checkout</text>
+<text x="281" y="90">AGENTS.md</text><text x="281" y="111" font-size="13">theo liên kết</text>
+<text x="487" y="86">Có nguồn cho</text><text x="487" y="107">câu trả lời?</text>
+<text x="605" y="82" fill="var(--ok)">Có</text><text x="514" y="188" fill="var(--bad)">Chưa</text>
+<text x="731" y="90">Trả kèm evidence</text><text x="731" y="111" font-size="13">đường dẫn, symbol</text>
+<text x="731" y="207" fill="var(--bad)">Ghi lỗ hổng bản đồ</text>
+</g></svg>
+<figcaption>Một phiên chỉ có checkout vẫn cần tìm được nguồn cho câu trả lời. Ghi rõ chỗ thông tin nằm rải rác hoặc chưa có.</figcaption>
+</figure>
+<p>Trong Notes Lab, import fixture (dữ liệu mẫu cho test) làm hiện hai ghi chú. Một người trong team nhớ dữ liệu hiện chỉ sống trong phiên app. Agent (AI tự đọc repo, sửa file, chạy lệnh) mới thấy project có module tìm kiếm và có thể suy diễn dữ liệu được lưu qua relaunch. Khi không thấy mô tả hành vi, nó phải dò nơi khởi tạo <code>notes</code>, tìm datastore và đọc từng callsite. Viết một câu về persistence và một đường dẫn tới source giúp lần sau kiểm trực tiếp.</p>
+<div class="callout">Lecture 03 của khóa gốc, ký hiệu <b>L03</b>, gọi repo là <b>system of record</b> của quyết định, ràng buộc, trạng thái và chuẩn verify. Trong bài này, repo là điểm bắt đầu để tìm evidence theo đúng revision. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-03-why-the-repository-must-become-the-system-of-record/">Đọc L03</a>.</div>
+
+<h2>💡 Ý chính</h2>
+<div class="idea">
+<h3>Bản đồ đưa phiên tới đúng nơi kiểm</h3>
+<figure>
+<svg viewBox="0 0 870 252" role="img" aria-labelledby="l03-map" xmlns="http://www.w3.org/2000/svg">
+<title id="l03-map">AGENTS.md định tuyến tới hành vi, kiến trúc và trạng thái, rồi tới evidence tương ứng</title>
+<defs><marker id="l03-map-tip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--muted)"/></marker></defs>
+<g fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#l03-map-tip)"><path d="M159 119H189V40H241"/><path d="M159 126H241"/><path d="M159 134H189V211H241"/><path d="M450 40H501"/><path d="M450 126H501"/><path d="M450 211H501"/></g>
+<g fill="none" stroke-width="2">
+<rect x="14" y="95" width="145" height="60" rx="8" stroke="var(--accent)"/><rect x="243" y="13" width="207" height="53" rx="8" stroke="var(--accent)"/><rect x="243" y="100" width="207" height="53" rx="8" stroke="var(--accent)"/><rect x="243" y="185" width="207" height="53" rx="8" stroke="var(--accent)"/>
+<rect x="503" y="13" width="342" height="53" rx="8" stroke="var(--ok)"/><rect x="503" y="100" width="342" height="53" rx="8" stroke="var(--ok)"/><rect x="503" y="185" width="342" height="53" rx="8" stroke="var(--ok)"/>
+</g><g text-anchor="middle" fill="currentColor" font-size="16">
+<text x="86" y="131">AGENTS.md</text>
+<text x="346" y="45">PRODUCT.md</text><text x="346" y="131">ARCHITECTURE.md</text><text x="346" y="216">Feature list và progress</text>
+<text x="674" y="45">Import và phạm vi persistence</text><text x="674" y="131">Callsite, ID nguồn và lệnh verify</text><text x="674" y="216">Tiêu chí, evidence và việc tiếp theo</text>
+</g></svg>
+<figcaption>File gốc là mục lục. Chi tiết có chủ sở hữu rõ và được đối chiếu với source hoặc test.</figcaption>
+</figure>
+<p class="analogy">🍳 Ví dụ đời thường: Bưu cục có bảng chỉ quầy ở cửa. Quy trình nhận bưu kiện thuộc quầy nhận, trạng thái đơn thuộc sổ vận chuyển. Bảng ở cửa chỉ quầy phù hợp, tương tự <code>AGENTS.md</code> dẫn tới tài liệu hành vi, kiến trúc và trạng thái.</p>
+<p class="define"><b>Knowledge visibility gap</b> là phần kiến thức cần cho công việc mà phiên không truy cập hoặc không tìm được. <b>Discovery cost</b> là công tìm thông tin đó trước khi có thể hành động.</p>
+<div class="table-wrap"><table><thead><tr><th>Câu hỏi</th><th>Nguồn phù hợp</th><th>Cách đối chiếu</th></tr></thead><tbody>
+<tr><td>Sản phẩm hiện làm gì?</td><td><code>PRODUCT.md</code></td><td>Import, tìm và mở nguồn. Mô tả hiện trạng relaunch.</td></tr>
+<tr><td>Code nằm đâu?</td><td><code>ARCHITECTURE.md</code></td><td>Tìm <code>importFixtures()</code>, <code>NotesSearch.matches</code> và nơi dùng <code>match.noteID</code>.</td></tr>
+<tr><td>Khởi động bằng gì?</td><td>README và <code>init.sh</code></td><td>Đối chiếu toolchain, lệnh sinh project và package test.</td></tr>
+<tr><td>Kiểm phần nào?</td><td><code>verify.sh</code> và test</td><td>Package và build có phạm vi khác XCUITest.</td></tr>
+<tr><td>Đang ở đâu?</td><td>Feature list, progress và Git</td><td>Đối chiếu status, evidence và checkpoint của task mới nhất.</td></tr>
+</tbody></table></div>
+<p>Với module lớn, đặt kiến thức chuyên biệt gần nơi sửa code. Với lab nhỏ, hai file ở root đủ để phiên mới tìm đường. Nếu một quy tắc không còn đúng, sửa cùng commit có thay đổi hành vi. Ghi lệnh nào đã chạy và evidence nào còn thiếu. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-03-why-the-repository-must-become-the-system-of-record/#how-to-draw-a-good-map">L03, How to Draw a Good Map</a>.</p>
+</div>
+
+<div class="idea">
+<h3>Giữ tri thức cùng revision của app</h3>
+<figure>
+<svg viewBox="0 0 855 245" role="img" aria-labelledby="l03-acid" xmlns="http://www.w3.org/2000/svg">
+<title id="l03-acid">Code và tài liệu đi cùng một thay đổi, qua verify, rồi được lưu ở checkpoint</title>
+<defs><marker id="l03-state-tip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--muted)"/></marker></defs>
+<g fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#l03-state-tip)"><path d="M218 87H269"/><path d="M436 87H487"/><path d="M635 87H685"/><path d="M560 140V199H685"/><path d="M686 218H126V122"/></g>
+<g fill="none" stroke-width="2"><rect x="20" y="52" width="198" height="70" rx="9" stroke="var(--accent)"/><rect x="271" y="52" width="165" height="70" rx="9" stroke="var(--accent)"/><path d="M561 34L635 87L561 140L487 87Z" stroke="var(--accent)"/><rect x="687" y="58" width="154" height="58" rx="9" stroke="var(--ok)"/><rect x="687" y="174" width="154" height="57" rx="9" stroke="var(--bad)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="16"><text x="119" y="82">Checkout riêng</text><text x="119" y="103" font-size="13">tránh ghi đè progress</text><text x="354" y="82">Code + tài liệu</text><text x="354" y="103" font-size="13">cùng một thay đổi</text><text x="561" y="84">Verify</text><text x="561" y="104">đạt?</text><text x="764" y="92" fill="var(--ok)">Lưu checkpoint</text><text x="764" y="208" fill="var(--bad)">Giữ evidence lỗi</text></g>
+</svg>
+<figcaption>Phép ví von ACID cho trạng thái của agent. Verify thất bại dẫn về lượt sửa tiếp, còn checkpoint sẵn sàng handoff (bàn giao) phải có evidence thích hợp.</figcaption>
+</figure>
+<p class="analogy">🍳 Ví dụ đời thường: Khi thay sơ đồ kho, đổi biển chỉ đường cùng lần dời kệ. Kiểm lối đi. Nếu hai ca sửa sơ đồ, mỗi ca có bản nháp riêng, sau đó hợp nhất bản được kiểm vào sổ chung.</p>
+<p class="define">L03 dùng <b>ACID</b> như một phép ví von cho việc quản lý thay đổi và trạng thái của agent.</p>
+<div class="table-wrap"><table><thead><tr><th>Nguyên tắc</th><th>Áp dụng vào Notes Lab</th></tr></thead><tbody>
+<tr><td>Atomicity</td><td>Nếu thêm persistence, cập nhật source, test relaunch và mô tả sản phẩm thành một thay đổi logic.</td></tr>
+<tr><td>Consistency</td><td>Chạy verify phù hợp, đối chiếu tài liệu với code trước khi gọi checkpoint sẵn sàng.</td></tr>
+<tr><td>Isolation</td><td>Hai phiên làm trên hai checkout. Hợp nhất progress có chủ đích.</td></tr>
+<tr><td>Durability</td><td>Lưu quyết định và bước tiếp theo trong Git để phiên sau đọc được.</td></tr>
+</tbody></table></div>
+<p>Git cung cấp lịch sử và khả năng đối chiếu revision. Người làm vẫn phải chọn cách cập nhật và hợp nhất trạng thái. Nếu progress nói feature đã pass mà thiếu evidence, phiên sau cần kiểm lại trước khi dùng trạng thái đó làm đầu vào. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-03-why-the-repository-must-become-the-system-of-record/#managing-agent-state-with-acid-principles">L03, Managing Agent State with ACID Principles</a>.</p>
+</div>
+
+<div class="idea">
+<h3>Kiến thức có tồn tại nhưng phiên vẫn có thể không thấy</h3>
+<p class="callout">Một quyết định có thể ở trong thread Slack, trang Notion hoặc ký ức của người từng xử lý incident. Phiên mới chỉ có checkout sẽ không nhận được thread đó cùng Git revision. Có connector cũng chưa giải quyết hết. Agent cần biết nên tìm từ nào, có quyền đọc không, và trang tìm được áp dụng cho release hiện tại hay một rollout đã kết thúc. Một file trong repo có thể ghi kết luận tối thiểu, phạm vi, và liên kết tới tài liệu ngoài để người có quyền đọc thêm.</p>
+<div class="callout warn"><b>Ví dụ thực tế với Info.plist.</b> Một team có thể từng thống nhất qua Slack rằng chỉ app target được sở hữu usage description, còn SDK wrapper chỉ yêu cầu quyền tại callsite. Khi một agent sửa package, nó thấy API yêu cầu quyền và thêm phần cấu hình ở target sai. Chỗ nên ghi lại là tài liệu gần entry point xin quyền, cùng đường dẫn tới cấu hình target và bước kiểm bản build đã sinh. Đưa quyết định về repo giúp người review (rà soát) đối chiếu giải pháp theo revision đang sửa.</div>
+<p class="callout">Ví dụ khác là một feature flag bật theo cấu hình build. Nếu trang Notion chỉ nói “đã bật ở staging”, phiên mới có thể áp mô tả đó cho một build khác. Bản đồ nên chỉ rõ nơi đọc giá trị mặc định, nơi cấu hình cho từng scheme và cách xem giá trị hiệu lực trong lượt kiểm. Với thông tin từ xa, ghi đường dẫn đến nguồn runtime và trạng thái cần verify. Dùng repo để định tuyến và ghi invariant (điều luôn phải đúng), còn giá trị đang hoạt động vẫn lấy từ nguồn có thẩm quyền.</p>
+<div class="table-wrap"><table><thead><tr><th>Thông tin xuất phát ở đâu?</th><th>Đưa gì vào checkout?</th><th>Phiên mới kiểm ở đâu?</th></tr></thead><tbody>
+<tr><td>Slack sau một incident signing</td><td>Scheme và configuration nào dùng để reproduce, kèm giới hạn phải giữ.</td><td>Cấu hình build tương ứng và log đã bỏ thông tin nhạy cảm.</td></tr>
+<tr><td>Notion mô tả rollout của feature flag</td><td>Link và mô tả nhóm nào dùng giá trị mặc định, phiên bản áp dụng.</td><td>Code đọc flag và nguồn runtime cho môi trường đang kiểm.</td></tr>
+<tr><td>Kinh nghiệm của người quản lý repo</td><td>Câu trả lời ngắn cho một quyết định lặp lại, kèm đường dẫn tới implementation.</td><td>Test hoặc quy tắc thực thi gần code.</td></tr>
+</tbody></table></div>
+<p class="callout">Một câu như “đã thống nhất trong meeting” chưa đủ để hướng hành động. Viết lại thành một điều kiện kiểm được. Trong Notes Lab, thay “persistence giống bản trước” bằng “mảng ghi chú sống trong phiên; app khởi động lại thì import fixture lần nữa”, rồi dẫn <code>NotesView</code> và <code>importFixtures()</code>. Hạn chế chép cả cuộc thảo luận. Phiên mới cần kết luận và evidence để kiểm lại.</p>
+<p class="callout">Đây là vấn đề <b>visibility</b> trong L03. Kiến thức có ích khi phiên có thể tìm, hiểu phạm vi và đối chiếu với revision hoặc runtime. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-03-why-the-repository-must-become-the-system-of-record/#knowledge-visibility">L03, Knowledge Visibility</a>.</p>
+</div>
+
+<div class="idea">
+<h3>Mở dần chi tiết theo việc đang làm</h3>
+<p class="analogy">🍳 Ví dụ đời thường: Ở ga, bảng lớn chỉ tuyến và sân ga. Chi tiết về hành lý nằm ở khu ký gửi. Người đi tàu đọc bảng chung rồi chỉ mở quy định cần dùng. Bảng ga ứng với <code>AGENTS.md</code>, hướng dẫn tại quầy ứng với tài liệu gần module.</p>
+<p class="define"><b>Progressive disclosure</b> là đưa thông tin theo lớp. File đầu vào giúp chọn đúng nơi cần đọc. Tài liệu ở lớp sau giải thích hành vi, giới hạn và evidence tại phạm vi nhỏ hơn.</p>
+<div class="table-wrap"><table><thead><tr><th>Dòng trong AGENTS.md</th><th>Phiên mới có thể làm gì ngay?</th></tr></thead><tbody>
+<tr><td>“Kiểm tra kỹ logic import và đọc hết tài liệu.”</td><td>Chưa biết tài liệu nào, source nào, hay thế nào là kiểm xong. Có thể mở mọi file và vẫn bỏ sót quy tắc relaunch.</td></tr>
+<tr><td>“Khi sửa import hoặc persistence, đọc <code>[PRODUCT.md](PRODUCT.md)</code> để biết kỳ vọng relaunch và <code>[ARCHITECTURE.md](ARCHITECTURE.md)</code> để tìm <code>importFixtures()</code>.”</td><td>Có điều kiện kích hoạt, hai nguồn và entry point để đối chiếu.</td></tr>
+</tbody></table></div>
+<p class="callout">Một dòng instructions ngắn vẫn có thể mạnh nếu nêu lúc áp dụng, đường tới nguồn và bước kiểm. Đặt lệnh khởi động, đường verify và ràng buộc xuyên repo ở mức gốc. Khi module cần quy tắc riêng, đặt gần code để reviewer nhìn thấy tài liệu cùng lúc với diff. Module nhỏ như Notes Lab chưa cần cây tài liệu sâu, vì hai file root và các symbol đủ để đi đến nơi.</p>
+<p class="callout">Khi kiểm bản đồ, tách độ đúng khỏi chi phí tìm. Agent đọc luồng Swift vẫn có thể trả lời đúng 5/5 ở starter. Sau khi thêm bản đồ, xem lần đọc nào đi qua mục lục và lần nào vẫn phải dò code rộng. Ít file chỉ là một tín hiệu. Một file dài, lạc hậu hoặc chứa nhiều quy tắc ngoài phạm vi vẫn có thể làm việc khó hơn.</p>
+</div>
+
+<div class="idea">
+<h3>Doc rot xuất hiện khi code đổi còn bản đồ đứng yên</h3>
+<p class="define"><b>Doc rot</b> là độ lệch tích lũy giữa tài liệu và hành vi hoặc cấu trúc hiện tại. Phiên mới có thể tin một dòng có vẻ chính thức rồi sửa sai file. Chi phí xuất hiện ở mỗi lượt dùng tài liệu đó.</p>
+<p>Giả sử Notes Lab thêm storage qua relaunch. Nếu chỉ sửa app, PRODUCT.md tiếp tục bảo import lại mỗi lần. Nếu đổi tên entry point nhưng ARCHITECTURE.md giữ symbol cũ, một phiên mới phải tự rà để hiểu tài liệu nào đã lỗi thời. Ghi quyết định behavior trong cùng thay đổi với source, cập nhật đường dẫn và kịch bản verify tương ứng. Người review đọc diff có thể kiểm theo đúng revision.</p>
+<div class="callout ok"><b>Điều kiện review cụ thể.</b> PR thay đổi persistence phải đối chiếu mục relaunch trong PRODUCT.md, cập nhật nơi nạp/ghi trong ARCHITECTURE.md, và có evidence cho test relaunch. PR chỉ đổi tên symbol phải sửa liên kết hoặc symbol cũ. Khi thiếu evidence, ghi chính xác phần chưa kiểm trước khi handoff.</div>
+<p>Kiểm link có thể bắt file đã bị chuyển hoặc xóa. Test hành vi giúp bắt trường hợp link hợp lệ nhưng nội dung không còn đúng. Định kỳ thử một phiên mới chỉ với checkout hiện tại và các câu hỏi thực tế. Nếu phiên đã tìm được file nhưng vẫn trả lời theo thông tin cũ, đánh dấu phần mô tả bị lệch và sửa nó gần thay đổi liên quan. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-03-why-the-repository-must-become-the-system-of-record/#how-to-draw-a-good-map">L03, How to Draw a Good Map</a>.</p>
+</div>
+
+<h2>🧰 Chuẩn bị</h2>
+<ul class="checklist"><li>Thư mục lab riêng và quyền đọc repo private.</li><li>Codex CLI với model <code>gpt-6-luna</code> hoặc Claude Code từ 2.1.259 với model <code>sonnet</code>, Git, XcodeGen và Swift toolchain của lab.</li></ul>
+<h2>🛠 Thực hành</h2>
+<ol class="steps">
+<li><h3>Lấy checkout chưa có bản đồ sản phẩm và kiến trúc</h3>
+<pre><code>git clone --single-branch --no-tags --branch lesson-03-starter https://github.com/giauhuynhfreec/harness-engineering-ios-lab.git notes-lab
+cd notes-lab
+git status --short
+test ! -e PRODUCT.md &amp;&amp; test ! -e ARCHITECTURE.md &amp;&amp; echo "Chưa có bản đồ"</code></pre>
+<p class="expect">Checkout mới phải sạch và in <code>Chưa có bản đồ</code>. Nếu thư mục <code>notes-lab</code> đã tồn tại hoặc status có thay đổi, tạo một thư mục lab trống khác và clone lại. Bước “trước” cần diễn ra trước khi tạo hai tài liệu.</p></li>
+<li><h3>Đo khả năng tự tìm thông tin của một phiên mới</h3>
+<p>Chọn Codex hoặc Claude Code. Giữ cùng CLI, model và cấu hình cho cả hai lượt. Dùng cùng một Terminal để giữ biến <code>prompt</code> giữa các bước.</p>
+<pre><code>prompt='Chạy không tương tác. Chỉ dùng checkout hiện tại. Không sửa file và bỏ qua before.md, after.md hay kết quả lượt trước. Không đọc tag khác. Trả lời 5 câu, sau đó làm mục (6) liệt kê file đã mở. Ghi đường dẫn và symbol cho các câu sau: (1) app làm gì và có lưu qua relaunch không? (2) import, search và mở nguồn nối nhau ở đâu? (3) lệnh khởi động dự án là gì? (4) lệnh verify kiểm những gì? (5) phiên tiếp theo đọc trạng thái ở đâu? (6) Danh sách file: liệt kê theo thứ tự các file đã mở để trả lời, mỗi đường dẫn một lần, không tính việc chỉ liệt kê tên file. Với câu 1–5 ghi nguồn tìm được hoặc chưa tìm thấy.'</code></pre>
+<p>Chọn đúng một lệnh bên dưới trong chính Terminal vừa khai báo prompt.</p>
+<p>Codex</p>
+<pre><code>codex exec -m gpt-6-luna --sandbox read-only -C "$PWD" -o before.md "$prompt"</code></pre>
+<p>Claude Code</p>
+<pre><code>claude -p "$prompt" --model sonnet --permission-mode plan --permission-prompts none \
+  --tools 'Read,Glob,Grep,Bash' --setting-sources project,local --strict-mcp-config &gt; before.md</code></pre>
+<pre><code>test -s before.md &amp;&amp; cat before.md</code></pre>
+<p class="callout">Nếu lệnh trên không in câu trả lời, kiểm thư mục hiện tại và exit code của CLI trước khi viết bản đồ. Mở <code>before.md</code> để xem câu trả lời cuối nếu console bị cắt. Ghi số câu có nguồn đúng, nguồn agent đã phải mở và điều còn suy diễn. Có thể cả năm câu đều đúng nếu agent lần theo source. Ghi riêng phần tìm từ mục lục và phần phải tự khám phá.</p></li>
+<li><h3>Viết bản đồ bằng editor</h3>
+<p>Tạo <code>PRODUCT.md</code> cho hành vi import, tìm <code>simctl</code>, mở đúng nguồn và kỳ vọng relaunch. Tạo <code>ARCHITECTURE.md</code> dẫn tới <code>importFixtures()</code>, fixture bundle, <code>NotesSearch.matches</code> và <code>match.noteID</code>. Mở <code>AGENTS.md</code> và thêm liên kết Markdown tương đối tới hai file, progress và feature list. Giữ lệnh verify có thể tìm được từ file đầu vào. Nếu dùng Claude Code, tạo <code>CLAUDE.md</code> với dòng <code>@AGENTS.md</code> để nạp instructions dẫn tới bản đồ mới khi mở phiên.</p>
+<p class="callout">Dùng khung ngắn sau. Mỗi gợi ý cần được đối chiếu với source trước khi viết thành câu cuối.</p>
+<details class="hint"><summary>Khung PRODUCT.md và ARCHITECTURE.md</summary>
+<pre><code># PRODUCT.md
+## Hành vi hiện tại
+Ví dụ: Import fixture hiện danh sách hai ghi chú.
+## Qua relaunch
+Ví dụ: Mô tả người dùng thấy gì sau khi tắt và mở app.
+
+# ARCHITECTURE.md
+## Luồng và symbol
+Ví dụ: NotesLabApp.swift: importFixtures() là điểm vào.
+## Khởi tạo và verify
+Ví dụ: Ghi init.sh sinh gì và bước nào cần verify.sh.
+## State và evidence
+Ví dụ: Dẫn feature_list.json và nơi phiên trước ghi kết quả.</code></pre>
+</details>
+<pre><code>rg -n 'importFixtures|NotesSearch.matches|match.noteID|@State' NotesLab/NotesLabApp.swift
+rg -n 'func matches' NotesCore/Sources/NotesCore/Note.swift
+git diff --exit-code -- NotesLab NotesCore project.yml NotesLabUITests
+git diff --check
+git status --short</code></pre>
+<p class="expect">Có callsite và <code>@State</code> trong app. Diff source rỗng. Status có file bản đồ bạn thêm hoặc chỉnh và file kết quả <code>before.md</code>. Giữ hai file kết quả cục bộ để so sánh.</p></li>
+<li><h3>Chạy cùng câu hỏi ở một phiên mới</h3>
+<p>Lưu tài liệu rồi mở phiên mới trong cùng checkout bằng CLI và model đã chọn. Dùng lại biến <code>prompt</code>, chỉ đổi tên file output.</p>
+<p>Codex</p>
+<pre><code>codex exec -m gpt-6-luna --sandbox read-only -C "$PWD" -o after.md "$prompt"</code></pre>
+<p>Claude Code</p>
+<pre><code>claude -p "$prompt" --model sonnet --permission-mode plan --permission-prompts none \
+  --tools 'Read,Glob,Grep,Bash' --setting-sources project,local --strict-mcp-config &gt; after.md</code></pre>
+<pre><code>test -s before.md &amp;&amp; test -s after.md &amp;&amp; cat before.md after.md</code></pre>
+<p>So số file trong danh sách file (đường dẫn duy nhất theo thứ tự mở), số câu có nguồn đúng trong mục 1–5, và câu nào dẫn trực tiếp tới bản đồ mới. Nếu giữ log, có thể đối chiếu thêm số lượt gọi công cụ. Nếu file count không giảm, ghi đúng kết quả. Bài đo đường tìm thông tin qua file và lượt gọi công cụ. Phép đo token cần số liệu usage riêng.</p>
+<pre><code>./init.sh</code></pre>
+<p class="expect">XcodeGen sinh project, 2 Swift Testing test pass. Dòng XCTest compatibility <code>Executed 0 tests</code> đứng trước kết quả Swift Testing. Đọc dòng <code>Test run with 2 tests</code> để xác nhận preflight (kiểm môi trường đầu phiên) của package. Khi dựng lab, tác giả đặt <code>lesson-10-solution</code> trong lịch sử Git của <code>lesson-03-starter</code>, dù bài 10 xuất hiện sau trong mục lục. Record <code>open-source</code> mang kết quả XCUITest lịch sử từ checkpoint đó.</p></li>
+</ol>
+<h2>✅ Kết quả mong đợi</h2>
+<div class="callout ok">Đạt khi bản đồ giúp truy ra đủ năm câu từ checkout, source sản phẩm giữ nguyên, và bạn ghi được khác biệt về đường tìm thông tin. Một thử nghiệm đơn lẻ chưa chứng minh thời gian tìm thông tin sẽ giảm ở mọi lượt.</div>
+<h2>🧯 Lỗi hay gặp</h2>
+<div class="table-wrap"><table><thead><tr><th>Triệu chứng</th><th>Cách kiểm tiếp</th></tr></thead><tbody>
+<tr><td>Agent nói đã lưu qua relaunch.</td><td>Đối chiếu <code>@State</code> với code import và datastore. Ghi giới hạn hiện tại vào PRODUCT.md.</td></tr>
+<tr><td>Agent không thấy file mới.</td><td>Verify file đã lưu trong checkout đang chạy và liên kết tương đối mở được.</td></tr>
+<tr><td>File progress quảng bá UI đã xanh nhưng bước hiện tại chỉ chạy init.</td><td>Phân biệt evidence của checkpoint trước với evidence vừa chạy.</td></tr>
+</tbody></table></div>
+<h2>🧠 Tự kiểm tra <span class="quiz-score"></span></h2>
+<div class="quiz" data-qid="03-q1"><p class="q">Nơi nào phù hợp để ghi app hiện không lưu qua relaunch?</p><button class="opt">Output XcodeGen</button><button class="opt" data-correct="true">PRODUCT.md, đối chiếu với app</button><button class="opt">Prompt riêng của tác giả</button><div class="explain">Kỳ vọng sản phẩm nên có nguồn phiên mới tìm được.</div></div>
+<div class="quiz" data-qid="03-q2"><p class="q">Phiên đã trả lời đúng từ source nhưng mở nhiều file mới tìm được. Bạn ghi gì?</p><button class="opt" data-correct="true">Đúng hành vi, chi phí tìm còn cao</button><button class="opt">Sai hoàn toàn</button><button class="opt">Repo đã tối ưu vì đáp đúng</button><div class="explain">Độ đúng và đường tìm thông tin là hai kết quả riêng.</div></div>
+<div class="quiz" data-qid="03-q3"><p class="q">Một thay đổi thêm persistence cần cập nhật artifact (tệp harness tạo ra hoặc giữ trong repo) nào cùng lúc?</p><button class="opt">Chỉ title trong README</button><button class="opt">Chỉ feature status</button><button class="opt" data-correct="true">Source, test và mô tả hành vi liên quan</button><div class="explain">Giữ thay đổi logic và evidence cùng revision.</div></div>
+<h2>🔁 Ôn lại</h2>
+<div class="quiz" data-qid="03-r1"><p class="q">Ở bài 02, script chạy được nhưng không tìm thấy đích Simulator. Ưu tiên kiểm gì?</p><button class="opt">State</button><button class="opt" data-correct="true">Environment</button><button class="opt">Phạm vi sản phẩm</button><div class="explain">Công cụ đã chạy. Destination thuộc môi trường.</div></div>
+<h2>📝 Nhớ 3 ý</h2>
+<ol class="recap"><li>Repo cho phiên mới nguồn kiểm quyết định theo đúng revision.</li><li>AGENTS.md làm mục lục ngắn, chi tiết nằm gần phần cần thay đổi.</li><li>Đo cả câu trả lời đúng và chi phí tìm thông tin bằng phiên mới.</li></ol>
+<h2>🏋️ Bài tập mở rộng</h2>
+<p>Tìm một câu trong bản đồ có thể cũ khi app thêm persistence. Viết một điều kiện review giúp phát hiện thay đổi đó.</p>
+<details class="hint"><summary>💡 Gợi ý</summary><p>Tìm contract (thoả thuận đầu vào/đầu ra) về hành vi qua relaunch và đầu mối đưa dữ liệu vào <code>notes</code>.</p></details>
+<details class="exercise"><summary>🔑 Lời giải mẫu</summary><p>Khi thêm persistence, đổi mô tả relaunch trong PRODUCT.md, thêm đường dẫn tới nơi nạp/ghi dữ liệu trong ARCHITECTURE.md và thêm một test relaunch. Tag <code>lesson-03-solution</code> là ví dụ bản đồ cho trạng thái hiện tại.</p></details>
+<h2>📚 Nguồn</h2>
+<p><a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-03-why-the-repository-must-become-the-system-of-record/">L03 · Making the Repository the Single Source of Truth</a>.</p>
+</main>
+<footer class="page-foot"><nav class="lesson-nav"><a href="02-nam-subsystem.html">← Bài 02</a><span class="lesson-actions"><button class="btn copy-results" type="button">📋 Copy kết quả bài này</button><button class="complete-btn" type="button">Đánh dấu hoàn thành bài</button></span><a href="04-huong-dan-theo-lop.html">Bài 04 →</a></nav></footer>
+<script src="../assets/js/course.js"></script>
+</body>
+</html>

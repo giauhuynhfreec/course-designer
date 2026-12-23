@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab tự chọn · Loop với XCUITest thật</title>
+<link rel="stylesheet" href="../assets/css/course.css"><link rel="icon" href="../assets/favicon.png" sizes="128x128" type="image/png"><link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+</head><body>
+<header class="page-head"><a class="crumb" href="../index.html">← Mục lục</a><div class="kicker">Lab tự chọn · Sau bài 14</div><h1>Điều phối một lần sửa bằng XCUITest thật</h1>
+<p>Thay evaluator fixture của bài 13–14 bằng một ca mở nguồn trên Simulator. Maker nhận đúng assertion đỏ. Bộ điều phối chạy lại test và giữ bằng chứng.</p></header>
+<main>
+<figure><svg viewBox="0 0 830 227" role="img" aria-label="Kiểm đúng ca, rồi accept, sửa trong budget hoặc dừng" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="edge" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--muted)"/></marker></defs>
+<g fill="none" stroke-width="2"><rect x="18" y="37" width="192" height="50" rx="8" stroke="var(--accent)"/><path d="M403 10L499 62L403 114L307 62Z" stroke="var(--accent)"/><rect x="593" y="37" width="211" height="50" rx="8" stroke="var(--ok)"/><rect x="593" y="143" width="211" height="55" rx="8" stroke="var(--bad)"/><rect x="18" y="143" width="205" height="55" rx="8" stroke="var(--accent)"/>
+<g stroke="var(--muted)" marker-end="url(#edge)"><path d="M210 62H303"/><path d="M499 62H589"/><path d="M403 114V170H589"/><path d="M403 170H227"/><path d="M114 143V91"/></g></g>
+<g fill="currentColor" text-anchor="middle" font-size="15"><text x="114" y="68">Chạy XCUITest</text><text x="403" y="59">Verdict của</text><text x="403" y="79">ca đích?</text><text x="699" y="68">Passed → ACCEPT</text><text x="699" y="166">BLOCKED hoặc</text><text x="699" y="185">STOP_BUDGET</text><text x="120" y="176">Sửa nếu còn budget</text><text x="308" y="155">Đúng assertion đỏ</text></g>
+</svg><figcaption>Chỉ assertion của đúng test ID cho phép gọi maker. Lỗi build, timeout hoặc thiếu bundle dừng ở <code>BLOCKED</code>.</figcaption></figure>
+
+<h2>Chuẩn bị một clone dùng riêng</h2>
+<p>Cần Git, Python 3, quyền đọc repo lab, Xcode/XcodeGen, một Simulator khả dụng và CLI đã đăng nhập của maker bạn chọn: <code>codex</code> hoặc <code>claude</code> từ phiên bản 2.1.259. Dùng đúng một UUID cho cả lượt đỏ và xanh. Chạy từ thư mục khóa học, ghi lại đường dẫn <code>evidence=</code> được in ra. <a href="run-open-source-loop.py" download>Tải script điều phối</a>.</p>
+<pre><code>COURSE="$PWD"
+LAB="$(mktemp -d /tmp/notes-live-lab.XXXXXX)"
+git clone --single-branch --branch lesson-10-solution \
+  https://github.com/giauhuynhfreec/harness-engineering-ios-lab.git "$LAB/notes-live"
+git -C "$LAB/notes-live" rev-parse --short HEAD
+xcrun simctl list devices available</code></pre>
+<p>Mở <code>NotesLab/NotesLabApp.swift</code> trong clone vừa tạo. Tại nút <code>Mở nguồn</code>, đổi <code>detail(note)</code> thành <code>detail(notes.first(where: { $0.id != note.id }) ?? note)</code>. Đây là cách dựng lại regression của bài 10 trên nhánh đã có UI test. Để diff thay đổi một file app, giữ vị trí test và fixture nguyên vẹn.</p>
+<pre><code>read -r "SIM_ID?UUID Simulator: "
+MAKER=codex
+python3 "$COURSE/advanced/run-open-source-loop.py" "$LAB/notes-live" "$SIM_ID" --maker "$MAKER" --budget 1</code></pre>
+<p class="callout">Đặt <code>MAKER=claude</code> để dùng Claude Code. Runner dùng Codex <code>gpt-6-luna</code> mặc định hoặc Claude Code model alias <code>sonnet</code>. Với Claude Code, runner chỉ cấp tool đọc, tìm và sửa file <code>NotesLab/NotesLabApp.swift</code>. Cả hai nhánh nhận cùng prompt. Runner kiểm lại phạm vi diff và tự chạy XCUITest. Nếu muốn so hai maker, tạo clone mới và gieo lại cùng regression cho từng lượt. <a href="https://code.claude.com/docs/en/permissions">Claude Code · Quyền tool</a>.</p>
+<p class="callout">Dòng <code>read</code> dùng cho zsh. Trong shell khác, khai báo <code>SIM_ID</code> bằng UUID đã chọn. <code>--budget 1</code> cho phép gọi maker tối đa một lần sau verify ban đầu. Trace ghi maker đã chọn, log riêng và SHA-256 của file app đã kiểm. Chờ bộ điều phối thoát rồi mới mở result bundle ngoài checkout. Nếu CLI chưa đăng nhập, mở log maker và xử lý lỗi xác thực trước khi chạy lại từ clone mới. <a href="https://developer.apple.com/documentation/xcode-release-notes/xcode-16_3-release-notes">Apple · Đọc test IDs bằng xcresulttool</a>.</p>
+
+<h2>Chấm kết quả và thử đường dừng</h2>
+<div class="table-wrap"><table><thead><tr><th>Kết quả</th><th>Exit</th><th>Bằng chứng phải có</th></tr></thead><tbody>
+<tr><td><code>ACCEPT</code></td><td>0</td><td>Đúng ID <code>OpenSourceTests/testSearchOpensMatchingNote</code> pass sau khi maker sửa.</td></tr>
+<tr><td><code>STOP_BUDGET</code></td><td>1</td><td>Assertion đích còn đỏ sau lượt maker được cấp. Giữ log cuối và patch.</td></tr>
+<tr><td><code>BLOCKED</code></td><td>2</td><td>Môi trường, phạm vi thay đổi hoặc kết quả test chưa đủ để xác nhận retry/pass.</td></tr>
+</tbody></table></div>
+<p>Thử truyền <code>INVALID</code> thay UUID. Kết quả phải dừng ở <code>BLOCKED</code> trước khi gọi maker. Nếu model không sửa được trong budget, giữ kết quả <code>STOP_BUDGET</code> và đọc <code>trace.jsonl</code> cùng <code>maker-1.log</code>. So <code>verify-0/changes.patch</code> và <code>verify-1/changes.patch</code> với test verdict của từng lượt. Clone lab còn để bạn review diff sau khi nhận kết quả. Khi xong, kiểm tiến trình đã thoát rồi dọn clone và Simulator mình đã mở.</p>
+<p><a href="../resources/index.html">Starter Kit và lab production →</a></p>
+</main><script src="../assets/js/course.js"></script></body></html>

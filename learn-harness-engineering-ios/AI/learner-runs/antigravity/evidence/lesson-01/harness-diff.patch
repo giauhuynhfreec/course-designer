@@ -1,0 +1,79 @@
+diff --git a/NotesCore/Sources/NotesCore/Note.swift b/NotesCore/Sources/NotesCore/Note.swift
+index 0c7eda9..1cc687a 100644
+--- a/NotesCore/Sources/NotesCore/Note.swift
++++ b/NotesCore/Sources/NotesCore/Note.swift
+@@ -16,6 +16,7 @@ public struct SearchMatch: Identifiable, Sendable {
+     public let noteID: String
+     public let paragraph: Int
+     public let passage: String
++    public let isTitleMatch: Bool
+     public var id: String { "\(noteID):\(paragraph)" }
+ }
+ 
+@@ -24,10 +25,14 @@ public enum NotesSearch {
+         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+         guard !term.isEmpty else { return [] }
+         return notes.flatMap { note in
+-            note.markdown.components(separatedBy: "\n\n").enumerated().compactMap { index, passage in
++            let contentMatches: [SearchMatch] = note.markdown.components(separatedBy: "\n\n").enumerated().compactMap { index, passage in
+                 guard passage.localizedCaseInsensitiveContains(term) else { return nil }
+-                return SearchMatch(noteID: note.id, paragraph: index, passage: passage)
++                return SearchMatch(noteID: note.id, paragraph: index, passage: passage, isTitleMatch: false)
+             }
++            guard contentMatches.isEmpty, note.title.localizedCaseInsensitiveContains(term) else {
++                return contentMatches
++            }
++            return [SearchMatch(noteID: note.id, paragraph: -1, passage: note.title, isTitleMatch: true)]
+         }
+     }
+ }
+diff --git a/NotesCore/Tests/NotesCoreTests/NotesSearchTests.swift b/NotesCore/Tests/NotesCoreTests/NotesSearchTests.swift
+index 0278003..076810a 100644
+--- a/NotesCore/Tests/NotesCoreTests/NotesSearchTests.swift
++++ b/NotesCore/Tests/NotesCoreTests/NotesSearchTests.swift
+@@ -12,3 +12,23 @@ import Testing
+     let note = Note(id: "simulator", title: "Simulator", markdown: "Boot with simctl.")
+     #expect(NotesSearch.matches("  ", in: [note]).isEmpty)
+ }
++
++@Test func titleMatchReturnsOpenableSourceWhenContentDoesNotMatch() {
++    let note = Note(id: "simulator", title: "Simulator Setup", markdown: "Boot with simctl.")
++    let result = NotesSearch.matches("setup", in: [note])
++    #expect(result.count == 1)
++    #expect(result[0].noteID == "simulator")
++    #expect(result[0].passage == "Simulator Setup")
++    #expect(result[0].isTitleMatch)
++}
++
++@Test func contentMatchesTakePrecedenceOverTitleMatch() {
++    let note = Note(
++        id: "simulator",
++        title: "Simulator Setup",
++        markdown: "Prepare the simulator.\n\nFinish simulator setup."
++    )
++    let result = NotesSearch.matches("simulator", in: [note])
++    #expect(result.map(\.passage) == ["Prepare the simulator.", "Finish simulator setup."])
++    #expect(result.allSatisfy { !$0.isTitleMatch })
++}
+diff --git a/claude-progress.md b/claude-progress.md
+index 2e721de..41f5016 100644
+--- a/claude-progress.md
++++ b/claude-progress.md
+@@ -1,3 +1,3 @@
+ # Tiến độ Notes Lab
+ 
+-Feature ưu tiên kế tiếp: search-title. Chạy baseline trước khi thêm test cho tìm kiếm theo tiêu đề.
++Feature `search-title` đã hoàn tất. Baseline `./init.sh` chạy trước khi thêm test: 2 test pass. Sau thay đổi, chạy `./init.sh`: build NotesCore thành công và 4 test pass (bao gồm tìm theo tiêu đề không khớp nội dung, ưu tiên các đoạn nội dung khi có kết quả, tìm không phân biệt hoa thường, query trắng trả rỗng).
+diff --git a/feature_list.json b/feature_list.json
+index bc1fb9a..b42b3d0 100644
+--- a/feature_list.json
++++ b/feature_list.json
+@@ -4,7 +4,7 @@
+       "id": "search-title",
+       "priority": 1,
+       "user_visible_behavior": "Tìm theo tiêu đề có thể mở nguồn. Kết quả khớp đoạn không bị trùng.",
+-      "status": "not_started",
++      "status": "passing",
+       "verification": [
+         "./init.sh"
+       ]

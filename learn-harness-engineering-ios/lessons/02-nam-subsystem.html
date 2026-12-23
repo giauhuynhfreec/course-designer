@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 02 · Năm subsystem của harness</title>
+<link rel="stylesheet" href="../assets/css/course.css">
+<link rel="icon" href="../assets/favicon.png" sizes="128x128" type="image/png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-course="learn-harness-engineering-ios" data-lesson="02">
+<header class="page-head">
+  <a class="crumb" href="../index.html">← Mục lục</a>
+  <div class="kicker">Bài 02 · ⏱ 35–45 phút</div>
+  <h1>Năm subsystem của harness</h1>
+  <ul class="objectives">
+    <li>Vẽ bản đồ năm subsystem của Notes Lab và chỉ ra artifact (tệp harness tạo ra hoặc giữ trong repo) cho từng subsystem.</li>
+    <li>Dùng output thật để sửa lệnh verify, rồi chỉ rõ mỗi lần chạy chứng minh được gì.</li>
+  </ul>
+  <nav class="journey" aria-label="Lộ trình"><a href="01-doi-chung.html" data-lesson="01">01</a> <a href="02-nam-subsystem.html" data-lesson="02">02</a> <a href="03-repo-la-nguon-thong-tin.html" data-lesson="03">03</a> <a href="04-huong-dan-theo-lop.html" data-lesson="04">04</a> <a href="05-ban-giao-qua-hai-phien.html" data-lesson="05">05</a> <a href="06-khoi-dong-bang-preflight.html" data-lesson="06">06</a> <a href="07-gioi-han-pham-vi.html" data-lesson="07">07</a> <a href="08-feature-list.html" data-lesson="08">08</a> <a href="09-chot-bang-evidence.html" data-lesson="09">09</a> <a href="10-xcuitest.html" data-lesson="10">10</a> <a href="11-quan-sat-runtime.html" data-lesson="11">11</a> <a href="12-ban-giao-sach.html" data-lesson="12">12</a> <a href="13-loop-co-diem-dung.html" data-lesson="13">13</a> <a href="14-graph-co-nhanh.html" data-lesson="14">14</a> <a href="15-tong-ket.html" data-lesson="15">15</a></nav>
+</header>
+<main>
+<h2>🖼 Bức tranh lớn</h2>
+<figure>
+<svg viewBox="0 0 880 290" role="img" aria-labelledby="l02-loop" xmlns="http://www.w3.org/2000/svg">
+<title id="l02-loop">Instructions và State đi vào agent. Agent gọi Tools trong Environment và nhận Feedback.</title>
+<defs><marker id="l02-tip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--muted)"/></marker></defs>
+<g fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#l02-tip)">
+<path d="M154 60H177V113H211"/><path d="M154 186H177V133H211"/><path d="M339 123H382"/><path d="M530 123H575"/><path d="M705 123H743"/><path d="M801 157V246H276V158"/>
+</g>
+<g fill="none" stroke-width="2">
+<rect x="14" y="31" width="140" height="58" rx="8" stroke="var(--accent)"/>
+<rect x="14" y="157" width="140" height="58" rx="8" stroke="var(--accent)"/>
+<rect x="213" y="88" width="126" height="69" rx="12" stroke="var(--accent)"/>
+<rect x="384" y="88" width="146" height="69" rx="8" stroke="var(--accent)"/>
+<rect x="577" y="88" width="128" height="69" rx="8" stroke="var(--muted)"/>
+<rect x="745" y="88" width="112" height="69" rx="8" stroke="var(--ok)"/>
+</g>
+<g text-anchor="middle" fill="currentColor" font-size="16">
+<text x="84" y="56">Instructions</text><text x="84" y="76" font-size="13">AGENTS.md</text>
+<text x="84" y="181">State</text><text x="84" y="201" font-size="13">progress và Git</text>
+<text x="276" y="128">Codex</text>
+<text x="457" y="117">Tools</text><text x="457" y="137" font-size="13">SwiftPM, xcodebuild</text>
+<text x="641" y="117">Environment</text><text x="641" y="137" font-size="13">Xcode, Simulator</text>
+<text x="801" y="117">Feedback</text><text x="801" y="137" font-size="13">exit code và log</text>
+<text x="535" y="267" fill="var(--muted)">Output trở về phiên để chọn bước tiếp theo</text>
+</g>
+</svg>
+<figcaption><code>AGENTS.md</code> và progress giúp Codex chọn việc. Công cụ thực thi trong môi trường thật. Output quay lại phiên để quyết định sửa tiếp, ghi trạng thái hay dừng.</figcaption>
+</figure>
+<p>Bạn mở một repo iOS mới và thấy <code>AGENTS.md</code> ghi “chạy verify trước khi handoff (bàn giao)”. Lệnh package trả xanh, nhưng <code>xcodebuild</code> chọn simulator không tồn tại. Agent (AI tự đọc repo, sửa file, chạy lệnh) có thể đọc đúng instructions và gọi đúng công cụ, mà vẫn thiếu evidence của build vì tham số runtime hỏng. Nếu bạn thêm một đoạn nhắc “nhớ kiểm kỹ” vào prompt, nguyên nhân đó vẫn còn.</p>
+<div class="callout">Lecture 02 của khóa gốc, ký hiệu <b>L02</b>, chia hạ tầng quanh coding agent thành năm subsystem. Bài 01 dùng năm layer (lớp chẩn đoán) để chẩn đoán một lần fail. Bài này dùng mô hình năm subsystem để kiểm repo đã cung cấp gì và có thể làm gì khi một đường kiểm hỏng. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-02-what-a-harness-actually-is/#the-five-subsystem-harness-model">L02, The Five-Subsystem Harness Model</a>.</div>
+
+<h2>💡 Ý chính</h2>
+<div class="idea">
+<h3>Mỗi subsystem trả lời một câu hỏi của phiên agent</h3>
+<p class="analogy">🍳 Ví dụ đời thường: Đầu bếp đọc công thức, dùng dao và bếp, làm việc trong gian bếp có điện, xem phiếu món đang dở rồi nếm trước khi giao. Công thức, dụng cụ, gian bếp, phiếu món và lần nếm tương ứng với Instructions, Tools, Environment, State và Feedback.</p>
+<p class="define">Một <b>subsystem</b> là một nhóm trách nhiệm của harness (phần kỹ thuật bao quanh model). Cùng một artifact có thể phục vụ nhiều nhóm. <code>init.sh</code> chuẩn bị môi trường, gọi công cụ và phát output kiểm tra.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Subsystem</th><th>Câu hỏi cần trả lời</th><th>Ví dụ trong Notes Lab</th><th>Dấu hiệu còn thiếu</th></tr></thead>
+<tbody>
+<tr><td>Instructions</td><td>Làm việc gì, giữ ràng buộc nào, đọc ở đâu?</td><td><code>AGENTS.md</code> chỉ đường đến logic package, lệnh verify và phạm vi sửa.</td><td>Agent sửa điều hướng SwiftUI trong một task chỉ yêu cầu sửa lệnh kiểm.</td></tr>
+<tr><td>Tools</td><td>Có thao tác nào để đọc, sửa và verify?</td><td>Shell gọi XcodeGen, Git, SwiftPM và <code>xcodebuild</code>.</td><td>Agent có instructions chạy build nhưng không gọi được executable.</td></tr>
+<tr><td>Environment</td><td>Công cụ chạy với toolchain, quyền và dữ liệu nào?</td><td>README ghi Xcode, simulator runtime và deployment target. Script chọn destination cụ thể.</td><td>Executable có mặt nhưng destination, runtime hoặc cache không truy cập được.</td></tr>
+<tr><td>State</td><td>Việc đang ở đâu và phiên kế nên bắt đầu từ gì?</td><td><code>claude-progress.md</code>, <code>feature_list.json</code> và checkpoint Git.</td><td>Phiên mới không biết build trước đó fail vì gì hoặc việc nào còn thiếu.</td></tr>
+<tr><td>Feedback</td><td>Lần chạy vừa rồi xác nhận điều gì?</td><td><code>verify.sh</code> giữ exit code và cho thấy kiểm package hay build đang chạy.</td><td>Package xanh bị ghi thành toàn bộ app đã verify.</td></tr>
+</tbody></table></div>
+<p class="callout">Tool và Environment khác nhau ở chỗ có thể có lệnh đúng nhưng thiếu điều kiện để chạy lệnh đó. Khi <code>xcodebuild</code> đã liệt kê destination, bản thân executable đang chạy. Lỗi “Unable to find a device matching” khoanh vấn đề vào destination. Đọc lỗi đó trước khi chỉnh source hay đổi thao tác của agent.</p>
+<div class="callout warn"><b>Đọc artifact theo trách nhiệm.</b> README ghi toolchain mà <code>verify.sh</code> dùng tên simulator khác thì hai phần của harness đang lệch nhau. Đối chiếu bằng output thật. Thêm một dòng instructions chỉ có ích khi phiên có thể tìm và thực thi bước cần thiết.</div>
+</div>
+
+<div class="idea">
+<h3>Feedback cần chỉ ra bước đã chạy và nhánh cần xử lý</h3>
+<figure>
+<svg viewBox="0 0 845 249" role="img" aria-labelledby="l02-verify" xmlns="http://www.w3.org/2000/svg">
+<title id="l02-verify">Kiểm package rồi build với destination cụ thể. Lỗi phải quay ra với đúng bước và exit code.</title>
+<defs><marker id="l02-vtip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--muted)"/></marker></defs>
+<g fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#l02-vtip)">
+<path d="M153 71H196"/><path d="M336 71H383"/><path d="M554 71H599"/><path d="M739 71H767"/><path d="M266 116V184H433"/><path d="M670 116V184H587"/>
+</g>
+<g fill="none" stroke-width="2">
+<rect x="18" y="39" width="135" height="64" rx="8" stroke="var(--accent)"/>
+<path d="M266 26L336 71L266 116L196 71Z" stroke="var(--accent)"/>
+<rect x="385" y="39" width="169" height="64" rx="8" stroke="var(--accent)"/>
+<path d="M669 26L739 71L669 116L599 71Z" stroke="var(--accent)"/>
+<rect x="769" y="45" width="59" height="53" rx="7" stroke="var(--ok)"/>
+<rect x="435" y="155" width="150" height="60" rx="8" stroke="var(--bad)"/>
+</g>
+<g fill="currentColor" text-anchor="middle" font-size="15">
+<text x="85" y="68">./init.sh</text><text x="85" y="89" font-size="12">sinh project và test</text>
+<text x="266" y="76">Package pass?</text><text x="468" y="68">xcodebuild build</text><text x="468" y="89" font-size="12">scheme và destination</text>
+<text x="669" y="76">Build pass?</text><text x="798" y="76" fill="var(--ok)">Exit 0</text>
+<text x="510" y="180" fill="var(--bad)">Chỉ rõ bước lỗi</text><text x="510" y="198" font-size="12">giữ exit code khác 0</text>
+</g></svg>
+<figcaption>Đường chính giữ được cả test package và build. Hai nhánh fail giúp đặt câu hỏi đúng mà không đổi phạm vi source.</figcaption>
+</figure>
+<p class="analogy">🍳 Ví dụ đời thường: Bếp có phiếu kiểm nguyên liệu rồi mới bật lò. Phiếu ghi đã cân đủ bột chưa và lò có lên nhiệt không. Hai dấu kiểm trả lời hai câu hỏi khác nhau, giống package test và Simulator build.</p>
+<p class="define"><b>Feedback</b> là output mà agent hoặc người review (rà soát) có thể dùng để quyết định bước tiếp theo. Ghi lệnh, phạm vi, kết quả, và bước đầu tiên fail.</p>
+<p>Exit code giữ lệnh dùng được trong automation. Một mốc <code>[2/2]</code> giúp người đọc biết output sau đó thuộc build. Log chẩn đoán của Xcode cung cấp thêm điều kiện lỗi. Chừng đó đủ để một phiên agent phân biệt lỗi tên thiết bị với lỗi compile.</p>
+<div class="callout ok"><b>Tiêu chí bài.</b> Khi package fail, script dừng theo exit code của bước đó. Khi package xanh và build fail, kết luận package xanh và build fail. Khi cả hai xanh, kết luận package test và Simulator build xanh. Kiểm khả năng điều hướng qua XCUITest ở bài 10.</div>
+</div>
+
+<div class="idea">
+<h3>Đo ảnh hưởng của một thành phần bằng cách thay một biến</h3>
+<figure>
+<svg viewBox="0 0 825 236" role="img" aria-labelledby="l02-ablation" xmlns="http://www.w3.org/2000/svg">
+<title id="l02-ablation">Giữ nguyên app và lệnh đầu vào, đổi destination, rồi đối chiếu kết quả hai lượt.</title>
+<defs><marker id="l02-atip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--muted)"/></marker></defs>
+<g fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#l02-atip)">
+<path d="M201 111H229V50H279"/><path d="M201 123H229V185H279"/><path d="M502 50H555"/><path d="M502 185H555"/>
+</g>
+<g fill="none" stroke-width="2"><rect x="19" y="86" width="182" height="61" rx="8" stroke="var(--accent)"/><rect x="281" y="20" width="221" height="60" rx="8" stroke="var(--bad)"/><rect x="281" y="155" width="221" height="60" rx="8" stroke="var(--ok)"/><rect x="557" y="20" width="248" height="60" rx="8" stroke="var(--bad)"/><rect x="557" y="155" width="248" height="60" rx="8" stroke="var(--ok)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="16">
+<text x="110" y="113">Cùng source, scheme</text><text x="110" y="134" font-size="13">cùng toolchain</text>
+<text x="392" y="55">Tên simulator không tồn tại</text>
+<text x="392" y="190">Tên và runtime có thật</text>
+<text x="681" y="55" fill="var(--bad)">Package pass, build fail</text>
+<text x="681" y="190" fill="var(--ok)">Package pass, build pass</text>
+</g></svg>
+<figcaption>Thay destination trước để quan sát ảnh hưởng của một biến môi trường. Sau đó thêm nhãn bước và giữ nguyên exit code để cải thiện khả năng đọc feedback.</figcaption>
+</figure>
+<p class="analogy">🍳 Ví dụ đời thường: Đổi riêng nhiệt độ lò và giữ cùng khay, bột, thời gian. Khi bánh đổi kết quả, bạn có dữ kiện về nhiệt độ. Muốn kết luận lò hỏng, cần kiểm số đo và triệu chứng cụ thể.</p>
+<p class="define"><b>Ablation</b> là thử bỏ hoặc thay một thành phần trong điều kiện các phần còn lại giữ nguyên, rồi so ảnh hưởng quan sát được.</p>
+<p class="callout">Trong lab này, tên simulator sai khiến kiểm app chưa bắt đầu. Đổi destination giúp kiểm phần còn thiếu. Thêm nhãn log sau đó giúp người review nhìn thấy phạm vi của mỗi bước. Để đánh giá ảnh hưởng riêng của nhãn log, so cách hai phiên tìm lỗi từ cùng output với và không có nhãn. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-02-what-a-harness-actually-is/#the-five-subsystem-harness-model">L02, kiểm loại trừ từng thành phần</a>.</p>
+<div class="callout">L02 kể một nhóm bổ sung dần tài liệu, lệnh verify và progress, giữ nguyên model giữa các vòng. Kết quả gợi ý nên audit (rà soát định kỳ) từng phần theo dấu vết lỗi của chính repo bạn. Điểm yếu nhất hôm nay có thể đổi khi app hoặc toolchain thay đổi. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-02-what-a-harness-actually-is/#a-team-s-real-story">L02, A Team's Real Story</a>.</div>
+</div>
+
+<h2>🧰 Chuẩn bị</h2>
+<ul class="checklist">
+<li>Thư mục trống riêng cho bài, có quyền clone repo private.</li>
+<li>Xcode và XcodeGen, cùng một iPhone Simulator có runtime từ iOS 18.0 trở lên. Máy tác giả đã kiểm với Xcode 26.3, XcodeGen 2.49.0 và iPhone 17 Pro Max / iOS 26.4.</li>
+<li>Chạy các lệnh trong Terminal macOS thường. Có thể dùng công cụ shell của phiên Học thử nếu được cấp phạm vi phù hợp.</li>
+</ul>
+<h2>🛠 Thực hành</h2>
+<ol class="steps">
+<li><h3>Lấy starter và kiểm dấu vết</h3>
+<pre><code>git clone https://github.com/giauhuynhfreec/harness-engineering-ios-lab.git notes-lab
+cd notes-lab
+git switch --detach lesson-02-starter
+cat AGENTS.md claude-progress.md verify.sh</code></pre>
+<p>Ghi một artifact thực tế cho từng subsystem theo bảng trên. Tìm dòng xác định simulator trong script và nơi ghi toolchain trong repo.</p></li>
+<li><h3>Chạy verify ở trạng thái ban đầu</h3>
+<pre><code>./verify.sh &gt; verify-starter.log 2&gt;&amp;1
+printf 'exit=%s\n' "$?"
+rg 'Test run with|Unable to find a device matching' verify-starter.log</code></pre>
+<p class="expect">Kỳ vọng 2 Swift Testing test pass, rồi exit khác 0 (máy tác giả: 70) kèm dòng <code>Unable to find a device matching</code>. Đọc lỗi đầu tiên để xác định nguyên nhân. Nếu lỗi khác xuất hiện trước, xử lý lỗi đó trước khi sửa destination.</p></li>
+<li><h3>Tìm đích có thật</h3>
+<pre><code>xcrun simctl list devices available
+rg -n 'deploymentTarget|iOS:' project.yml</code></pre>
+<p>Chọn một iPhone có trong output <code>simctl</code>, thuộc nhóm runtime có phiên bản bằng hoặc cao hơn deployment target iOS 18.0. Ghi đúng tên thiết bị và phiên bản trong tiêu đề nhóm. Máy tác giả dùng iPhone 17 Pro Max ở nhóm iOS 26.4.</p></li>
+<li><h3>Sửa destination rồi thêm nhãn bước</h3>
+<p>Mở <code>verify.sh</code> trong Xcode hoặc editor của bạn. Đổi dòng cũ dưới đây:</p>
+<pre><code>  -destination 'platform=iOS Simulator,name=Notes Lab Device,OS=26.4' \</code></pre>
+<p>Thay bằng tên và runtime đã chọn. Ví dụ trên máy tác giả:</p>
+<pre><code>  -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max,OS=26.4' \</code></pre>
+<p>Lưu file và chạy lại với timeout ban đầu để kiểm riêng tác động của destination.</p>
+<pre><code>./verify.sh &gt; verify-destination.log 2&gt;&amp;1
+printf 'exit=%s\n' "$?"
+rg 'Test run with|BUILD SUCCEEDED|error:' verify-destination.log</code></pre>
+<p>Tiếp theo, thay dòng timeout cũ bằng dòng mới, giữ nguyên derived data path:</p>
+<pre><code>  -destination-timeout 1 -derivedDataPath .build-ios build</code></pre>
+<pre><code>  -destination-timeout 10 -derivedDataPath .build-ios build</code></pre>
+<p>Thêm mốc thứ nhất ngay trước <code>./init.sh</code> và mốc thứ hai ngay trước <code>xcodebuild</code>. Giữ <code>set -euo pipefail</code>.</p>
+<pre><code>echo "[1/2] Kiểm package và sinh project"
+echo "[2/2] Build NotesLab trên Simulator"</code></pre>
+</li>
+<li><h3>Chạy lại và ghi evidence</h3>
+<pre><code>./verify.sh &gt; verify-final.log 2&gt;&amp;1
+printf 'exit=%s\n' "$?"
+rg '^\[[12]/2\]|Test run with|BUILD SUCCEEDED' verify-final.log
+git diff HEAD -- verify.sh
+git diff --exit-code HEAD -- NotesLab NotesCore NotesLabUITests project.yml
+git status --short</code></pre>
+<p class="expect">Verify exit 0, có hai mốc, hai test pass và <code>BUILD SUCCEEDED</code>. <code>git diff HEAD -- verify.sh</code> hiện thay đổi script. Diff của source, test và project rỗng, kể cả thay đổi đã stage. Dùng <code>git status --short</code> để kiểm file mới vì diff không hiện file untracked. Trong checkout của bài, các log có thể xuất hiện cạnh <code>verify.sh</code>.</p></li>
+</ol>
+<h2>✅ Kết quả mong đợi</h2>
+<div class="callout ok">Bạn đạt bài khi định vị đúng subsystem, ghi evidence trước và sau khi đổi destination, giải thích tác dụng của hai nhãn, và nêu đúng phạm vi verify của package test và Simulator build.</div>
+<h2>🧯 Lỗi hay gặp</h2>
+<div class="table-wrap"><table><thead><tr><th>Triệu chứng</th><th>Việc kiểm tiếp</th></tr></thead><tbody>
+<tr><td><code>xcodebuild</code> không tới bước destination</td><td>Đọc phần <code>init.sh</code>. Nếu XcodeGen không có hoặc SwiftPM fail, ghi đó là bước đầu tiên hỏng.</td></tr>
+<tr><td>Thiết bị đúng tên nhưng runtime khác</td><td>Đọc nhóm runtime trong <code>simctl</code>, điền đúng <code>OS=</code> và kiểm phiên bản đó đạt deployment target.</td></tr>
+<tr><td>Package pass và build fail</td><td>Ghi hai trạng thái riêng. Tìm lỗi build đầu tiên trước khi đổi source.</td></tr>
+</tbody></table></div>
+<h2>🧠 Tự kiểm tra <span class="quiz-score"></span></h2>
+<div class="quiz" data-qid="02-q1"><p class="q">Executable xcodebuild chạy và báo simulator không tồn tại. Ưu tiên kiểm subsystem nào?</p><button class="opt" data-correct="true">Environment</button><button class="opt">State</button><button class="opt">Instructions</button><div class="explain">Công cụ đã chạy và báo thiếu điều kiện destination.</div></div>
+<div class="quiz" data-qid="02-q2"><p class="q">Artifact nào giúp phiên mới biết đã làm gì và còn thiếu evidence nào?</p><button class="opt">SDK runtime</button><button class="opt" data-correct="true">Progress cùng checkpoint</button><button class="opt">Tên model</button><div class="explain">Progress và Git lưu trạng thái có thể mở lại ở phiên sau.</div></div>
+<div class="quiz" data-qid="02-q3"><p class="q">Verify xanh gồm package test và Simulator build. Kết luận nào đúng?</p><button class="opt">Đã kiểm điều hướng app</button><button class="opt">Đã chạy hết test trên runtime</button><button class="opt" data-correct="true">Package test và build pass trong điều kiện của lượt này</button><div class="explain">Mỗi phép kiểm chỉ chứng minh phần đã chạy. Bài 10 kiểm hành vi điều hướng.</div></div>
+<h2>🔁 Ôn lại</h2>
+<div class="quiz" data-qid="02-r1"><p class="q">Ở bài 01, baseline tự thêm test target. Ghi thế nào?</p><button class="opt" data-correct="true">Ghi test mới và các assertion (câu kiểm trong test) quan sát được</button><button class="opt">Loại lượt khỏi phép so ngay</button><button class="opt">Tính là test có sẵn ở starter</button><div class="explain">Checkout ban đầu là điều kiện đầu vào. Test do agent thêm thuộc output.</div></div>
+<h2>📝 Nhớ 3 ý</h2>
+<ol class="recap"><li>Năm subsystem trả lời năm câu hỏi khác nhau về khả năng làm việc của phiên.</li><li>Khoanh lỗi dựa vào bước đầu tiên fail và phạm vi của phép kiểm.</li><li>Thử một thay đổi mỗi lần khi muốn hiểu ảnh hưởng của một thành phần.</li></ol>
+<h2>🏋️ Bài tập mở rộng</h2>
+<p class="callout">Chọn một repo iOS quen thuộc. Chấm từng subsystem theo khả năng một phiên mới bắt đầu và kiểm công việc, rồi chọn một điểm cải thiện nhỏ.</p>
+<details class="hint"><summary>💡 Gợi ý</summary><p>Ghi lệnh kiểm và điều kiện của nó trước. Nếu không có lệnh, tìm nơi người trong team đang cất thông tin đó.</p></details>
+<details class="exercise"><summary>🔑 Lời giải mẫu</summary><p>Instructions và State đã đủ để chọn task, nhưng Simulator build phụ thuộc device mặc định. Ghim scheme và destination trong script, giữ exit code và ghi vào docs. Chạy hai lượt với destination đúng và sai để xem failure có xuất hiện đúng bước.</p></details>
+<h2>📚 Nguồn</h2>
+<p><a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-02-what-a-harness-actually-is/">L02 · What a Harness Actually Is</a>. Khái niệm, ví dụ nhóm dự án, thử loại trừ một thành phần. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/projects/project-01-baseline-vs-minimal-harness/">Project 01 · Baseline vs Minimal Harness</a>. Thực hành trên cùng Notes Lab của bài 01.</p>
+</main>
+<footer class="page-foot"><nav class="lesson-nav"><a href="01-doi-chung.html">← Bài 01</a><span class="lesson-actions"><button class="btn copy-results" type="button">📋 Copy kết quả bài này</button><button class="complete-btn" type="button">Đánh dấu hoàn thành bài</button></span><a href="03-repo-la-nguon-thong-tin.html">Bài 03 →</a></nav></footer>
+<script src="../assets/js/course.js"></script>
+</body>
+</html>

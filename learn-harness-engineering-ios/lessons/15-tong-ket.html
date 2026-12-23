@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 15 · Tổng kết và đọc bàn giao</title><link rel="stylesheet" href="../assets/css/course.css"><link rel="icon" href="../assets/favicon.png" sizes="128x128" type="image/png"><link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"></head>
+<body data-course="learn-harness-engineering-ios" data-lesson="15">
+<header class="page-head"><a class="crumb" href="../index.html">← Mục lục</a><div class="kicker">Tổng kết · ⏱ 25 phút</div><h1>Từ bàn giao đến quyết định</h1>
+<ul class="objectives"><li>Đọc checkpoint Notes Lab và quyết định việc kế dựa vào evidence.</li><li>Dùng 10 tình huống để ôn lại cách giao việc, verify và điều phối.</li></ul><nav class="journey" aria-label="Lộ trình"><a href="01-doi-chung.html" data-lesson="01">01</a> <a href="02-nam-subsystem.html" data-lesson="02">02</a> <a href="03-repo-la-nguon-thong-tin.html" data-lesson="03">03</a> <a href="04-huong-dan-theo-lop.html" data-lesson="04">04</a> <a href="05-ban-giao-qua-hai-phien.html" data-lesson="05">05</a> <a href="06-khoi-dong-bang-preflight.html" data-lesson="06">06</a> <a href="07-gioi-han-pham-vi.html" data-lesson="07">07</a> <a href="08-feature-list.html" data-lesson="08">08</a> <a href="09-chot-bang-evidence.html" data-lesson="09">09</a> <a href="10-xcuitest.html" data-lesson="10">10</a> <a href="11-quan-sat-runtime.html" data-lesson="11">11</a> <a href="12-ban-giao-sach.html" data-lesson="12">12</a> <a href="13-loop-co-diem-dung.html" data-lesson="13">13</a> <a href="14-graph-co-nhanh.html" data-lesson="14">14</a> <a href="15-tong-ket.html" data-lesson="15">15</a></nav>
+</header>
+<main>
+<h2>🖼 Bức tranh lớn</h2>
+<figure><svg viewBox="0 0 738 164" role="img" aria-label="Từ bàn giao, kiểm có đủ bằng chứng rồi mới chọn việc" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="review15" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--muted)"/></marker></defs>
+<g fill="none" stroke-width="2"><rect x="15" y="35" width="174" height="52" rx="7" stroke="var(--accent)"/><path d="M345 11L439 61L345 111L251 61Z" stroke="var(--accent)"/><rect x="519" y="35" width="198" height="52" rx="7" stroke="var(--ok)"/><rect x="519" y="109" width="198" height="44" rx="7" stroke="var(--bad)"/>
+<g stroke="var(--muted)" marker-end="url(#review15)"><path d="M189 61H248"/><path d="M439 61H515"/><path d="M345 111V131H515"/></g></g>
+<g text-anchor="middle" fill="currentColor" font-size="15"><text x="102" y="66">Đọc handoff</text><text x="345" y="66">Đủ evidence?</text><text x="617" y="66">Chọn một việc</text><text x="617" y="136">Ghi phần cần kiểm</text><text x="477" y="49">Có</text></g>
+</svg><figcaption>Quyết định cần chỉ ra evidence thuộc revision nào và kiểm được hành vi nào.</figcaption></figure>
+<h2>💡 Ý chính</h2>
+<div class="idea">
+<h3>Câu hỏi quyết định tài liệu cần mở</h3>
+<p class="analogy">Khi nhận ca trực, bạn đọc bảng phân công để biết việc kế và mở biên bản để kiểm việc cũ đã nghiệm thu bằng cách nào. Feature list tương ứng bảng phân công, còn biên bản là log và kết quả test.</p>
+<p class="callout">Trong Notes Lab, bắt đầu từ <code>AGENTS.md</code>. Dùng <code>feature_list.json</code> để biết trạng thái và thứ tự, <code>session-handoff.md</code> để biết phạm vi và bước kế, <code>claude-progress.md</code> để tìm lệnh cùng kết quả ghi tại checkpoint. Khi cần kết luận cho checkout hiện tại, chạy phép kiểm thích hợp và giữ artifact (tệp harness tạo ra hoặc giữ trong repo) mới.</p>
+<figure><svg viewBox="0 0 738 186" role="img" aria-label="Package test, UI test và thiết bị thật chứng minh các phạm vi khác nhau" xmlns="http://www.w3.org/2000/svg">
+<rect x="16" y="22" width="186" height="138" rx="7" fill="none" stroke="var(--accent)" stroke-width="2"/>
+<path d="M202 91H254V45H306M254 91H306M254 91V137H306" fill="none" stroke="var(--muted)" stroke-width="2"/>
+<rect x="309" y="24" width="410" height="42" rx="6" fill="none" stroke="var(--ok)" stroke-width="2"/><rect x="309" y="70" width="410" height="42" rx="6" fill="none" stroke="var(--ok)" stroke-width="2"/><rect x="309" y="116" width="410" height="42" rx="6" fill="none" stroke="var(--bad)" stroke-width="2"/>
+<g fill="currentColor" font-size="15"><text x="39" y="88">Checkpoint</text><text x="39" y="110">bài capstone</text><text x="329" y="50">Swift Package · logic tìm kiếm</text><text x="329" y="96">XCUITest · UI đã kiểm trên Simulator</text><text x="329" y="142">Thiết bị thật và tô đậm kết quả · chưa kiểm</text></g>
+</svg><figcaption>Mỗi phép kiểm có phạm vi. Đọc số ca cùng với hành vi được chấm.</figcaption></figure>
+</div>
+<div class="idea">
+<h3>Ghi được lý do mới giao bước kế</h3>
+<p class="callout">Với một kết quả sai, tìm cặp expected/actual rồi quyết định cần bổ sung test hay sửa code. Nếu chưa chạy được phép kiểm vì thiếu đầu vào, ghi trạng thái blocked và điều kiện gỡ chặn. Một handoff (bàn giao) đủ dùng phải cho phiên mới phân biệt hai trường hợp này.</p>
+<figure><svg viewBox="0 0 738 176" role="img" aria-label="Từ lỗi test rẽ sang sửa, từ lỗi môi trường rẽ sang khôi phục điều kiện" xmlns="http://www.w3.org/2000/svg">
+<path d="M112 36L205 87L112 138L19 87Z" fill="none" stroke="var(--accent)" stroke-width="2"/>
+<path d="M205 87H289V46H373M289 87V130H373" fill="none" stroke="var(--muted)" stroke-width="2"/>
+<rect x="374" y="21" width="344" height="52" rx="8" fill="none" stroke="var(--accent)" stroke-width="2"/><rect x="374" y="104" width="344" height="52" rx="8" fill="none" stroke="var(--bad)" stroke-width="2"/>
+<g fill="currentColor" text-anchor="middle" font-size="15"><text x="112" y="82">Đã chạy</text><text x="112" y="102">phép kiểm?</text><text x="546" y="52">Có assertion đỏ → xem hành vi</text><text x="546" y="135">Thiếu điều kiện → ghi BLOCKED</text></g>
+</svg><figcaption>Nhánh sửa hành vi cần verdict (kết luận chấm) từ phép kiểm đã chạy.</figcaption></figure>
+</div>
+<h2>🛠 Thực hành · Nhận handoff Notes Lab</h2>
+<p class="callout">Tình huống ôn tập: một người đề nghị đánh dấu <code>highlight-matches</code> là <code>passing</code> vì lần verify trước có hai UI test xanh. Bạn đang nhận việc ở phiên mới. Dùng checkpoint để phản hồi ngắn và chọn việc tiếp theo. Bài đọc record, không gọi Codex con, không mở Xcode hoặc Simulator.</p>
+<pre><code>git clone --single-branch --no-tags --branch lesson-15-starter https://github.com/giauhuynhfreec/harness-engineering-ios-lab.git notes-lab
+cd notes-lab
+git status --short
+git rev-parse --short HEAD
+cat AGENTS.md
+cat session-handoff.md claude-progress.md
+jq -r '.features[] | [.priority, .id, .status, (.evidence | length)] | @tsv' feature_list.json</code></pre>
+<p class="expect">Checkout sạch; <code>highlight-matches</code> là priority 3, <code>not_started</code>, 0 mục evidence. <code>empty-search-message</code> là priority 4, cũng chưa bắt đầu. Handoff chỉ ra lệnh startup, lệnh verify và phạm vi đã kiểm tại checkpoint trước.</p>
+<p>Viết phiếu ngắn ở thư mục cha để giữ checkout sạch. Điền đủ bốn mục rồi đối chiếu với ba record vừa đọc.</p>
+<pre><code>- Lệnh startup, lệnh verify và cách chọn simulator:
+- Kết quả đã ghi, file nguồn và phạm vi đã kiểm:
+- Verdict về đề nghị đổi trạng thái, evidence còn thiếu:
+- Việc kế, tiêu chí kiểm và hành vi phải giữ:</code></pre>
+<p class="callout ok">Phiếu đạt khi trỏ đúng file cho lệnh và kết quả, đọc được 5 package test, 0 lỗi lint và 2 UI test pass trong record lịch sử, giữ trạng thái highlight, và mô tả đúng phép kiểm phần chữ khớp được tô đậm. Ghi rõ kết quả từ bài 12 là evidence lịch sử. Bài tổng kết chưa tạo lượt verify mới.</p>
+<pre><code>git diff --exit-code HEAD
+git status --short</code></pre>
+<p class="expect">Cả hai lệnh không in diff hoặc file mới trong checkout.</p>
+<h2>🧠 Quiz trộn toàn khóa <span class="quiz-score"></span></h2>
+<div class="quiz" data-qid="15-q1"><p class="q">So hai lượt Codex có và thiếu harness (phần kỹ thuật bao quanh model). Bạn giữ gì giống nhau giữa hai lượt?</p><button class="opt" data-correct="true">Cùng yêu cầu, điều kiện đo và toolchain</button><button class="opt">Cùng tên thư mục chứa cả hai checkout</button><button class="opt">Cùng kết luận từ agent</button><div class="explain">Bài 01: cách ly context và giữ cùng yêu cầu để phép so có ý nghĩa.</div></div>
+<div class="quiz" data-qid="15-q2"><p class="q">Agent (AI tự đọc repo, sửa file, chạy lệnh) mất thời gian đọc ghi chú UI khi chỉ cần kiểm build. Chỉnh gì?</p><button class="opt">Đưa mọi ghi chú vào root</button><button class="opt" data-correct="true">Dùng AGENTS.md ngắn trỏ tới tài liệu build</button><button class="opt">Đổi default simulator</button><div class="explain">Bài 03–04: bản đồ hướng agent tới tài liệu theo chủ đề.</div></div>
+<div class="quiz" data-qid="15-q3"><p class="q">Phiên mới có thể đọc handoff tốt nhất từ đâu?</p><button class="opt">Chỉ từ transcript của agent trước</button><button class="opt">Từ câu “đã xong”</button><button class="opt" data-correct="true">Từ record trong repo ghi lệnh, evidence và phạm vi bước tiếp</button><div class="explain">Bài 05: phiên mới cần đủ dữ liệu để quyết định độc lập.</div></div>
+<div class="quiz" data-qid="15-q4"><p class="q">Không có simulator phù hợp ngay đầu phiên. Bạn xử lý bước nào trước?</p><button class="opt">Sửa assertion UI</button><button class="opt" data-correct="true">Chốt BLOCKED và ghi cách kiểm hoặc khôi phục destination</button><button class="opt">Chạy thêm maker cho đến khi build qua</button><div class="explain">Bài 02 và 06: sai điều kiện môi trường cần chẩn đoán riêng.</div></div>
+<div class="quiz" data-qid="15-q5"><p class="q">Có hai feature cùng trạng thái not_started. Để bắt đầu, bạn làm gì?</p><button class="opt" data-correct="true">Chọn một việc sẵn sàng theo priority và ghi phạm vi</button><button class="opt">Bật in_progress cho cả hai</button><button class="opt">Đánh dấu cả hai passing rồi bổ sung evidence sau</button><div class="explain">Bài 07–08: giữ đúng một WIP (việc đang làm dở) và chỉ đổi sang passing sau phép kiểm.</div></div>
+<div class="quiz" data-qid="15-q6"><p class="q">Package và build xanh, XCUITest mở nguồn đỏ sau import. Kết luận nào có căn cứ?</p><button class="opt">Passing vì đa số phép kiểm xanh</button><button class="opt">Tắt ca UI trong lần verify sau</button><button class="opt" data-correct="true">Revise, giữ evidence đỏ của ca mở nguồn</button><div class="explain">Bài 09–10: dùng test phù hợp với hành vi cần chốt.</div></div>
+<div class="quiz" data-qid="15-q7"><p class="q">Tìm thấy ít đoạn sau import. Dữ liệu log nào có ích nhất để khoanh chỗ mất?</p><button class="opt" data-correct="true">Số đoạn ở parse, store và số kết quả, gắn với cùng lượt chạy</button><button class="opt">Nội dung đầy đủ của từng ghi chú</button><button class="opt">Chỉ tổng số test pass</button><div class="explain">Bài 11: ghép tín hiệu theo lượt và giảm dữ liệu nhạy cảm trong log.</div></div>
+<div class="quiz" data-qid="15-q8"><p class="q">Handoff nói startup chạy được. Phép kiểm nào sát nhất?</p><button class="opt">Giữ project đã generate ở checkout cũ</button><button class="opt" data-correct="true">Chạy startup từ clone sạch của checkpoint cần handoff</button><button class="opt">Xem chỉ số lint ở build trước</button><div class="explain">Bài 12: clone sạch cho biết phiên mới thực sự nhận những gì qua Git.</div></div>
+<div class="quiz" data-qid="15-q9"><p class="q">Maker (agent làm) trả candidate (bản ứng viên) chưa đạt sau khi hết budget (giới hạn số lượt hoặc chi phí). Controller (bộ điều khiển vòng lặp) dừng thế nào?</p><button class="opt">Sửa evaluator cho pass</button><button class="opt">Tăng budget không giới hạn</button><button class="opt" data-correct="true">Ghi STOP_BUDGET cùng feedback cuối</button><div class="explain">Bài 13: giữ verdict, history và điểm dừng.</div></div>
+<div class="quiz" data-qid="15-q10"><p class="q">Preflight (kiểm môi trường đầu phiên) không đọc được reference của graph. Edge (cạnh nối giữa các node) nào và số attempt bằng bao nhiêu?</p><button class="opt" data-correct="true">preflight → BLOCKED, 0</button><button class="opt">verify → ACCEPT, 1</button><button class="opt">verify → implement, bằng budget</button><div class="explain">Bài 14: chưa đủ đầu vào để gọi maker, nên ghi nguyên nhân và giữ attempts bằng 0.</div></div>
+<h2>📝 Nhớ 3 ý</h2>
+<ol class="recap"><li>Giới hạn công việc và giữ đường dẫn tới tài liệu mà phiên kế có thể đọc.</li><li>Chốt trạng thái dựa trên phép kiểm đúng hành vi, revision và môi trường.</li><li>Dừng rõ lý do và để lại evidence đủ cho người nhận quyết định bước kế.</li></ol>
+<h2>🏋️ Bài tập mở rộng</h2>
+<p>Chọn một feature đang được handoff ở repo iOS của bạn. Nếu học bằng Notes Lab, mô phỏng nhận việc <code>empty-search-message</code> từ phiếu capstone (bài tổng hợp) phía trên. Viết bốn dòng theo khung và chỉ ra một phép kiểm mà phiên sau phải chạy lại. Với lượt mô phỏng, ghi kết quả cũ theo record và đánh dấu ca mới là chưa chạy.</p>
+<details class="hint"><summary>💡 Gợi ý</summary><p>So trạng thái trong feature list với phạm vi của test đã ghi.</p></details>
+<details class="exercise"><summary>🔑 Lời giải mẫu</summary><p>Đối chiếu phiếu chính với <code>docs/recap-handoff-review.md</code> ở tag <code>lesson-15-solution</code> sau khi đã tự làm xong. Với lượt mô phỏng, <code>empty-search-message</code> vẫn là <code>not_started</code>. Bước kiểm được giao là nhập query không khớp fixture (dữ liệu mẫu cho test) và assert thông báo không tìm thấy xuất hiện. Ghi ca UI ấy là chưa chạy. Với repo của bạn, dùng cùng khung và thay bằng record của đúng revision.</p></details>
+<h2>📚 Nguồn</h2><ul><li><a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-12-why-every-session-must-leave-a-clean-state/">WalkingLabs · Leave a Clean Handoff at the End of Every Session</a></li><li><a href="12-ban-giao-sach.html">Bài 12 · Capstone Notes Lab</a></li></ul>
+</main>
+<footer class="page-foot"><nav class="lesson-nav"><a href="14-graph-co-nhanh.html">← Bài 14</a><span class="lesson-actions"><button class="btn copy-results" type="button">📋 Copy kết quả bài này</button><button class="complete-btn" type="button">Đánh dấu hoàn thành bài</button></span><a href="../index.html">Mục lục →</a></nav></footer>
+<script src="../assets/js/course.js"></script>
+</body></html>

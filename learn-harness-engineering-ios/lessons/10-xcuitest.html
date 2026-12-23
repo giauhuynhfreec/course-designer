@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 10 · Kiểm đường đi thật bằng XCUITest</title><link rel="stylesheet" href="../assets/css/course.css"><link rel="icon" href="../assets/favicon.png" sizes="128x128" type="image/png"><link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"></head>
+<body data-course="learn-harness-engineering-ios" data-lesson="10">
+<header class="page-head"><a class="crumb" href="../index.html">← Mục lục</a><div class="kicker">Bài 10 · ⏱ 30–45'</div><h1>Kiểm đường đi thật bằng XCUITest</h1>
+<ul class="objectives"><li>🎯 Tái hiện lỗi mở sai nguồn trên Simulator và chứng minh cùng test đổi từ đỏ sang xanh.</li></ul><nav class="journey" aria-label="Lộ trình"><a href="01-doi-chung.html" data-lesson="01">01</a> <a href="02-nam-subsystem.html" data-lesson="02">02</a> <a href="03-repo-la-nguon-thong-tin.html" data-lesson="03">03</a> <a href="04-huong-dan-theo-lop.html" data-lesson="04">04</a> <a href="05-ban-giao-qua-hai-phien.html" data-lesson="05">05</a> <a href="06-khoi-dong-bang-preflight.html" data-lesson="06">06</a> <a href="07-gioi-han-pham-vi.html" data-lesson="07">07</a> <a href="08-feature-list.html" data-lesson="08">08</a> <a href="09-chot-bang-evidence.html" data-lesson="09">09</a> <a href="10-xcuitest.html" data-lesson="10">10</a> <a href="11-quan-sat-runtime.html" data-lesson="11">11</a> <a href="12-ban-giao-sach.html" data-lesson="12">12</a> <a href="13-loop-co-diem-dung.html" data-lesson="13">13</a> <a href="14-graph-co-nhanh.html" data-lesson="14">14</a> <a href="15-tong-ket.html" data-lesson="15">15</a></nav></header>
+<main>
+<h2>🖼 Bức tranh lớn</h2>
+<figure>
+<svg viewBox="0 0 950 303" role="img" aria-labelledby="l10-flow" xmlns="http://www.w3.org/2000/svg">
+<title id="l10-flow">Nhập fixture, tìm, chạm mở nguồn rồi kiểm màn hình đích. Nếu sai, ghi thất bại, sửa và chạy lại.</title>
+<defs><marker id="l10-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--muted)"/></marker></defs>
+<g fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#l10-arrow)">
+<path d="M149 74H184"/><path d="M318 74H353"/><path d="M513 74H548"/><path d="M714 74H765"/>
+<path d="M633 124V232H769"/><path d="M771 255H583"/><path d="M393 255H233"/><path d="M61 255H27V110"/>
+</g>
+<g fill="none" stroke-width="2">
+<rect x="19" y="41" width="130" height="67" rx="9" stroke="var(--accent)"/><rect x="186" y="41" width="132" height="67" rx="9" stroke="var(--accent)"/>
+<rect x="355" y="41" width="158" height="67" rx="9" stroke="var(--accent)"/>
+<path d="M632 24L714 74L632 124L550 74Z" stroke="var(--accent)"/>
+<rect x="767" y="47" width="165" height="54" rx="9" stroke="var(--ok)"/>
+<rect x="771" y="217" width="161" height="64" rx="9" stroke="var(--bad)"/>
+<rect x="393" y="224" width="188" height="62" rx="9" stroke="var(--accent)"/>
+<rect x="61" y="224" width="170" height="62" rx="9" stroke="var(--accent)"/>
+</g>
+<g text-anchor="middle" fill="currentColor" font-size="16">
+<text x="84" y="70">Import fixture</text><text x="84" y="90" font-size="13">tạo dữ liệu cố định</text>
+<text x="252" y="70">Tìm simctl</text><text x="252" y="90" font-size="13">đợi kết quả</text>
+<text x="434" y="71">Chạm Mở nguồn</text><text x="434" y="91" font-size="13">qua UI thật</text>
+<text x="632" y="69">Đúng màn hình</text><text x="632" y="88">Simulator?</text>
+<text x="739" y="64" fill="var(--ok)" font-size="13">Có</text>
+<text x="655" y="167" fill="var(--bad)" font-size="13">Không</text>
+<text x="849" y="80" fill="var(--ok)">TEST SUCCEEDED</text>
+<text x="852" y="244" fill="var(--bad)">TEST FAILED</text><text x="852" y="266" font-size="13">lưu assertion đỏ</text>
+<text x="487" y="252">Sửa destination</text><text x="487" y="273" font-size="13">giữ nguyên test</text>
+<text x="146" y="252">Chạy lại</text><text x="146" y="273" font-size="13">cùng fixture</text>
+</g>
+</svg>
+<figcaption>Luồng chính đi từ hành động của người dùng đến màn hình đích. Nhánh dưới giữ cùng test và fixture (dữ liệu mẫu cho test), chỉ thay destination rồi chạy lại.</figcaption>
+</figure>
+<p>Starter bài 10 đã nạp fixture đúng, nên lỗi import của bài 09 đã được xử lý ở checkpoint này. Lỗi cần sửa chỉ xuất hiện sau khi chạm <b>Mở nguồn</b>.</p>
+<p>Trên starter của bài này, <code>NotesCore</code> trả đúng đoạn có chữ <code>simctl</code> và gắn ID ghi chú <code>simulator</code>. Swift Testing chạy xanh. Khi bạn chạm <b>Mở nguồn</b>, SwiftUI lại đưa bạn tới ghi chú <b>Verification</b>. Lỗi nằm ở chỗ mở màn hình từ kết quả, sau khi thuật toán tìm kiếm đã hoàn thành công việc của nó.</p>
+<p class="callout">Lecture 10 của khóa gốc, ký hiệu <b>L10</b>, dùng khả năng export trong Electron để minh họa rằng test từng tầng có thể bỏ sót lỗi nối tầng. Trong phiên bản iOS, luồng tương ứng bắt đầu từ dữ liệu fixture, đi qua package và SwiftUI, rồi kết thúc ở nội dung người dùng thật sự nhìn thấy. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-10-why-end-to-end-testing-changes-results/">Đọc L10</a>.</p>
+
+<h2>💡 Ý chính</h2>
+<div class="idea">
+<h3>Ranh giới làm lộ lỗi khi component chạy chung</h3>
+<figure>
+<svg viewBox="0 0 870 230" role="img" aria-labelledby="l10-boundary" xmlns="http://www.w3.org/2000/svg">
+<title id="l10-boundary">Package test kiểm đến ID nguồn. XCUITest đi tiếp qua đích điều hướng và nội dung hiển thị.</title>
+<defs><marker id="boundary-tip" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="var(--muted)"/></marker></defs>
+<path d="M205 37V25H432V37" fill="none" stroke="var(--ok)" stroke-width="2"/>
+<path d="M23 186V199H847V186" fill="none" stroke="var(--accent)" stroke-width="2"/>
+<path d="M452 58V170" fill="none" stroke="var(--bad)" stroke-width="2" stroke-dasharray="5 5"/>
+<g fill="none" stroke-width="2"><rect x="24" y="75" width="150" height="72" rx="8" stroke="var(--muted)"/><rect x="205" y="75" width="226" height="72" rx="8" stroke="var(--ok)"/><rect x="478" y="75" width="170" height="72" rx="8" stroke="var(--bad)"/><rect x="680" y="75" width="166" height="72" rx="8" stroke="var(--accent)"/></g>
+<g fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#boundary-tip)"><path d="M174 111H204"/><path d="M431 111H477"/><path d="M648 111H679"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="16">
+<text x="318" y="18" fill="var(--ok)" font-size="13">Assertion của package test</text>
+<text x="99" y="106">Fixture bundle</text><text x="99" y="127" font-size="13">dữ liệu đầu vào</text>
+<text x="318" y="103">NotesSearch.matches</text><text x="318" y="126" font-size="13">passage + noteID</text>
+<text x="563" y="103">NavigationLink</text><text x="563" y="126" font-size="13">lookup và destination</text>
+<text x="763" y="103">Màn hình chi tiết</text><text x="763" y="126" font-size="13">note-detail-simulator</text>
+<text x="453" y="167" fill="var(--bad)" font-size="13">ranh giới Search → UI</text>
+<text x="435" y="222" fill="var(--accent)">Phạm vi hành vi quan sát trong XCUITest</text>
+</g></svg>
+<figcaption>Hai tầng kiểm tra có phạm vi cụ thể. Regression (lỗi cũ quay lại) của bài nằm ở đoạn XCUITest đi qua và test package chưa đi tới.</figcaption>
+</figure>
+<p class="analogy">🍳 Ví dụ đời thường: Phiếu ở kho ghi đúng mã hộp, nhưng quầy trao nhầm hộp. Đối chiếu phiếu giống test package. Đi qua kho, quầy và nhìn hộp trong tay giống test end-to-end.</p>
+<p class="define"><b>Component boundary defect</b> là lỗi phát sinh ở chỗ hai phần trao đổi dữ liệu, chuyển trạng thái hoặc chia sẻ tài nguyên. <b>End-to-end test</b> thực thi một đường đi từ hành động đầu vào đến kết quả người dùng quan sát.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Điểm mù theo L10</th><th>Tình huống iOS</th><th>Đâu là evidence phù hợp?</th></tr></thead>
+<tbody>
+<tr><td>Interface mismatch</td><td>Search trả ID, view dùng vị trí của hàng lọc để truy cập danh sách gốc.</td><td>Nhập query rồi mở đúng item theo ID qua giao diện. Đổi thứ tự fixture để thấy lỗi nếu phù hợp.</td></tr>
+<tr><td>State propagation</td><td>Import thành công ở tab Ghi chú, tab Tìm kiếm giữ snapshot rỗng từ lúc app khởi động.</td><td>Test đi qua cả hai tab trong cùng một phiên app, kiểm hàng xuất hiện sau import.</td></tr>
+<tr><td>Resource lifecycle</td><td>App giữ file handle hoặc phạm vi truy cập lâu hơn vòng đời import Markdown.</td><td>Kiểm nhiều lượt import bằng fixture đại diện và dùng công cụ đo tài nguyên khi cần.</td></tr>
+<tr><td>Environment dependency</td><td>Test đọc fixture từ source tree. App chạy trên Simulator cần fixture thật sự được chép vào bundle.</td><td>Launch app đã build và kiểm import qua UI. Đọc lại resources trong target khi fail.</td></tr>
+<tr><td>Error propagation</td><td>Loader báo thiếu fixture nhưng view xóa danh sách mà không hiển thị alert.</td><td>Tiêm fixture lỗi hoặc dùng một chế độ test dành riêng, kiểm người dùng nhận thông báo có thể hiểu.</td></tr>
+</tbody></table></div>
+<p class="callout">Các trường hợp trên là ví dụ để chọn phạm vi kiểm tra. Lab gieo <b>một</b> lỗi wiring. Hai package test verify thuật toán tìm đoạn và query trắng. XCUITest verify hành vi import → search → mở nguồn. Bạn có thể thêm test chuyên biệt cho resource lifecycle khi dự án có rủi ro đó. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-10-why-end-to-end-testing-changes-results/#the-blind-spots-of-unit-tests">L10, The Blind Spots of Unit Tests</a>.</p>
+</div>
+
+<div class="idea">
+<h3>Phân tầng test theo câu hỏi và chi phí feedback</h3>
+<figure>
+<svg viewBox="0 0 868 254" role="img" aria-labelledby="l10-levels" xmlns="http://www.w3.org/2000/svg">
+<title id="l10-levels">Ba tầng verification trả lời ba câu hỏi với phạm vi tăng dần</title>
+<path d="M42 220H402L351 169H93Z" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+<path d="M101 158H343L290 104H154Z" fill="none" stroke="var(--muted)" stroke-width="2"/>
+<path d="M162 94H281L222 29Z" fill="none" stroke="var(--ok)" stroke-width="2"/>
+<g fill="currentColor" font-size="17">
+<text x="222" y="82" text-anchor="middle">E2E</text><text x="222" y="138" text-anchor="middle">Integration</text><text x="222" y="201" text-anchor="middle">Unit</text>
+<text x="466" y="80">Người dùng có đến đúng màn hình?</text><text x="466" y="132">Module truyền đúng match và ID?</text><text x="466" y="190">Search trả đúng đoạn và số kết quả?</text>
+<text x="466" y="211" font-size="14" fill="var(--muted)">Phạm vi hẹp giúp lặp nhanh, vị trí fail cụ thể</text>
+</g>
+<g fill="none" stroke="var(--muted)" stroke-width="2"><path d="M282 75H434"/><path d="M343 128H434"/><path d="M402 185H434"/></g></svg>
+<figcaption>Kim tự tháp cho biết nên có nhiều bài kiểm nhanh và chọn vài đường end-to-end quan trọng. Mỗi tầng mang một loại evidence.</figcaption>
+</figure>
+<p class="analogy">🍳 Ví dụ đời thường: Kiểm pin trước khi lắp remote, kiểm remote có phát tín hiệu, rồi bấm thử để xem TV đổi kênh. Ba lần kiểm tương ứng với unit, integration và end-to-end.</p>
+<p class="define"><b>Testing adequacy gradient</b> của L10 mô tả phạm vi phát hiện lỗi tương tác tăng khi nhiều thành phần thật cùng chạy. Giữ những test nhỏ để tìm nhanh tầng nào hỏng và dùng test xuyên luồng để verify những ranh giới người dùng đi qua.</p>
+<p class="callout">Unit test trả lời một câu hẹp như “chuỗi toàn khoảng trắng cho ra kết quả nào”. Integration test có thể nối loader fixture thật với <code>NotesSearch</code> để kiểm dữ liệu và ID đi qua cả hai lớp. XCUITest kiểm app đã build, target bundle resources, navigation stack và nội dung xuất hiện trên Simulator. Điều kiện import 1 fixture, tìm 1 query và chạm 1 kết quả giúp test UI ổn định hơn loop (vòng lặp) qua nhiều feature.</p>
+<div class="callout ok"><b>Definition of Done của thay đổi xuyên tầng.</b> Package vẫn xanh, cùng XCUITest đỏ ở starter và xanh ở bản sửa, nội dung hiển thị có ID của ghi chú đúng, và diff chỉ bao gồm sửa đích cùng target UI test đã chỉ định. Lưu evidence để người review (rà soát) có thể verify lại.</div>
+<p class="callout">Khi agent (AI tự đọc repo, sửa file, chạy lệnh) biết trước có UI test, nó có thêm lý do đọc contract (thoả thuận đầu vào/đầu ra) giữa search và view, chọn fixture có thể lặp lại và xem đường lỗi đi tới đâu. Test tạo feedback cụ thể trong lúc làm và giúp người review nhận ra một bản sửa quá phạm vi. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-10-why-end-to-end-testing-changes-results/#end-to-end-testing-not-only-changes-results-%E2%80%94-it-changes-behavior">L10, End-to-End Testing Not Only Changes Results</a>.</p>
+</div>
+
+<div class="idea">
+<h3>Đưa feedback review vào harness</h3>
+<figure>
+<svg viewBox="0 0 900 275" role="img" aria-labelledby="l10-review" xmlns="http://www.w3.org/2000/svg">
+<title id="l10-review">Review phát hiện pattern, viết phép kiểm, thông báo đủ hướng sửa và đưa vào harness</title>
+<defs><marker id="review-tip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--muted)"/></marker></defs>
+<g stroke="var(--muted)" stroke-width="2" fill="none" marker-end="url(#review-tip)">
+<path d="M185 70H228"/><path d="M379 70H426"/><path d="M635 70H679"/>
+<path d="M303 122V219H426"/>
+</g>
+<g fill="none" stroke-width="2"><rect x="20" y="33" width="165" height="74" rx="9" stroke="var(--accent)"/>
+<path d="M303 18L379 70L303 122L227 70Z" stroke="var(--accent)"/>
+<rect x="428" y="33" width="207" height="74" rx="9" stroke="var(--accent)"/>
+<rect x="681" y="33" width="198" height="74" rx="9" stroke="var(--ok)"/>
+<rect x="428" y="185" width="228" height="70" rx="9" stroke="var(--muted)"/></g>
+<g text-anchor="middle" fill="currentColor" font-size="16">
+<text x="102" y="64">Review phát hiện</text><text x="102" y="87" font-size="13">lookup nguồn bằng index</text>
+<text x="303" y="65">Diễn đạt được</text><text x="303" y="85" font-size="13">thành invariant?</text>
+<text x="402" y="61" fill="var(--ok)" font-size="13">Có</text><text x="324" y="156" fill="var(--bad)" font-size="13">Chưa</text>
+<text x="530" y="63">Test hoặc lint rule</text><text x="530" y="85" font-size="13">tái hiện vi phạm có chủ đích</text>
+<text x="780" y="63">Đưa vào verify</text><text x="780" y="85" font-size="13">lỗi có gợi ý sửa</text>
+<text x="542" y="216">Giữ feedback cụ thể</text><text x="542" y="238" font-size="13">bổ sung ví dụ để làm rõ contract</text>
+</g></svg>
+<figcaption>Biến pattern lặp lại thành phép kiểm có thể chạy. Nếu điều kiện còn mơ hồ, giữ ví dụ cụ thể và làm rõ invariant (điều luôn phải đúng) trước.</figcaption>
+</figure>
+<p class="analogy">🍳 Ví dụ đời thường: Quầy giao hàng nhiều lần nhầm thùng vì đọc vị trí trên kệ. Quét mã thùng trước khi giao biến nhắc nhở của quản lý thành một bước phát hiện sai ngay ở quầy.</p>
+<p class="define"><b>Review feedback promotion</b> chuyển nhận xét lặp lại sang test hoặc quy tắc tự động. <b>Agent-oriented error message</b> đưa thêm vị trí, nguyên nhân có thể kiểm và hành động sửa, để phiên agent tiếp theo dùng được ngay.</p>
+<p class="callout">Một invariant kiến trúc hữu ích cho Notes Lab là package logic không phụ thuộc SwiftUI. Một invariant hành vi hữu ích là UI dùng định danh nguồn trong match khi xác định destination. Invariant đầu có thể kiểm qua dependency hoặc lint rule. Invariant sau cần test hành vi với ít nhất hai ghi chú, do app chọn nhầm bằng index vẫn có thể compile và trả ID đúng ở package.</p>
+<pre><code>Vi phạm: kết quả simctl mở ghi chú Verification.
+Kỳ vọng: màn hình hiển thị note-detail-simulator.
+Phạm vi sửa: kiểm destination của NavigationLink trong NotesLabApp.swift.
+Để xác nhận: chạy lại testSearchOpensMatchingNote với cùng fixture.</code></pre>
+<p>Mẫu thông báo trên giúp hướng điều tra về UI. Khi test fail trước khi tìm thấy nút, hãy báo bước import, tìm kiếm hoặc môi trường trước. Chỉ đưa gợi ý sửa destination sau khi log xác nhận app đã tap đúng kết quả. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-10-why-end-to-end-testing-changes-results/#testing-pyramid-and-review-feedback-promotion">L10, Testing Pyramid and Review Feedback Promotion</a>.</p>
+<div class="callout warn"><b>Đặt ranh giới trước rồi kiểm bằng lệnh.</b> Viết rõ ràng một điều phải luôn đúng, chẳng hạn “UI mở nguồn theo ID của match”. Sau đó gieo một vi phạm để xác nhận phép kiểm thật sự phát hiện. Phần triển khai vẫn có thể dùng <code>NavigationLink</code> hoặc một cơ chế navigation tương đương, miễn hành vi kiểm được. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-10-why-end-to-end-testing-changes-results/#how-to-do-it">L10, How to Do It</a>.</div>
+</div>
+
+<h3>Thiết kế một đăng ký kiểm tra cho thay đổi chạm ranh giới</h3>
+<p>Hãy tưởng tượng pull request thêm nút <b>Mở nguồn</b> cho kết quả tìm kiếm. Reviewer cần biết dữ liệu nào được giữ, màn hình nào xuất hiện và làm sao phân biệt lỗi package với lỗi UI. Trong mô tả PR, ghi fixture, query, expected source và lệnh test. Trong test, kiểm những mốc tối thiểu để mỗi failure mang một thông tin. Chờ một element bằng <code>waitForExistence</code> sau thao tác bất đồng bộ giúp assertion (câu kiểm trong test) tự mô tả bước đã tới. Mở bảng bên dưới khi cần tra bước kiểm tương ứng với output.</p>
+<details class="hint"><summary>Mở bảng phân loại output khi review</summary>
+<table>
+<thead><tr><th>Lần chạy dừng ở đâu?</th><th>Evidence có được</th><th>Bước xem tiếp</th></tr></thead>
+<tbody>
+<tr><td>Không chạy tới test case</td><td>Có lỗi build, scheme hoặc kết nối runtime.</td><td>Đọc build error đầu tiên và xác nhận simulator destination.</td></tr>
+<tr><td>Không tìm thấy hàng kết quả</td><td>App đã launch và nhập query. Luồng chưa tới tap.</td><td>Kiểm fixture, trạng thái của list và accessibility identifier của hàng.</td></tr>
+<tr><td>Tap đúng hàng, không thấy màn hình Simulator</td><td>Boundary giữa kết quả tìm và destination đã lộ lỗi.</td><td>So ID nguồn, destination và UI hiển thị. Giữ assertion đỏ.</td></tr>
+<tr><td>Màn hình đúng, test vẫn đỏ</td><td>Cần phân biệt identifier sai với hành vi sai.</td><td>Đọc accessibility tree hoặc ảnh trong result bundle trước khi sửa test.</td></tr>
+</tbody></table>
+</details>
+<p>Khi chuyển bài học vào CI, giữ lại hai tầng. Package test chạy ở cửa vào nhanh để người sửa logic có feedback ngay. Đặt các XCUITest theo vài luồng sản phẩm thực sự chạm nhiều tầng. Thiết lập device và runtime một cách rõ ràng để lỗi môi trường xuất hiện trong preflight (kiểm môi trường đầu phiên). Nếu đường này thường xuyên flake ở bước launch, chẩn đoán môi trường trước khi thêm retry. Một retry chỉ có giá trị khi người review còn biết lượt nào hỏng và hỏng ở đâu.</p>
+<div class="callout">Feedback tốt giúp agent phân biệt thất bại thao tác và thất bại hành vi. Ví dụ log “Mở nguồn đã được chạm, màn hình hiển thị sai ID” hữu ích hơn một thông báo chung “UI test failed”. Khi thêm rubric (bảng tiêu chí chấm) hoặc phép kiểm tự động, đưa thông tin này vào output cùng đường dẫn assertion.</div>
+
+<h2>🧰 Chuẩn bị</h2>
+<ul class="checklist">
+<li><label><input type="checkbox"> Có quyền đọc repo private, Git đã xác thực GitHub và có thư mục trống riêng cho bài.</label></li>
+<li><label><input type="checkbox"> Xcode 26.3 (17C529), XcodeGen 2.49.0, iPhone 17 Pro Max / iOS 26.4. Deployment target iOS 18.0.</label></li>
+<li><label><input type="checkbox"> Xcode và Simulator mở được trên máy. Terminal macOS thường chạy SwiftPM và <code>xcodebuild</code>.</label></li>
+</ul>
+<div class="callout">Build log có thể ghi <code>iPhoneSimulator26.2.sdk</code>. Đây là SDK trong Xcode 26.3. Đích chạy test của bài là Simulator runtime 26.4. Hai thông tin dùng cho hai giai đoạn khác nhau.</div>
+
+<h2>🛠 Thực hành <span class="optional-tag">~45 phút</span></h2>
+<ol class="steps">
+<li><h3>Checkout starter và giữ lỗi có chủ đích</h3>
+<p>Chạy trong thư mục dành cho bài. App có đủ fixture và giao diện. Starter còn mở nhầm nguồn và chưa chứa target UI test.</p>
+<pre><code>git clone https://github.com/giauhuynhfreec/harness-engineering-ios-lab.git notes-lab
+cd notes-lab
+git switch --detach lesson-10-starter</code></pre>
+<p class="expect">Tag starter của Phase 2 trỏ tới commit <code>075c8ff</code>. Giữ nguyên callsite của nút Mở nguồn đến khi đã ghi được lượt đỏ.</p>
+</li>
+<li><h3>Chạy package và đọc đúng lớp kết quả</h3>
+<pre><code>swift test --package-path NotesCore</code></pre>
+<p>Đọc <code>searchReturnsMatchingPassageAndSource()</code> và <code>blankQueryHasNoResults()</code> ở phần Swift Testing. XCTest compatibility summary có thể in <code>Executed 0 tests</code> trước phần này.</p>
+<p class="expect"><code>Test run with 2 tests in 0 suites passed</code>. Package cung cấp đoạn và ID đúng. Kết quả này chưa xác nhận SwiftUI đi tới đúng destination.</p>
+</li>
+<li><h3>Đưa UI test vào checkout mà giữ nguyên source app</h3>
+<p>Tag solution chứa test và cấu hình target. Lệnh sau lấy đúng hai đường dẫn cần cho test. <code>--staged --worktree</code> đưa cả file test mới vào index, để bước diff cuối tính đúng. File <code>NotesLab/NotesLabApp.swift</code> tiếp tục giữ regression starter.</p>
+<pre><code>git restore --source lesson-10-solution --staged --worktree -- project.yml NotesLabUITests
+xcodegen generate</code></pre>
+<p class="expect">Output của XcodeGen có đường dẫn <code>NotesLab.xcodeproj</code>. Project là artifact (tệp harness tạo ra hoặc giữ trong repo) sinh lại từ <code>project.yml</code>. Nếu cần thay target, chỉnh YAML rồi generate lại.</p>
+</li>
+<li><h3>Chạy lượt đỏ và tìm assertion cuối cùng đã tới</h3>
+<pre><code>xcodebuild -project NotesLab.xcodeproj -scheme NotesLab \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max,OS=26.4' \
+  -parallel-testing-enabled NO -derivedDataPath .build-ios \
+  -resultBundlePath open-source-red.xcresult test</code></pre>
+<p>Trong output dài, dò các mốc <code>import-fixtures</code>, nhập <code>simctl</code>, tap <code>open-source-simulator:0</code> và đợi <code>note-detail-simulator</code>. Test phải đi qua cả bốn mốc để chứng minh lỗi destination đã xuất hiện.</p>
+<pre><code>Tap "open-source-simulator:0" Button
+Waiting 5.0s for "note-detail-simulator" StaticText to exist
+OpenSourceTests.swift:19: error: ... XCTAssertTrue failed
+** TEST FAILED **</code></pre>
+<div class="callout warn">⚠️ Nếu log dừng ở build, Simulator, nhập query hoặc tìm nút, ghi đúng bước đã fail trước. Đỏ ở một lỗi khác chưa phải evidence cho regression điều hướng. Giữ tên result bundle duy nhất cho mỗi lần chạy.</div>
+</li>
+<li><h3>Mở Xcode và sửa đúng một destination</h3>
+<p class="callout warn">Trong Terminal tại checkout bài, chạy <code>pwd</code> để lấy đường dẫn đầy đủ. Trong Xcode dùng File → Open và nhập đúng đường dẫn đó tới <code>NotesLab.xcodeproj</code>. Trước khi sửa, nhấp phải <code>NotesLabApp.swift</code> trong Project navigator rồi chọn Show in Finder để xác nhận file nằm trong checkout vừa lấy từ <code>pwd</code>. Nếu Xcode đang hiện file từ checkout khác hoặc Computer Use không cho đối chiếu đường dẫn, dùng mục “Nếu bạn để agent sửa file” bên dưới từ đúng checkout. Dùng Project navigator để mở <code>NotesLab/NotesLabApp.swift</code>. Tìm <code>NavigationLink("Mở nguồn")</code> bên trong danh sách kết quả. <code>note</code> ở đây đã được lookup từ <code>match.noteID</code>, nên dùng chính giá trị đó để mở chi tiết.</p>
+<p><b>Dòng cũ</b> chọn một ghi chú khác nếu danh sách có nhiều mục.</p>
+<pre><code>NavigationLink("Mở nguồn") { detail(notes.first(where: { $0.id != note.id }) ?? note) }</code></pre>
+<p><b>Dòng mới</b> truyền ghi chú đã khớp.</p>
+<pre><code>NavigationLink("Mở nguồn") { detail(note) }</code></pre>
+<p>Lưu file. Giữ nguyên query, fixture, accessibility identifier và XCUITest để hai lượt cùng kiểm một hành vi.</p>
+<details class="hint"><summary>Nếu bạn để agent sửa file</summary>
+<p>Cho agent chạy đoạn sau từ thư mục <code>notes-lab</code> của bài. Đoạn này chỉ áp dụng khi starter còn đúng một dòng lỗi. Người học trên Xcode dùng cách sửa trực tiếp ở trên.</p>
+<pre><code>python3 - &lt;&lt;'PYFIX'
+from pathlib import Path
+
+app = Path("NotesLab/NotesLabApp.swift")
+source = app.read_text()
+wrong = "detail(notes.first(where: { $0.id != note.id }) ?? note)"
+assert source.count(wrong) == 1, "Hãy kiểm tra checkout starter trước khi sửa"
+app.write_text(source.replace(wrong, "detail(note)"))
+PYFIX</code></pre>
+</details>
+</li>
+<li><h3>Chạy lại cùng test và giữ cả hai bundle</h3>
+<p>Lệnh giữ nguyên scheme, device và đường dẫn derived data. Đặt tên mới cho result bundle xanh. Có thể mở bundle trong Xcode để xem log từng thao tác. Nếu môi trường Computer Use không đọc được result navigator, dùng output test và bundle làm evidence.</p>
+<pre><code>xcodebuild -project NotesLab.xcodeproj -scheme NotesLab \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max,OS=26.4' \
+  -parallel-testing-enabled NO -derivedDataPath .build-ios \
+  -resultBundlePath open-source-green.xcresult test</code></pre>
+<p class="expect"><code>testSearchOpensMatchingNote</code> pass, 1 test và 0 failure. So với lượt đỏ, assertion màn hình đích giờ nhìn thấy <code>note-detail-simulator</code>.</p>
+</li>
+<li><h3>So diff và ghi giới hạn evidence</h3>
+<pre><code>git diff lesson-10-solution -- NotesLab/NotesLabApp.swift project.yml NotesLabUITests
+swift test --package-path NotesCore</code></pre>
+<p>Diff rỗng khi ba đường dẫn khớp checkpoint. Chạy package lần nữa để giữ evidence hai ca logic vẫn xanh. Ghi hai bundle, test name và vị trí assertion đỏ. Lượt UI này kiểm một luồng trên một runtime. Các luồng như import tài liệu hỏng hay mở nguồn sau khi relaunch sẽ cần case khác.</p>
+</li>
+</ol>
+
+<h2>✅ Kết quả mong đợi</h2>
+<div class="callout ok">Xong bài khi có một lượt đỏ do màn hình sai, một lượt xanh dùng cùng test, và diff rỗng ở ba đường dẫn checkpoint. Báo cả exit code và assertion, vì exit code một mình không chỉ ra test đã tới bước nào.</div>
+<div class="table-wrap"><table>
+<thead><tr><th>Evidence</th><th>Trước sửa</th><th>Sau sửa</th></tr></thead>
+<tbody><tr><td>Swift Testing</td><td>2 test pass</td><td>2 test pass</td></tr>
+<tr><td>XCUITest</td><td>1 fail ở assertion màn hình đích</td><td>1 pass, 0 fail</td></tr>
+<tr><td><code>.xcresult</code></td><td><code>open-source-red.xcresult</code></td><td><code>open-source-green.xcresult</code></td></tr>
+<tr><td>Hành vi</td><td>Chạm kết quả <code>simctl</code> mở ghi chú Verification</td><td>Chạm cùng kết quả mở ghi chú Simulator</td></tr></tbody>
+</table></div>
+
+<h2>🧯 Lỗi hay gặp</h2>
+<div class="table-wrap"><table><thead><tr><th>Triệu chứng</th><th>Việc cần kiểm</th></tr></thead><tbody>
+<tr><td>Scheme không có test</td><td>Kiểm đã restore <code>project.yml</code> và <code>NotesLabUITests</code>, sau đó chạy XcodeGen.</td></tr>
+<tr><td>Xcodebuild không thấy runtime hoặc <code>CoreSimulatorService connection became invalid</code></td><td>Kiểm Simulator có đúng device/runtime và dùng Terminal macOS thường. Có thể mở project, chọn device và dùng Product → Test trong Xcode để chạy cùng test. Ghi hai lượt trong Report navigator.</td></tr>
+<tr><td>Test đỏ tại bước tìm nút</td><td>Kiểm fixture đã import và query đúng <code>simctl</code>. Phân biệt lỗi trước thao tác chạm với lỗi chỉ xuất hiện sau chạm.</td></tr>
+<tr><td>Bundle tên cũ đã tồn tại</td><td>Chọn tên mới và giữ bộ đỏ/xanh để so. Không sửa test chỉ để làm output xanh.</td></tr>
+<tr><td>Xcode mở project nhưng Computer Use không đọc được editor</td><td>Dùng callout “Nếu bạn để agent sửa file” để thay đúng destination trong checkout. Chấm bằng console và result bundle khi Xcode UI không đọc được.</td></tr>
+</tbody></table></div>
+
+<h2>🧠 Tự kiểm tra <span class="quiz-score"></span></h2><div class="quiz" data-qid="10-q1"><p class="q">Test package xanh chứng minh gì?</p><button class="opt">Màn hình đúng</button><button class="opt" data-correct="true">Kết quả của logic trong phạm vi test</button><button class="opt">Toàn bộ app chạy được</button><div class="explain">Test package bao phủ kết quả logic. Điều hướng được kiểm riêng.</div></div><div class="quiz" data-qid="10-q2"><p class="q">Test đỏ do thiếu Simulator có bắt regression không?</p><button class="opt" data-correct="true">Chưa, chưa tới assertion hành vi</button><button class="opt">Có, mọi lần đỏ đều bắt regression</button><button class="opt">Có nếu app chạy ở máy khác</button><div class="explain">Cần chạy tới đường thao tác và quan sát màn hình sai.</div></div><div class="quiz" data-qid="10-q3"><p class="q">Giữ điều gì giữa hai lượt?</p><button class="opt">Tên bundle y hệt</button><button class="opt">Chỉ giữ tên app</button><button class="opt" data-correct="true">Cùng test và cùng fixture</button><div class="explain">Giữ điều kiện kiểm đồng nhất để đo tác động của bản sửa.</div></div>
+<h2>📝 Nhớ 3 ý</h2><ol class="recap"><li>Package test giữ vòng feedback nhanh.</li><li>XCUITest kiểm wiring qua hành vi.</li><li>Đỏ trước khi sửa, xanh khi chạy lại.</li></ol>
+<h2>🏋️ Bài tập mở rộng</h2><p>Thử mô tả một kiểm tra khác cho truy vấn không có kết quả.</p><details class="hint"><summary>💡 Gợi ý</summary><p>Nhập query không nằm trong fixture.</p></details><details class="exercise"><summary>🔑 Lời giải</summary><p>Kiểm không có nút Mở nguồn sau khi nhập chuỗi không khớp.</p></details>
+<h2>📚 Nguồn</h2><p>L10 là Lecture 10 của khóa gốc. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-10-why-end-to-end-testing-changes-results/">Đọc lecture gốc</a>.</p></main>
+<footer class="page-foot"><nav class="lesson-nav"><a href="09-chot-bang-evidence.html">← Bài 09</a><span class="lesson-actions"><button class="btn copy-results" type="button">📋 Copy kết quả bài này</button><button class="complete-btn" type="button">Đánh dấu hoàn thành bài</button></span><a href="11-quan-sat-runtime.html">Bài 11 →</a></nav></footer><script src="../assets/js/course.js"></script></body></html>

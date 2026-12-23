@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 14 · Graph có nhánh blocked</title><link rel="stylesheet" href="../assets/css/course.css"><link rel="icon" href="../assets/favicon.png" sizes="128x128" type="image/png"><link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"></head>
+<body data-course="learn-harness-engineering-ios" data-lesson="14">
+<header class="page-head"><a class="crumb" href="../index.html">← Mục lục</a><div class="kicker">Bài 14 · ⏱ 45 phút</div><h1>Graph có nhánh blocked</h1>
+<ul class="objectives"><li>Viết contract (thoả thuận đầu vào/đầu ra) của node, edge, shared state và routing.</li><li>Giữ checkpoint sau từng edge và kiểm ba kết quả kết thúc bằng fixture (dữ liệu mẫu cho test).</li></ul><nav class="journey" aria-label="Lộ trình"><a href="01-doi-chung.html" data-lesson="01">01</a> <a href="02-nam-subsystem.html" data-lesson="02">02</a> <a href="03-repo-la-nguon-thong-tin.html" data-lesson="03">03</a> <a href="04-huong-dan-theo-lop.html" data-lesson="04">04</a> <a href="05-ban-giao-qua-hai-phien.html" data-lesson="05">05</a> <a href="06-khoi-dong-bang-preflight.html" data-lesson="06">06</a> <a href="07-gioi-han-pham-vi.html" data-lesson="07">07</a> <a href="08-feature-list.html" data-lesson="08">08</a> <a href="09-chot-bang-evidence.html" data-lesson="09">09</a> <a href="10-xcuitest.html" data-lesson="10">10</a> <a href="11-quan-sat-runtime.html" data-lesson="11">11</a> <a href="12-ban-giao-sach.html" data-lesson="12">12</a> <a href="13-loop-co-diem-dung.html" data-lesson="13">13</a> <a href="14-graph-co-nhanh.html" data-lesson="14">14</a> <a href="15-tong-ket.html" data-lesson="15">15</a></nav>
+</header>
+<main>
+<h2>🖼 Bức tranh lớn</h2>
+<figure><svg viewBox="0 0 940 256" role="img" aria-label="Preflight, implement và verify dẫn tới accept, retry hoặc blocked" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="l14-flow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path fill="var(--muted)" d="M0 0L8 4L0 8Z"/></marker></defs>
+<g fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#l14-flow)">
+<path d="M193 84H277"/><path d="M457 84H527"/><path d="M710 84H779"/>
+<path d="M107 137V178"/><path d="M618 139V164H369V114"/><path d="M618 164V207H688"/>
+</g>
+<g fill="none" stroke-width="2"><path d="M107 29L193 84L107 137L21 84Z" stroke="var(--accent)"/><rect x="279" y="56" width="178" height="56" rx="8" stroke="var(--accent)"/><path d="M618 28L710 84L618 139L528 84Z" stroke="var(--accent)"/><rect x="781" y="56" width="141" height="56" rx="8" stroke="var(--ok)"/><rect x="21" y="180" width="172" height="54" rx="8" stroke="var(--bad)"/><rect x="690" y="181" width="232" height="56" rx="8" stroke="var(--bad)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="15"><text x="107" y="79">Preflight</text><text x="107" y="99">READY?</text><text x="232" y="71">Có</text><text x="367" y="89">Implement</text><text x="618" y="79">Verify</text><text x="618" y="100">PASS?</text><text x="744" y="70">Có</text><text x="851" y="90" fill="var(--ok)">ACCEPT</text><text x="146" y="160" fill="var(--bad)">Thiếu</text><text x="107" y="213" fill="var(--bad)">BLOCKED</text><text x="477" y="153">RETRY còn lượt</text><text x="806" y="203" fill="var(--bad)">Hết lượt → STOP_BUDGET</text><text x="806" y="224" fill="var(--bad)">Công cụ lỗi → BLOCKED</text></g>
+</svg><figcaption>Luồng chính đi từ điều kiện đầu vào đến phép kiểm độc lập. Các đường rẽ được ghi thành quy tắc có thể đọc lại.</figcaption></figure>
+<p class="callout">Ở bài 13 một controller (bộ điều khiển vòng lặp) lặp maker (agent làm) và evaluator (agent chấm). Bài này thêm một nhánh thiếu điều kiện trước lần gọi maker đầu tiên. Cùng một candidate (bản ứng viên) sai có thể quay lại để sửa, trong khi thiếu reference phải dừng với số lượt bằng 0. Lecture 14, ký hiệu <b>L14</b>, dùng graph để đưa việc chuyển trạng thái ra khỏi suy luận ngầm của agent (AI tự đọc repo, sửa file, chạy lệnh). <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-14-graph-engineering/">L14 · From Single Loops to Graph Engineering</a>.</p>
+<h2>💡 Ý chính</h2>
+<div class="idea"><h3>Đặt tên việc và đường chuyển</h3>
+<p class="analogy">Một xưởng tiếp nhận xe qua quầy kiểm, kho phụ tùng, chỗ sửa và chỗ chạy thử. Công việc ở mỗi chỗ tương ứng node. Phiếu chuyển sang chỗ khác tương ứng edge. Hồ sơ trên xe là trạng thái, còn luật đọc phiếu để chọn nơi tiếp theo là routing.</p>
+<p class="define callout"><b>Node</b> là việc có input và output rõ. <b>Edge</b> mô tả nơi nhận kết quả. <b>Shared state</b> giữ dữ liệu cần handoff (bàn giao) giữa các node. <b>Routing</b> chọn edge dựa trên kết quả hiện tại và budget (giới hạn số lượt hoặc chi phí). Việc ghi được bản đồ này giúp thấy đường lỗi có thực sự quay về đúng bước.</p>
+<p class="callout">Ví dụ iOS: preflight (kiểm môi trường đầu phiên) chọn UUID Simulator, implement chuẩn bị fixture hoặc bản sửa, verify chạy một ca. Nếu destination không có, điều cần làm là khôi phục môi trường. Nếu assert sai nội dung, việc cần làm là sửa hoặc tái hiện code. Nếu cả hai bị quy thành một nhãn “fail”, graph có thể đưa agent về sai node và mất thêm lượt.</p>
+<div class="table-wrap"><table><thead><tr><th>Node</th><th>Input</th><th>Output dùng để route</th></tr></thead><tbody>
+<tr><td>preflight</td><td>Mode và reference hiện có</td><td>READY hoặc lý do như MISSING_REFERENCE</td></tr>
+<tr><td>implement</td><td>Feedback của ca sai, hoặc start</td><td>Artifact candidate JSON hoặc lỗi maker</td></tr>
+<tr><td>verify</td><td>Candidate và reference cố định</td><td>PASS, RETRY kèm case sai, hoặc lỗi của phép kiểm</td></tr>
+</tbody></table></div>
+<p class="callout">Trong lab, mỗi node gọi script tất định. L14 còn mô tả graph mà một node là agent độc lập: node implement có context và loop (vòng lặp) riêng, verifier dùng context mới và đọc artifact (tệp harness tạo ra hoặc giữ trong repo), còn edge chỉ mang dữ liệu cần thiết. Mẫu shell của bài giúp quan sát phần routing mà chưa phụ thuộc model, network hay framework. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-14-graph-engineering/#take-the-graph-apart-nodes-edges-state-routing">L14 · Nodes, Edges, State, Routing</a>.</p>
+</div>
+<div class="idea"><h3>Checkpoint là bộ nhớ có contract</h3>
+<figure><svg viewBox="0 0 919 214" role="img" aria-label="Ghi cạnh vào file tạm rồi thay state, nếu không ghi được thì giữ bản cũ" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="l14-state" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path fill="var(--muted)" d="M0 0L8 4L0 8Z"/></marker></defs>
+<g fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#l14-state)"><path d="M208 78H267"/><path d="M451 78H508"/><path d="M361 127V167H510"/><path d="M708 78H751"/></g>
+<g fill="none" stroke-width="2"><rect x="15" y="53" width="193" height="50" rx="8" stroke="var(--accent)"/><path d="M361 27L451 78L361 127L268 78Z" stroke="var(--accent)"/><rect x="510" y="52" width="198" height="52" rx="8" stroke="var(--accent)"/><rect x="753" y="52" width="150" height="52" rx="8" stroke="var(--ok)"/><rect x="512" y="142" width="249" height="52" rx="8" stroke="var(--bad)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="15"><text x="111" y="83">Trạng thái cũ + edge</text><text x="361" y="75">Ghi file tạm</text><text x="361" y="95">thành công?</text><text x="609" y="82">Thay state.json</text><text x="828" y="83">Node kế</text><text x="634" y="173" fill="var(--bad)">BLOCKED · giữ trạng thái hợp lệ cũ</text></g>
+</svg><figcaption>Chỉ chuyển tới node kế sau khi cập nhật trạng thái hoàn tất.</figcaption></figure>
+<p class="define callout"><b>Checkpoint</b> là mốc bền hơn bộ nhớ của tiến trình. Lab ghi <code>node</code> kế tiếp, <code>attempts</code>, <code>feedback</code> và <code>history</code> sau mỗi edge. Bốn trường bổ sung cho dấu vết bài 13 là mode, budget, revision và giờ mở lượt theo UTC. Revision chỉ mô tả HEAD; một controller sửa local vẫn cần lưu diff theo report.</p>
+<p class="callout">Tránh ghi thẳng vào file trạng thái khi nó là dữ liệu cần đọc lại. Mẫu tạo một file tạm cùng thư mục, ghi JSON hoàn chỉnh rồi đổi tên thay thế. Nếu jq fail giữa chừng, bản trạng thái trước còn đọc được. Khi một lần chạy có đúng một writer, cách này giúp reader không thấy JSON đang ghi dở. Kiến trúc có nhiều writer cần thêm quy tắc khoá hoặc merge; cùng đổi tên file không tránh ghi đè giữa hai writer.</p>
+<p class="callout">Checkpoint của lab chỉ dùng để tra cứu sau khi tiến trình kết thúc. Nếu chưa xác định được một thao tác có hệ quả đã chạy hay chưa, dừng để đối chiếu evidence trước khi thực hiện lại. Tự động resume cần thêm việc: validate schema và revision, verify artifact của node, xử lý trường hợp thao tác đã chạy nhưng chưa lưu trạng thái. Ví dụ commit đã tạo mà chưa ghi checkpoint: resume mù có thể tạo thêm commit. Với việc có hệ quả, nên có ID thao tác và điểm dừng trước hành động mà người review (rà soát) phải duyệt. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-14-graph-engineering/#build-your-first-graph-from-scratch">L14 · Build Your First Graph</a>.</p>
+</div>
+<div class="idea"><h3>Thêm graph khi có lý do tách đường đi</h3>
+<figure><svg viewBox="0 0 913 217" role="img" aria-label="Chọn loop đơn nếu luôn cùng hành trình, dùng route rõ khi đường xử lý khác nhau" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="l14-choice" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path fill="var(--muted)" d="M0 0L8 4L0 8Z"/></marker></defs>
+<g fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#l14-choice)"><path d="M207 78H268"/><path d="M453 78H559"/><path d="M361 134V170H559"/></g>
+<g fill="none" stroke-width="2"><rect x="16" y="50" width="191" height="56" rx="8" stroke="var(--accent)"/><path d="M361 23L453 78L361 134L270 78Z" stroke="var(--accent)"/><rect x="561" y="50" width="328" height="56" rx="8" stroke="var(--ok)"/><rect x="561" y="142" width="328" height="56" rx="8" stroke="var(--accent)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="15"><text x="112" y="83">Xem các lần retry</text><text x="361" y="76">Cùng một</text><text x="361" y="96">đường sửa?</text><text x="505" y="66">Có</text><text x="396" y="158" fill="var(--bad)">Không</text><text x="725" y="83">Giữ loop đơn và budget</text><text x="725" y="176">Đặt tên node, route và điều kiện dừng</text></g>
+</svg><figcaption>Route có ích khi loại lỗi, dữ liệu hoặc quyền thực thi yêu cầu một cách xử lý khác.</figcaption></figure>
+<p class="callout">Một loop tối ưu số test pass có thể xóa test khó để làm số tăng. Đó là ví dụ của Goodhart trong L14: mục tiêu đo bị tối ưu lệch khỏi kết quả cần có. Chốt ca bắt buộc và review diff của evaluator ở một tầng có thể từ chối thay đổi rule. Nếu đích không còn hợp lệ, dừng để xem lại đích, thay vì yêu cầu agent cố đạt chỉ số.</p>
+<p class="callout">Hai loop độc lập cũng có thể tranh cùng Simulator, bundle name hoặc source file. Khi thêm nhánh song song, đặt ownership cho mỗi artifact, cấp workspace riêng và xác định thứ tự hoặc quy tắc ghép. Với iOS, thường chỉ cần tách phép kiểm package chạy nhanh khỏi nhóm UI cần cùng tài nguyên, rồi ghép evidence vào một checkpoint. Lab giữ thứ tự tuần tự để quan sát routing trước. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-14-graph-engineering/#three-structural-failures-of-a-single-loop-at-scale">L14 · Structural Failures</a>.</p>
+</div>
+<h3>Đọc trạng thái và viết quy tắc trước khi nối thêm node</h3>
+<p class="callout">Dùng graph khi cần phân biệt “sửa được bằng một candidate mới” với “thiếu điều kiện bên ngoài”, hoặc có nhiều luồng cần hợp nhất evidence. Nếu mọi lần đỏ đều quay lại cùng một task và dữ liệu nhỏ, controller của bài 13 có thể đủ. Mỗi node mới thêm contract input/output, cách debug và trách nhiệm giữ checkpoint. Chọn đường nhỏ nhất để sửa đúng quá trình đang vướng.</p>
+<div class="table-wrap"><table><thead><tr><th>Rủi ro L14</th><th>Biểu hiện trong iOS</th><th>Điểm kiểm của graph</th></tr></thead><tbody>
+<tr><td>Goodhart</td><td>Tăng số ca xanh bằng lọc bỏ ca mở nguồn bị sai.</td><td>Đối chiếu số ca và ID; evaluator giữ reference độc lập.</td></tr>
+<tr><td>Không xem lại mục tiêu</td><td>Tối ưu tốc độ build Debug trong lúc Release đang fail signing.</td><td>Cho route blocked hoặc review nếu mục tiêu lệch phạm vi cần giao.</td></tr>
+<tr><td>Xung đột</td><td>Hai job đòi cùng simulator hoặc sửa cùng file trạng thái.</td><td>Đặt tài nguyên sở hữu theo lượt, checkpoint riêng rồi mới hợp nhất evidence.</td></tr>
+</tbody></table></div>
+<p class="callout">L14 gọi các phép kiểm gắn với thực tế là anchor. Với Notes Lab, anchor là bốn output cụ thể gồm cấu trúc, ID, index và passage. Với app thật, có thể là XCUITest và matching test độc lập. Một metric giúp sắp xếp triage, còn quyết định phát hành cần xem evidence đúng phạm vi. Trong bài, <code>ACCEPT</code> chỉ nói candidate mô phỏng đạt. Controller không mở Xcode hoặc merge.</p>
+<p class="callout">Bốn lớp prompt, context, loop và graph có thể cùng tồn tại. Prompt chỉ rõ công việc một node. Context chứa những gì node được đọc. Loop điều khiển việc retry ở mức nhỏ. Graph chọn sang bước nào khi nhận kết quả. Một workflow xác định còn có thể dùng toàn node là function; graph agent trong ví dụ L14 cho node quyền dùng công cụ và loop riêng. Lab Bash giữ node tất định để người học kiểm đường đi chính xác. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-14-graph-engineering/#graph-vs-workflow-not-just-a-rename">L14 · Graph vs. Workflow</a>.</p>
+<h3>Điều gì khiến một đường retry đáng tin?</h3>
+<p class="callout">Giả sử team thêm import Markdown từ Files vào một app ghi chú. Build pass mới xác nhận source compile được. Node verify còn phải biết mình đã cài đúng build, chọn đúng fixture và mở được màn hình đích. Khi import thành công nhưng nút mở nguồn đi sai màn hình, lần retry nên giữ cùng simulator và fixture, chuyển cho maker tên ca sai và expected/actual. Khi thiếu quyền đọc fixture, gửi lại cùng prompt cho maker chỉ tạo thêm log. Nhánh preflight dừng để ghi điều kiện cần khôi phục, chẳng hạn vị trí fixture hoặc simulator UUID.</p>
+<p class="callout">Bạn có thể khoanh nguyên nhân ngay từ edge cuối. <code>verify → implement</code> cho biết evaluator đã chạy và trả về một ca cần sửa. <code>verify → STOP_BUDGET</code> cho biết vẫn còn ca đỏ sau lần cuối. <code>verify → BLOCKED</code> cho biết phép kiểm chưa tạo được verdict. Trong report iOS, ba đường này cần evidence khác nhau: expected/actual, lịch sử các lần sửa, hoặc stderr của công cụ. Để giữ evidence khi cần nhập ca vào CI, ghi cả path artifact và revision, rồi giữ log cùng kết quả test theo chính sách lưu artifact của job.</p>
+<p class="callout">Nếu phải phục hồi phiên dở, đọc edge mới nhất và kiểm artifact mà edge đó handoff. Ví dụ trạng thái ghi tiếp theo là verify, nhưng candidate trong thư mục tạm đã hết hạn. Lúc này cần quyết định có thể gọi maker lại với đúng feedback hay phải dừng chờ người xử lý. Điều quan trọng là việc phục hồi tuân cùng budget và làm rõ lịch sử, để hai lần chạy lại không bị đếm thành một lần đã được kiểm. Trong bài, mỗi lệnh bắt đầu mới và tạo scratch riêng, nên checkpoint cũ dùng để đọc lại kết quả.</p>
+<h2>🧰 Chuẩn bị</h2>
+<ul class="checklist"><li><label><input type="checkbox"> Git đọc được repo private, Bash, jq và ripgrep.</label></li><li><label><input type="checkbox"> Thư mục bắt đầu trống. Bài dùng fixture cục bộ, không cần Simulator, Xcode hoặc model bổ sung.</label></li></ul>
+<p class="callout">Máy đã kiểm lab: macOS arm64, jq 1.7.1-apple. Notes Lab dùng Xcode 26.3, deployment target iOS 18.0 và iPhone 17 Pro Max / iOS 26.4 ở các bài UI. Bài này giữ app và toolchain iOS làm checkpoint tham chiếu.</p>
+<h2>🛠 Thực hành</h2>
+<ol class="steps">
+<li><h3>Đo đường tuyến tính</h3>
+<pre><code>git clone --single-branch --no-tags --branch lesson-14-starter https://github.com/giauhuynhfreec/harness-engineering-ios-lab.git notes-lab
+cd notes-lab
+git status --short
+git rev-parse --short HEAD
+cat task-prompt.md
+scripts/run-local-graph.sh &gt; ../linear.log 2&gt;&amp;1
+printf 'linear_exit=%s\n' "$?"
+cat ../linear.log</code></pre>
+<p class="expect">Working tree sạch. Starter tạo 1 candidate và đưa <code>RETRY title_only</code>, exit 1. Lấy thư mục từ dòng <code>run_dir</code>. Chỉ có candidate, chưa có <code>state.json</code> và chưa route lần sai này. So sánh như vậy giữ maker và evaluator giữa trước và sau.</p>
+</li>
+<li><h3>Viết bảng node, edge và shared state</h3>
+<p class="callout">Tạo <code>docs/local-graph.md</code>. Dùng khung này để ghi bảng. Chú ý <code>attempts</code> tăng khi gọi maker. Preflight thiếu reference vẫn có trạng thái với 0 lượt. Lỗi evaluator không tính thành RETRY; budget kết thúc chỉ sau verdict dưới chuẩn.</p>
+<pre><code># Graph fixture Notes Lab
+- State: mode, budget, attempts, feedback, revision, startedAt UTC, node, history.
+- Writer: một controller. Mỗi cạnh ghi checkpoint vào thư mục của lượt.
+| Node | Kết quả | Node kế |
+| --- | --- | --- |
+| preflight | READY / thiếu điều kiện | […] |
+| implement | Có candidate / maker lỗi | […] |
+| verify | PASS / RETRY còn lượt / RETRY hết lượt / evaluator lỗi | […] |
+- Scope: giữ app, test, fixture, maker và evaluator.</code></pre>
+<p class="callout">Đọc <code>scripts/graph-preflight.sh</code>. Mode <code>blocked</code> cố ý trỏ tới một file reference chưa tồn tại. Giữ tình huống đó nguyên vẹn. Hai mode còn lại đọc reference đã có. <code>stuck</code> dùng maker của bài 13, luôn phát lại candidate thiếu title-only.</p>
+</li>
+<li><h3>Tạo controller ghi trạng thái</h3>
+<p class="callout">Thay nội dung <code>scripts/run-local-graph.sh</code> bằng <b>hai khối theo thứ tự</b>. Khối đầu đi từ shebang đến hết <code>transition</code>. Dán khối thứ hai ngay dưới nó trong cùng file, từ <code>while true</code> đến <code>done</code>. Hai khối là nội dung file, chưa phải lệnh để gõ riêng. Dùng nút Copy để lấy nguyên văn từng khối nếu phần hiển thị bị cắt.</p>
+<pre><code>#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+block() {
+    printf 'BLOCKED: %s\n' "$1" &gt;&amp;2
+    exit 2
+}
+
+mode="${1:-}"
+budget="${2:-}"
+case "$mode" in
+    normal|stuck|blocked) ;;
+    *) block INVALID_MODE ;;
+esac
+case "$budget" in
+    1|2|3) ;;
+    *) block INVALID_BUDGET ;;
+esac
+command -v jq &gt;/dev/null 2&gt;&amp;1 || block MISSING_JQ
+
+run_dir="$(mktemp -d /tmp/noteslab-graph.XXXXXX)" || block SCRATCH_ERROR
+state="$run_dir/state.json"
+revision="$(git rev-parse --short HEAD)" || block REVISION_ERROR
+started="$(date -u '+%Y-%m-%dT%H:%M:%SZ')" || block CLOCK_ERROR
+node=preflight
+attempt=0
+feedback=start
+jq -n --arg mode "$mode" --argjson budget "$budget" \
+    --arg revision "$revision" --arg started "$started" \
+    '{node:"preflight", mode:$mode, budget:$budget, attempts:0, feedback:"start",
+      revision:$revision, startedAt:$started, history:[]}' &gt; "$state.next" &amp;&amp; mv "$state.next" "$state" || block STATE_ERROR
+printf 'state=%s\n' "$state" || block OUTPUT_ERROR
+
+transition() {
+    local next="$1" detail="$2"
+    jq --arg next "$next" --arg detail "$detail" --arg feedback "$feedback" \
+        --argjson attempt "$attempt" '
+        .history += [{from:.node, to:$next, attempt:$attempt, detail:$detail}]
+        | .node = $next | .attempts = $attempt | .feedback = $feedback
+    ' "$state" &gt; "$state.next" &amp;&amp; mv "$state.next" "$state" || block STATE_ERROR
+    node="$next"
+}</code></pre>
+<p>Nối phần route ngay bên dưới.</p>
+<pre><code>while true; do
+    case "$node" in
+        preflight)
+            if result="$(scripts/graph-preflight.sh "$mode")" &amp;&amp; [[ "$result" == READY ]]; then
+                transition implement "$result"
+            else
+                transition BLOCKED "${result:-PREFLIGHT_ERROR}"
+            fi ;;
+        implement)
+            attempt=$((attempt + 1))
+            candidate="$run_dir/candidate-$attempt.json"
+            if scripts/make-loop-candidate.sh "$mode" "$feedback" &gt; "$candidate"; then
+                transition verify "candidate-$attempt.json"
+            else
+                transition BLOCKED MAKER_ERROR
+            fi ;;
+        verify)
+            if ! verdict="$(scripts/evaluate-loop-candidate.sh "$candidate")"; then
+                transition BLOCKED EVALUATOR_ERROR
+            else
+                case "$verdict" in
+                    PASS) transition ACCEPT "$verdict" ;;
+                    "RETRY "*)
+                        feedback="${verdict#RETRY }"
+                        if (( attempt &lt; budget )); then
+                            transition implement "$verdict"
+                        else
+                            transition STOP_BUDGET "$verdict"
+                        fi ;;
+                    *) transition BLOCKED INVALID_VERDICT ;;
+                esac
+            fi ;;
+        ACCEPT) printf '%s\n' ACCEPT; exit 0 ;;
+        STOP_BUDGET) printf '%s\n' STOP_BUDGET; exit 1 ;;
+        BLOCKED) printf '%s\n' BLOCKED; exit 2 ;;
+        *) block INVALID_NODE ;;
+    esac
+done</code></pre>
+<pre><code>bash -n scripts/run-local-graph.sh</code></pre>
+<p class="expect">Kiểm cú pháp không in lỗi. File starter đã có quyền chạy. Chỉ cập nhật trạng thái sau khi ghi đủ cùng filesystem, sau đó mới chuyển biến <code>node</code>. Nếu phép ghi lỗi, dừng với diagnostic trên stderr. Trạng thái chưa khởi tạo có thể chưa có path để đọc.</p>
+</li>
+<li><h3>Đọc output và edge đã đi trên ba đường</h3>
+<pre><code>for mode in normal stuck blocked; do
+  code=0
+  scripts/run-local-graph.sh "$mode" 3 &gt; "../$mode.log" 2&gt;&amp;1 || code=$?
+  printf '%s exit=%s\n' "$mode" "$code"
+  cat "../$mode.log"
+  state_file="$(sed -n 's/^state=//p' "../$mode.log")"
+  jq '{mode,node,attempts,budget,revision,startedAt,history}' "$state_file"
+done</code></pre>
+<p class="expect">Máy tác giả thấy <code>normal</code> exit 0, <code>ACCEPT</code>, 3 candidate và hai edge <code>verify → implement</code>. <code>stuck</code> exit 1, <code>STOP_BUDGET</code>, đúng 3 candidate và lỗi title-only còn nguyên. <code>blocked</code> exit 2, <code>BLOCKED</code>, chỉ ghi <code>preflight → BLOCKED</code> với MISSING_REFERENCE và 0 lần gọi maker.</p>
+<div class="table-wrap"><table><thead><tr><th>Lượt</th><th>Chốt</th><th>Attempt</th><th>Edge hoặc evidence chính</th></tr></thead><tbody>
+<tr><td>Starter tuyến tính</td><td>RETRY chưa thực hiện</td><td>1</td><td>Candidate có, trạng thái chưa có.</td></tr>
+<tr><td>Graph normal</td><td>ACCEPT</td><td>3</td><td>Hai vòng quay về implement, rồi PASS.</td></tr>
+<tr><td>Graph stuck</td><td>STOP_BUDGET</td><td>3</td><td>Feedback còn sai sau khi dùng hết budget.</td></tr>
+<tr><td>Graph blocked</td><td>BLOCKED</td><td>0</td><td>Chỉ một edge từ preflight.</td></tr>
+</tbody></table></div>
+<p class="callout">So bằng log thực tế, không chấm chỉ theo dòng cuối. Mở riêng tệp trạng thái của lượt blocked để kiểm mảng history đúng một phần tử. Các lượt sau chạy ở scratch directory riêng nên không được đọc nhầm file của đường normal.</p>
+<pre><code>blocked_state="$(sed -n 's/^state=//p' ../blocked.log)"
+jq -e '.node == "BLOCKED" and .attempts == 0 and (.history | length) == 1' "$blocked_state"
+git diff --check
+git diff --exit-code HEAD -- NotesLab NotesCore NotesLabUITests project.yml LoopFixtures \
+  scripts/run-local-loop.sh scripts/graph-preflight.sh scripts/make-loop-candidate.sh \
+  scripts/evaluate-loop-candidate.sh
+git status --short</code></pre>
+<p class="expect">Phép kiểm blocked in true, diff app và các công cụ chung rỗng. Chỉ sửa controller graph và thêm tài liệu. Ghi phiếu với từng exit code, node cuối, số attempt, các edge retry và nguyên nhân blocked.</p>
+</li></ol>
+<h2>✅ Tiêu chí đạt</h2><div class="callout ok">Có bảng chuyển đúng ba node, ba trạng thái thực tế với exit 0/1/2 và số lượt 3/3/0, giữ fixture và nguồn. Ghi cả trường hợp baseline chưa biết bước kế. Người tiếp nhận chỉ cần trạng thái để tra việc đã chạy và lý do dừng.</div>
+<h2>🧯 Lỗi hay gặp</h2><div class="table-wrap"><table><thead><tr><th>Triệu chứng</th><th>Cách kiểm tiếp</th></tr></thead><tbody>
+<tr><td>while bị lỗi cú pháp</td><td>Kiểm cả hai khối được lưu trong cùng file và đã chạy bash -n.</td></tr>
+<tr><td>Blocked có candidate</td><td>Kiểm thứ tự chạy preflight và nơi tăng attempts.</td></tr>
+<tr><td>Không thấy path file trạng thái</td><td>Đọc stderr. Có thể phải xử lý công cụ hoặc thư mục tạm trước khi tạo được trạng thái.</td></tr>
+<tr><td>Trạng thái dừng ở verify</td><td>Kiểm terminal output và diagnostic ghi file. Đọc history để biết edge cuối đã lưu.</td></tr>
+</tbody></table></div>
+<h2>🧠 Tự kiểm tra <span class="quiz-score"></span></h2>
+<div class="quiz" data-qid="14-q1"><p class="q">Preflight phát hiện reference thiếu. Attempt nên là bao nhiêu?</p><button class="opt">3, tương ứng budget</button><button class="opt" data-correct="true">0, maker chưa chạy</button><button class="opt">1 vì đã chạy preflight</button><div class="explain">Attempt ghi lần gọi maker, preflight là node riêng.</div></div>
+<div class="quiz" data-qid="14-q2"><p class="q">Evaluator không đọc được candidate. Route nào?</p><button class="opt" data-correct="true">BLOCKED, ghi lỗi phép kiểm</button><button class="opt">RETRY như khi output lệch</button><button class="opt">ACCEPT nếu đã đến verify</button><div class="explain">Phép kiểm chưa hoàn tất nên chưa có verdict hợp lệ.</div></div>
+<div class="quiz" data-qid="14-q3"><p class="q">Khi nào được lưu node mới?</p><button class="opt">Ngay khi dự đoán next</button><button class="opt">Sau khi xoá file trạng thái cũ</button><button class="opt" data-correct="true">Sau khi snapshot mới ghi đủ và thay được trạng thái</button><div class="explain">Không nhảy mất evidence nếu việc ghi bị lỗi.</div></div>
+<h2>🔁 Ôn lại</h2>
+<div class="quiz" data-qid="14-r1"><p class="q">Bài 13 vì sao giữ evaluator độc lập?</p><button class="opt" data-correct="true">Giữ tiêu chí tách khỏi phần maker được quyền sửa</button><button class="opt">Tạo thêm candidate</button><button class="opt">Tăng số lần retry</button><div class="explain">Evidence dựa trên đúng contract đã đặt.</div></div>
+<div class="quiz" data-qid="14-r2"><p class="q">Bài 11 dùng trường nào để ghép đúng runtime evidence với một lượt?</p><button class="opt">Theme của app</button><button class="opt" data-correct="true">Revision, UUID, thời điểm và tên lượt</button><button class="opt">Chỉ tên event</button><div class="explain">Evidence phải thuộc đúng lần chạy và môi trường.</div></div>
+<h2>📝 Nhớ 3 ý</h2><ol class="recap"><li>Đặt contract của node, edge, shared state và routing thành dữ liệu đọc được.</li><li>Dừng blocked khi thiếu dữ liệu hoặc lỗi công cụ, tách khỏi candidate chưa đạt.</li><li>Ghi checkpoint trước khi chuyển bước và giữ budget cho đường retry.</li></ol>
+<h2>🏋️ Bài tập mở rộng</h2><p>Thiết kế thêm điểm pause trước thao tác phát hành một build iOS. Liệt kê dữ liệu cần kiểm để resume an toàn. Chỉ mở lời giải sau khi làm xong.</p>
+<details class="hint"><summary>💡 Gợi ý</summary><p>Gắn artifact với revision và một ID của lần phát hành.</p></details>
+<details class="exercise"><summary>🔑 Lời giải mẫu</summary><p>Tag <code>lesson-14-solution</code> có graph fixture và bảng route. Với resume thật, kiểm trạng thái, revision, artifact và quyết định đã có trước khi giao lại node. Trạng thái chưa verify nên chuyển về preflight hoặc yêu cầu review.</p></details>
+<h2>📚 Nguồn</h2><ul><li><a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-14-graph-engineering/">L14 · From Single Loops to Graph Engineering</a></li><li><a href="https://walkinglabs.github.io/learn-harness-engineering/en/projects/project-08-graph-engineering-first-graph/">Project 08 · Draw Your Workflow as a Graph</a></li></ul>
+</main><footer class="page-foot"><nav class="lesson-nav"><a href="13-loop-co-diem-dung.html">← Bài 13</a><span class="lesson-actions"><button class="btn copy-results" type="button">📋 Copy kết quả bài này</button><button class="complete-btn" type="button">Đánh dấu hoàn thành bài</button></span><a href="15-tong-ket.html">Tổng kết →</a></nav></footer><script src="../assets/js/course.js"></script></body></html>

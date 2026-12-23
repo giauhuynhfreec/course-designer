@@ -1,0 +1,16 @@
+diff --git a/verify.sh b/verify.sh
+index be6557c..69eb14c 100755
+--- a/verify.sh
++++ b/verify.sh
+@@ -1,7 +1,9 @@
+ #!/usr/bin/env bash
+ set -euo pipefail
+ cd "$(dirname "$0")"
++echo "[1/2] Kiểm package và sinh project"
+ ./init.sh
++echo "[2/2] Build NotesLab trên Simulator"
+ xcodebuild -project NotesLab.xcodeproj -scheme NotesLab \
+-  -destination 'platform=iOS Simulator,name=Notes Lab Device,OS=26.4' \
+-  -destination-timeout 1 -derivedDataPath .build-ios build
++  -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max,OS=26.4' \
++  -destination-timeout 10 -derivedDataPath .build-ios build

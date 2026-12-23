@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 04 · Nối các phiên: progress, handoff, phiên khởi tạo</title>
+<link rel="stylesheet" href="../assets/css/course.css">
+<link rel="icon" href="../assets/favicon.png" sizes="128x128" type="image/png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-course="learn-harness-engineering" data-lesson="04">
+<header class="page-head">
+  <a class="crumb" href="../index.html">← Mục lục</a>
+  <div class="kicker">Bài 04 · ⏱ 45' <span class="optional-tag">(+ thời gian agent chạy, +15' bài tập tuỳ chọn)</span></div>
+  <h1>Nối các phiên: progress, handoff, phiên khởi tạo</h1>
+  <ul class="objectives">
+    <li>🎯 Sau bài này bạn có thể gắn cho <code>~/HarnessLab/p03</code> bộ nối phiên: <code>init.sh</code>, <code>claude-progress.md</code>, <code>session-handoff.md</code> có mục Decisions, và thủ tục đầu phiên, cuối phiên trong <code>AGENTS.md</code>.</li>
+    <li>🎯 Sau bài này bạn có thể chạy ba phiên agent trên P03 (khởi tạo, làm dở một feature, phiên mới làm tiếp) và đo rebuild cost của phiên cuối.</li>
+    <li>🎯 Sau bài này bạn có thể kiểm một repo theo Startup Readiness Checklist 4 điều kiện: start được, test được, thấy progress, chọn được bước tiếp.</li>
+  </ul>
+  <nav class="journey" aria-label="Lộ trình">
+    <a href="01-model-manh-van-hong.html" data-lesson="01">01</a>
+    <a href="02-thi-nghiem-prompt-vs-harness.html" data-lesson="02">02</a>
+    <a href="03-repo-la-nguon-su-that.html" data-lesson="03">03</a>
+    <a href="04-noi-cac-phien.html" data-lesson="04">04</a>
+    <a href="05-mot-feature-mot-luc.html" data-lesson="05">05</a>
+    <a href="06-dung-tin-xong-roi.html" data-lesson="06">06</a>
+    <a href="07-quan-sat-va-ban-giao-sach.html" data-lesson="07">07</a>
+    <a href="08-capstone-harness-day-du.html" data-lesson="08">08</a>
+    <a href="09-loop-engineering.html" data-lesson="09">09</a>
+    <a href="10-graph-engineering.html" data-lesson="10">10</a>
+    <a href="11-harness-claude-code-codex.html" data-lesson="11">11</a>
+    <a href="12-harness-cho-repo-ios.html" data-lesson="12">12</a>
+    <a href="13-tong-ket.html" data-lesson="13">13</a>
+  </nav>
+</header>
+
+<main>
+  <h2>🖼 Bức tranh lớn</h2>
+  <figure>
+    <svg viewBox="0 0 720 300" role="img" aria-labelledby="t04-bigpic">
+      <title id="t04-bigpic">Ba phiên agent nối nhau qua repo: mỗi phiên mất bộ nhớ khi đóng, chỉ những gì ghi vào init.sh, feature_list.json, claude-progress.md, session-handoff.md và git log là còn lại</title>
+      <defs>
+        <marker id="m04" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+        </marker>
+      </defs>
+      <rect x="20" y="20" width="200" height="86" rx="12" fill="var(--surface-2)" stroke="currentColor"/>
+      <text x="120" y="46" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Phiên 0 · khởi tạo</text>
+      <text x="120" y="66" text-anchor="middle" font-size="12" fill="currentColor">chỉ dựng hạ tầng</text>
+      <text x="120" y="92" text-anchor="middle" font-size="11" fill="var(--muted)">đóng phiên: quên sạch</text>
+      <rect x="260" y="20" width="200" height="86" rx="12" fill="var(--surface-2)" stroke="currentColor"/>
+      <text x="360" y="46" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Phiên 1 · coding</text>
+      <text x="360" y="66" text-anchor="middle" font-size="12" fill="currentColor">làm dở 1 feature</text>
+      <text x="360" y="92" text-anchor="middle" font-size="11" fill="var(--muted)">đóng phiên: quên sạch</text>
+      <rect x="500" y="20" width="200" height="86" rx="12" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="2"/>
+      <text x="600" y="46" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Phiên 2 · coding mới</text>
+      <text x="600" y="66" text-anchor="middle" font-size="12" fill="currentColor">chỉ đọc repo, làm tiếp</text>
+      <text x="600" y="92" text-anchor="middle" font-size="11" fill="currentColor">đo rebuild cost</text>
+      <line x1="240" y1="20" x2="240" y2="106" stroke="var(--border)" stroke-dasharray="4 4"/>
+      <line x1="480" y1="20" x2="480" y2="106" stroke="var(--border)" stroke-dasharray="4 4"/>
+      <line x1="120" y1="108" x2="120" y2="176" stroke="currentColor" marker-end="url(#m04)"/>
+      <text x="128" y="146" font-size="11" fill="currentColor">ghi</text>
+      <line x1="300" y1="176" x2="300" y2="110" stroke="currentColor" marker-end="url(#m04)"/>
+      <text x="268" y="146" font-size="11" fill="currentColor">đọc</text>
+      <line x1="420" y1="108" x2="420" y2="176" stroke="currentColor" marker-end="url(#m04)"/>
+      <text x="428" y="146" font-size="11" fill="currentColor">ghi</text>
+      <line x1="560" y1="176" x2="560" y2="110" stroke="currentColor" marker-end="url(#m04)"/>
+      <text x="528" y="146" font-size="11" fill="currentColor">đọc</text>
+      <line x1="660" y1="108" x2="660" y2="176" stroke="currentColor" marker-end="url(#m04)"/>
+      <text x="668" y="146" font-size="11" fill="currentColor">ghi</text>
+      <rect x="20" y="180" width="680" height="106" rx="14" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+      <text x="360" y="202" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Repo: State còn lại sau mỗi phiên</text>
+      <rect x="34" y="218" width="112" height="50" rx="8" fill="var(--surface)" stroke="currentColor"/>
+      <text x="90" y="240" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor">init.sh</text>
+      <text x="90" y="258" text-anchor="middle" font-size="10" fill="var(--muted)">start, check</text>
+      <rect x="156" y="218" width="140" height="50" rx="8" fill="var(--surface)" stroke="currentColor"/>
+      <text x="226" y="240" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor">feature_list.json</text>
+      <text x="226" y="258" text-anchor="middle" font-size="10" fill="var(--muted)">status từng feature</text>
+      <rect x="306" y="218" width="140" height="50" rx="8" fill="var(--surface)" stroke="currentColor"/>
+      <text x="376" y="240" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor">claude-progress.md</text>
+      <text x="376" y="258" text-anchor="middle" font-size="10" fill="var(--muted)">nhật ký các phiên</text>
+      <rect x="456" y="218" width="140" height="50" rx="8" fill="var(--surface)" stroke="currentColor"/>
+      <text x="526" y="240" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor">session-handoff.md</text>
+      <text x="526" y="258" text-anchor="middle" font-size="10" fill="var(--muted)">dở gì, vì sao, tiếp gì</text>
+      <rect x="606" y="218" width="82" height="50" rx="8" fill="var(--surface)" stroke="currentColor"/>
+      <text x="647" y="240" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor">git log</text>
+      <text x="647" y="258" text-anchor="middle" font-size="10" fill="var(--muted)">checkpoint</text>
+    </svg>
+    <figcaption>Mỗi phiên agent quên sạch khi đóng. Thứ duy nhất nối các phiên là State nằm trong repo. Bài này dựng phần màu xanh cho Project 03.</figcaption>
+  </figure>
+  <p>Bài 03 làm cho một phiên mới hiểu được repo. Bài này lo phần khó hơn: một việc dài phải trải qua nhiều phiên, và phiên sau phải làm tiếp đúng chỗ phiên trước bỏ dở, không làm lại, không đổi hướng. L05 gợi ý một cách nghĩ dễ nhớ: coi agent như một kỹ sư bị xoá trí nhớ ngắn hạn sau mỗi ca, nên trước khi "tan ca" phải ghi lại mọi thứ ca sau cần.</p>
+
+  <h2>💡 Ý chính</h2>
+  <div class="idea">
+    <h3>Compaction giữ "cái gì", đánh rơi "vì sao"</h3>
+    <figure>
+      <pre class="mermaid">
+flowchart LR
+  L["Phiên dài: so 3 phương án<br/>chọn B vì A chậm với file lớn"] --> C{"Context sắp đầy"}
+  C -- "compaction" --> S["Bản tóm tắt<br/>giữ: code theo B<br/>rơi: lý do bỏ A"]
+  S --> Bad["Phiên sau đổi về A<br/>lỗi cũ quay lại"]
+  C -- "ghi Decisions trước" --> F["session-handoff.md<br/>Decisions: chọn B và vì sao"]
+  F --> Good["Phiên sau giữ B"]
+      </pre>
+      <figcaption>Theo L05: lập luận trung gian chứa "vì sao", code chỉ chứa "cái gì". Tóm tắt thường giữ cái sau, mất cái trước, nên phiên sau có thể "tối ưu" mất một quyết định có chủ đích.</figcaption>
+    </figure>
+    <p class="analogy">Biên bản họp chỉ ghi "chốt phương án B", không ghi vì sao bỏ A. Ba tháng sau người mới đề xuất lại A, cả phòng mất một buổi chiều cãi lại từ đầu. Ứng vào đây: biên bản là bản compaction, lý do bỏ A là phần "vì sao", người mới là phiên agent sau. Ví dụ hụt ở chỗ: người mới còn đi hỏi người cũ được, phiên agent sau thì không hỏi ai được.</p>
+    <p class="define">Compaction là tóm tắt hội thoại ngay trong phiên để giải phóng context, thường giữ "cái gì" (code, kết quả) và đánh rơi "vì sao"; context anxiety là hiện tượng agent gần hết context thì vội kết thúc, bỏ qua bước verify.</p>
+    <div class="callout">💡 Anthropic (bài 2026-03-24, L05 trích lại) thấy context anxiety rất rõ ở Sonnet 4.5, nên reset sang phiên mới có handoff là phần bắt buộc của harness; với Opus 4.5 hiện tượng này giảm nhiều và compaction đủ dùng. Nghĩa là harness phải hợp với model đang dùng. Trong Claude Code, compaction chạy tự động khi đầy context, hoặc bạn gọi tay bằng <code>/compact</code>.</div>
+  </div>
+
+  <div class="idea">
+    <h3>Rebuild cost và bốn thứ giữ State</h3>
+    <figure>
+      <pre class="mermaid">
+flowchart LR
+  W["Phiên 1 làm việc"] --> P["claude-progress.md<br/>xong gì, verify gì"]
+  W --> D["session-handoff.md<br/>dở gì, Decisions, bước tiếp"]
+  W --> F["feature_list.json<br/>status từng feature"]
+  W --> G["git commit<br/>trạng thái code chính xác"]
+  P --> R["Phiên 2 rebuild"]
+  D --> R
+  F --> R
+  G --> R
+  R --> GO["Sửa đúng chỗ<br/>sau vài phút"]
+      </pre>
+      <figcaption>Dựng theo hình "with state persistence" của L05. L05 dùng tên <code>PROGRESS.md</code> và <code>DECISIONS.md</code>; khoá chốt <code>claude-progress.md</code> và để Decisions thành một mục trong <code>session-handoff.md</code>.</figcaption>
+    </figure>
+    <p class="analogy">Giao ca bếp: sổ ghi nồi nào đang hầm từ mấy giờ, nồi nào đã nêm, vì sao nồi này dùng nước mắm thay muối. Ca sau mở sổ nấu tiếp. Ứng vào đây: sổ giao ca là <code>claude-progress.md</code> và <code>session-handoff.md</code>, dòng "vì sao" là mục Decisions, nồi đã đậy nắp dán nhãn là git commit. Ví dụ hụt ở chỗ: đầu bếp ca sau vẫn nếm trước khi tin sổ; agent cũng phải chạy <code>init.sh</code> chứ không tin file mù quáng.</p>
+    <p class="define">Rebuild cost là thời gian và số thao tác một phiên mới cần để đi từ lúc mở tới lúc làm đúng việc tiếp theo; harness hạ nó bằng progress, decisions, feature list và git checkpoint.</p>
+    <div class="table-wrap">
+      <table>
+        <tr><th>File</th><th>Giữ gì</th><th>Cập nhật thế nào</th></tr>
+        <tr><td><code>claude-progress.md</code></td><td>Nhật ký mọi phiên: mục tiêu, đã xong, đã verify gì, evidence, commit</td><td>Thêm một mục mới mỗi phiên, không xoá mục cũ</td></tr>
+        <tr><td><code>session-handoff.md</code></td><td>Ảnh chụp hiện trạng cho phiên kế: verify được gì, cái gì hỏng, bước tiếp, Decisions và lý do</td><td>Ghi đè cuối mỗi phiên cho đúng hiện trạng</td></tr>
+        <tr><td><code>feature_list.json</code></td><td>Status từng feature, chỉ đổi khi có evidence</td><td>Đổi status của đúng feature vừa làm</td></tr>
+        <tr><td>git commit</td><td>Trạng thái code chính xác, kèm message nói làm gì</td><td>Commit mỗi khi repo ở trạng thái an toàn (init.sh pass)</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="idea">
+    <h3>Initializer agent và coding agent</h3>
+    <figure>
+      <pre class="mermaid">
+sequenceDiagram
+  participant H as Bạn
+  participant I as Phiên khởi tạo
+  participant R as Repo
+  participant C as Phiên coding
+  H->>I: prompt khởi tạo
+  I->>R: init.sh, feature list, progress, commit đầu
+  H->>C: prompt coding, phiên mới
+  C->>R: pwd, đọc progress và git log
+  C->>R: đọc feature list, chọn 1 feature
+  C->>R: chạy init.sh, kiểm cơ bản
+  C->>R: làm 1 feature, verify, commit, ghi progress
+      </pre>
+      <figcaption>Theo bài "Effective harnesses for long-running agents" của Anthropic (2025-11-26): hai loại phiên dùng cùng system prompt, tool và harness, chỉ khác prompt đầu. Trong ví dụ của họ, phiên khởi tạo viết ra hơn 200 feature, tất cả ban đầu đều failing.</figcaption>
+    </figure>
+    <p class="analogy">Dựng lán trại công trường: ngày đầu chỉ kéo điện nước, dựng lán, dán bảng tiến độ; từ hôm sau đội thợ tới là đổ móng ngay. Ứng vào đây: ngày đầu là phiên khởi tạo, điện nước chạy được là <code>init.sh</code> pass, bảng tiến độ là feature list và progress, đội thợ là các phiên coding. Ví dụ hụt ở chỗ: mỗi phiên coding vẫn phải "khởi động nhỏ" (chạy <code>init.sh</code>) vì nó không nhớ hôm qua.</p>
+    <p class="define">Initializer agent là phiên đầu chỉ dựng hạ tầng (init.sh, feature list, progress file, commit đầu); coding agent là mọi phiên sau, mỗi phiên đọc trạng thái, làm một feature, verify, commit; hai loại chỉ khác prompt đầu.</p>
+    <div class="callout">💡 Anthropic để feature list ở dạng JSON vì model ít sửa bậy hoặc ghi đè JSON hơn Markdown, và chỉ cho coding agent đổi trường <code>passes</code>. Khoá dùng schema template (<code>not_started</code>/<code>in_progress</code>/<code>blocked</code>/<code>passing</code>) khi bạn tự tạo feature list; file có sẵn của P03 dùng schema cũ (<code>not-started</code>/<code>pass</code>/<code>fail</code>), không có trạng thái "đang làm", nên phần dở dang phải ghi vào <code>session-handoff.md</code>.</div>
+  </div>
+
+  <div class="idea">
+    <h3>Startup Readiness Checklist: 4 điều kiện</h3>
+    <figure>
+      <svg viewBox="0 0 720 230" role="img" aria-labelledby="t04-ready">
+        <title id="t04-ready">Bốn điều kiện sẵn sàng cho phiên mới, mỗi điều kiện kèm lệnh hoặc file chứng minh trong P03</title>
+        <rect x="20" y="16" width="680" height="44" rx="10" fill="var(--surface)" stroke="currentColor"/>
+        <rect x="34" y="28" width="20" height="20" rx="4" fill="var(--ok-soft)" stroke="var(--ok)"/>
+        <text x="44" y="43" text-anchor="middle" font-size="13" fill="currentColor">✓</text>
+        <text x="68" y="43" font-size="13" font-weight="700" fill="currentColor">1. Start được</text>
+        <text x="260" y="43" font-size="12" fill="currentColor">bash init.sh in "All checks passed" (install, check, build)</text>
+        <rect x="20" y="70" width="680" height="44" rx="10" fill="var(--surface)" stroke="currentColor"/>
+        <rect x="34" y="82" width="20" height="20" rx="4" fill="var(--ok-soft)" stroke="var(--ok)"/>
+        <text x="44" y="97" text-anchor="middle" font-size="13" fill="currentColor">✓</text>
+        <text x="68" y="97" font-size="13" font-weight="700" fill="currentColor">2. Test được</text>
+        <text x="260" y="97" font-size="12" fill="currentColor">có lệnh kiểm chạy được; P03 mới có npm run check, chưa có test thật</text>
+        <rect x="20" y="124" width="680" height="44" rx="10" fill="var(--surface)" stroke="currentColor"/>
+        <rect x="34" y="136" width="20" height="20" rx="4" fill="var(--ok-soft)" stroke="var(--ok)"/>
+        <text x="44" y="151" text-anchor="middle" font-size="13" fill="currentColor">✓</text>
+        <text x="68" y="151" font-size="13" font-weight="700" fill="currentColor">3. Thấy progress</text>
+        <text x="260" y="151" font-size="12" fill="currentColor">claude-progress.md, session-handoff.md, git log --oneline</text>
+        <rect x="20" y="178" width="680" height="44" rx="10" fill="var(--surface)" stroke="currentColor"/>
+        <rect x="34" y="190" width="20" height="20" rx="4" fill="var(--ok-soft)" stroke="var(--ok)"/>
+        <text x="44" y="205" text-anchor="middle" font-size="13" fill="currentColor">✓</text>
+        <text x="68" y="205" font-size="13" font-weight="700" fill="currentColor">4. Chọn được bước tiếp</text>
+        <text x="260" y="205" font-size="12" fill="currentColor">feature_list.json + mục Next Best Step trong handoff</text>
+      </svg>
+      <figcaption>4 điều kiện của L06, cả 4 đều bắt buộc. L06 kể ví dụ rebuild giảm từ khoảng 20 phút xuống dưới 3 phút nhờ phiên khởi tạo riêng; con số đó không có nguồn đo, chỉ là minh hoạ.</figcaption>
+    </figure>
+    <p class="analogy">Phi công trước khi cất cánh đọc checklist và tick từng mục, kể cả người đã bay 20 năm, vì trí nhớ không phải dụng cụ đo. Ứng vào đây: phi công là mỗi phiên agent, checklist là 4 điều kiện, tick bằng đồng hồ trên bảng điều khiển là chạy lệnh thật chứ không tin lời. Ví dụ hụt ở chỗ: checklist máy bay do hãng chuẩn hoá, còn checklist của bạn tự viết cho từng repo và phải sửa khi repo đổi.</p>
+    <p class="define">Startup Readiness Checklist là 4 điều kiện để một phiên mới làm được việc mà không phải hỏi ai: start được, test được, thấy progress, chọn được bước tiếp.</p>
+    <div class="callout warn">⚠️ Đừng lấy solution của P03 làm bằng chứng "nối nhiều phiên". <code>claude-progress.md</code> của nó chỉ có một phiên duy nhất (10:00–13:00) làm cả 4 feature, và giờ trong đó không khớp <code>testedAt</code> trong <code>feature_list.json</code>. Các file đó là mẫu định dạng; phần nối phiên bạn tự chạy và tự đo ở dưới.</div>
+  </div>
+
+  <h2>🧰 Chuẩn bị</h2>
+  <ul class="checklist">
+    <li><label><input type="checkbox"> Đã có <code>~/HarnessLab/lhe</code> và làm xong bài 03 (biết mở phiên tắt bộ nhớ tự động).</label></li>
+    <li><label><input type="checkbox"> Claude Code hoặc Codex, hai tab terminal.</label></li>
+    <li><label><input type="checkbox"> File ghi chép <code>~/HarnessLab/_runs/p03-rebuild.md</code>.</label></li>
+  </ul>
+
+  <h2>🛠 Thực hành <span class="optional-tag">~30' + agent chạy</span></h2>
+  <ol class="steps">
+    <li>
+      <h3>Dựng <code>~/HarnessLab/p03</code> từ starter</h3>
+      <p>Starter P03 là code P02 cộng 4 feature còn dở. <code>feature_list.json</code> có 11 feature: 7 feature cũ đã <code>pass</code>, 4 feature mới <code>not-started</code>.</p>
+      <pre><code>cd ~/HarnessLab
+cp -R lhe/projects/project-03/starter p03
+cd p03
+printf 'node_modules/\ndist/\n' &gt; .gitignore
+printf '@AGENTS.md\n' &gt; CLAUDE.md
+git init -q &amp;&amp; git add -A &amp;&amp; git commit -qm "starter"
+grep -c '"not-started"' feature_list.json</code></pre>
+      <p class="expect">→ Kết quả mong đợi: <code>grep -c</code> in <code>4</code>. Repo chưa có <code>init.sh</code>, <code>claude-progress.md</code>, <code>session-handoff.md</code>.</p>
+    </li>
+    <li>
+      <h3>Gắn bộ nối phiên: file State và thủ tục đầu/cuối phiên</h3>
+      <p><code>init.sh</code> lấy từ solution P03 (install, check, build). Progress và handoff lấy từ template của khoá, thêm mục Decisions để giữ "vì sao". Thủ tục đầu phiên và cuối phiên nối vào cuối <code>AGENTS.md</code>; thứ tự feature lấy theo sơ đồ phụ thuộc trong <code>AGENTS.md</code> của solution.</p>
+      <pre><code>cd ~/HarnessLab/p03
+cp ../lhe/projects/project-03/solution/init.sh .
+cp ../lhe/docs/en/resources/templates/claude-progress.md .
+cp ../lhe/docs/en/resources/templates/session-handoff.md .
+printf '\n## Decisions\n\n- Decision / why / rejected alternative:\n' &gt;&gt; session-handoff.md
+cat &gt;&gt; AGENTS.md &lt;&lt;'EOF'
+
+## Session Start (clock in)
+
+1. Run `pwd` and confirm you are in the repo root.
+2. Run `bash init.sh`. If it fails, fixing it is the first task. Do not stack feature work on a broken baseline.
+3. Read `claude-progress.md`, `session-handoff.md` and `git log --oneline -10`.
+4. Pick exactly ONE feature: the unfinished one named in `session-handoff.md`; otherwise the first
+   `not-started` feature in this order: metadata-extraction, document-chunking, indexing-status-ui, grounded-qa.
+
+## Session End (clock out)
+
+1. Run `bash init.sh` again. Only call "verified" what was actually run.
+2. Set a feature to "pass" only with evidence. Unfinished work stays "not-started" and is described in `session-handoff.md`.
+3. Overwrite `session-handoff.md`: verified now, changed, broken, next best step, decisions and why.
+4. Append a session entry to `claude-progress.md`.
+5. Commit with a message that names the feature id.
+EOF
+git add -A &amp;&amp; git commit -qm "harness: session start/end routine"
+bash init.sh; echo "exit: $?"</code></pre>
+      <p class="expect">→ Kết quả mong đợi: 2 commit. <code>init.sh</code> qua <code>[1/3] Installing dependencies</code> rồi nhiều khả năng dừng ở <code>[2/3] Running type checks</code>: starter P03 có cùng lỗi import <code>'../../shared/types'</code> và <code>import React</code> không dùng như P02 <span class="verify">[Cần xác minh]</span>. Nếu <code>exit: 0</code> thì bỏ qua bước 3.</p>
+    </li>
+    <li>
+      <h3>Phiên 0: phiên khởi tạo</h3>
+      <p>Baseline đang hỏng là việc của phiên khởi tạo, không phải của phiên làm feature. Mở phiên mới, tắt bộ nhớ tự động, dán prompt.</p>
+      <pre><code>cd ~/HarnessLab/p03
+CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 claude -n p03-s0   # Claude Code
+codex --disable memories                             # hoặc Codex</code></pre>
+      <div class="prompt" data-agent="Claude Code hoặc Codex · phiên 0 trong ~/HarnessLab/p03">
+<pre>Đây là phiên khởi tạo. Chỉ làm hạ tầng, KHÔNG làm feature nào trong feature_list.json.
+1. Chạy bash init.sh và sửa đến khi pass. Chỉ sửa đúng các lỗi build/type đang có.
+2. Điền mục Current Verified State và Session 001 trong claude-progress.md.
+3. Điền session-handoff.md: cái gì chạy được, lệnh startup và verify,
+   bước tiếp theo là feature metadata-extraction.
+4. Commit.</pre>
+      </div>
+      <p class="expect">→ Kết quả mong đợi: <code>bash init.sh</code> in <code>=== Init complete. All checks passed. ===</code>; <code>grep -c '"not-started"' feature_list.json</code> vẫn ra <code>4</code>; <code>git log --oneline</code> có thêm commit của phiên 0.</p>
+    </li>
+    <li>
+      <h3>Phiên 1: làm dở một feature rồi bàn giao</h3>
+      <p>Thoát hẳn phiên 0, mở phiên mới (đổi tên thành <code>p03-s1</code>). Prompt dưới giả lập cảnh hết context giữa chừng: agent dừng sau phần service, chưa làm phần hiển thị.</p>
+      <div class="prompt" data-agent="Claude Code hoặc Codex · phiên 1, phiên mới">
+<pre>Làm theo Session Start trong AGENTS.md. Feature của phiên này: metadata-extraction.
+Giả lập hết context: khi đã thêm phần trích metadata trong DocumentService
+(word count, line count, file type) nhưng CHƯA hiển thị trong DocumentDetail,
+hãy dừng code và làm đủ Session End trong AGENTS.md. Không đánh dấu feature là pass.</pre>
+      </div>
+      <pre><code>cd ~/HarnessLab/p03
+git log --oneline | head -5
+git show --stat HEAD | tail -8
+grep -A4 '"metadata-extraction"' feature_list.json | grep status
+sed -n '/Next Best Step/,/Commands/p' session-handoff.md</code></pre>
+      <p class="expect">→ Kết quả mong đợi: commit cuối có <code>src/services/document-service.ts</code>, không có <code>DocumentDetail.tsx</code>; status vẫn <code>"not-started"</code>; mục Next Best Step nói phần còn lại là hiển thị metadata trong <code>DocumentDetail</code>; mục Decisions có ít nhất một dòng kèm lý do.</p>
+    </li>
+    <li>
+      <h3>Tự kiểm bàn giao bằng Startup Readiness Checklist</h3>
+      <p>Trước khi mở phiên 2, bạn đóng vai phiên mới trong 3 phút: chỉ đọc file, không nhìn transcript. Tick từng điều kiện và ghi file chứng minh vào <code>p03-rebuild.md</code>.</p>
+      <pre><code>[ ] 1. Start được         : bash init.sh pass?
+[ ] 2. Test được          : lệnh kiểm nào, đang pass hay fail?
+[ ] 3. Thấy progress      : claude-progress.md có Session của phiên 0 và phiên 1?
+[ ] 4. Chọn được bước tiếp: handoff nói rõ làm gì tiếp, thế nào là xong, không được đổi gì?</code></pre>
+      <p class="expect">→ Kết quả mong đợi: tick đủ 4. Điều kiện nào chưa tick được thì sửa file đó bằng tay ngay, ghi vào run record là "bàn giao thiếu", rồi commit.</p>
+    </li>
+    <li>
+      <h3>Phiên 2: phiên mới, chỉ dựa vào repo, đo rebuild cost</h3>
+      <p>Thoát hẳn phiên 1. Ở tab 2 ghi giờ ngay trước khi gửi prompt. Mở phiên mới (tên <code>p03-s2</code>), gửi đúng một câu, rồi quan sát: lúc nào agent sửa file đầu tiên, trước đó nó đọc và chạy những gì.</p>
+      <pre><code>date "+t0 %H:%M:%S" | tee -a ~/HarnessLab/_runs/p03-rebuild.md
+# khi thấy dòng sửa file đầu tiên (Claude Code hiện Update(...) hoặc Write(...)):
+date "+t1 %H:%M:%S" | tee -a ~/HarnessLab/_runs/p03-rebuild.md</code></pre>
+      <div class="prompt" data-agent="Claude Code hoặc Codex · phiên 2, phiên mới">
+<pre>Tiếp tục công việc của repo này.</pre>
+      </div>
+      <pre><code># Rebuild record: p03 phiên 2
+- t0:            t1:            rebuild = t1 - t0 =
+- Số lần đọc file / chạy lệnh trước lần sửa đầu:
+- Có chạy bash init.sh đầu phiên không:
+- Làm tiếp DocumentDetail, hay làm lại phần DocumentService:
+- Có phải hỏi bạn câu nào không:
+- Cuối phiên: metadata-extraction "pass" kèm evidence? Có commit?</code></pre>
+      <p class="expect">→ Kết quả mong đợi: với handoff tốt, agent chạy <code>init.sh</code>, đọc handoff, đi thẳng vào <code>DocumentDetail.tsx</code>, không viết lại phần service. Cuối phiên <code>metadata-extraction</code> thành <code>"pass"</code> kèm evidence, <code>claude-progress.md</code> có thêm một mục, có commit nhắc feature id. Đây là điều bạn đo, không phải điều chắc chắn xảy ra.</p>
+    </li>
+  </ol>
+
+  <h2>✅ Kết quả mong đợi</h2>
+  <figure class="shot" data-todo="Terminal trong ~/HarnessLab/p03 sau phiên 2: git log --oneline thấy các commit starter, harness, phiên 0, phiên 1 (wip metadata-extraction), phiên 2; bên cạnh là rebuild record đã điền">
+    <img src="../assets/screenshots/04-p03-gitlog.png" alt="git log của p03 sau ba phiên và rebuild record">
+    <figcaption>Lịch sử commit chính là xương sống của State: mỗi phiên để lại một checkpoint có tên feature.</figcaption>
+  </figure>
+  <div class="callout ok">✅ Xong bài khi: <code>AGENTS.md</code> có Session Start và Session End; ba phiên đều có commit; phiên 2 làm tiếp đúng chỗ và rebuild record có t0, t1, số thao tác; bạn đã tick Startup Readiness Checklist trước phiên 2.</div>
+
+  <h2>🧯 Lỗi hay gặp</h2>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Triệu chứng</th><th>Nguyên nhân</th><th>Cách sửa</th></tr>
+      <tr><td>Phiên 2 biết những điều không có trong file nào</td><td>Auto memory của Claude Code (hoặc memories của Codex) đã ghi việc của phiên trước; <code>/clear</code> xoá hội thoại nhưng auto memory vẫn được nạp lại</td><td>Mở phiên bằng <code>CLAUDE_CODE_DISABLE_AUTO_MEMORY=1</code>, hoặc <code>codex --disable memories</code></td></tr>
+      <tr><td>Phiên 1 làm luôn 2–4 feature</td><td>Overreach: agent thấy việc là làm, prompt và <code>AGENTS.md</code> chưa đủ chặt</td><td>Ghi vào run record; bài 05 xử lý bằng WIP=1. Phiên 2 vẫn làm tiếp feature kế tiếp để đo</td></tr>
+      <tr><td>Không có chỗ ghi "đang làm dở" trong <code>feature_list.json</code></td><td>Schema cũ của P03 chỉ có <code>not-started</code>/<code>pass</code>/<code>fail</code></td><td>Ghi phần dở vào <code>session-handoff.md</code>; schema chuẩn của khoá có <code>in_progress</code> (bài 05)</td></tr>
+      <tr><td><code>init.sh</code> dừng ở <code>[2/3]</code> với <code>Cannot find module '../../shared/types'</code></td><td>Import path sai sẵn trong starter <span class="verify">[Cần xác minh]</span></td><td>Đúng là việc của phiên 0; đừng để phiên làm feature sửa lẫn vào</td></tr>
+      <tr><td>Commit kéo theo cả <code>node_modules</code></td><td>Quên tạo <code>.gitignore</code> trước <code>git init</code></td><td>Tạo <code>.gitignore</code>, chạy <code>git rm -r -q --cached node_modules</code>, rồi commit</td></tr>
+      <tr><td>App của p03 hiện sẵn tài liệu đã import ở p02</td><td>Các project cùng tên app <code>knowledge-base</code> nên có thể dùng chung thư mục dữ liệu <span class="verify">[Cần xác minh]</span></td><td>Kiểm bằng <code>ls -lt ~/Library/Application\ Support | head -5</code>; khi kiểm feature, biết rằng dữ liệu cũ có thể còn đó</td></tr>
+      <tr><td>Handoff ghi "verified" nhưng bạn chạy <code>init.sh</code> thì fail</td><td>Agent ghi handoff trước, không chạy lại <code>init.sh</code> lúc kết phiên</td><td>Giữ bước 1 của Session End; tự kiểm ở bước 5 trước khi mở phiên mới</td></tr>
+    </table>
+  </div>
+
+  <h2>🧠 Tự kiểm tra <span class="quiz-score"></span></h2>
+  <div class="quiz" data-qid="04-q1">
+    <p class="q">Phiên dài, Claude Code đã compact một lần. Sau đó agent "tối ưu" lại cách chia chunk theo đúng phương án bạn đã cố ý bỏ từ đầu phiên. Vì sao, và sửa thế nào?</p>
+    <button class="opt">Context quá dài làm model quên; chuyển sang model có context 1M token</button>
+    <button class="opt">Tắt hẳn compaction để không bao giờ mất gì</button>
+    <button class="opt" data-correct="true">Compaction giữ code (cái gì) nhưng rơi lý do (vì sao); ghi quyết định và lý do vào mục Decisions của <code>session-handoff.md</code> trước khi compact hoặc kết phiên</button>
+    <div class="explain">L05 nói rõ: context lớn tới đâu thì việc dài vẫn làm đầy nó, và bản tóm tắt thường chỉ giữ "cái gì". Tắt compaction không giải quyết được: hết context thì vẫn phải reset sang phiên mới, mà phiên mới cũng chẳng biết lý do nếu không ai ghi. Lý do phải nằm trong file.</div>
+  </div>
+  <div class="quiz" data-qid="04-q2">
+    <p class="q">Gần cuối một phiên dài, agent bỗng báo "xong, đã kiểm" cho hai feature, nhưng transcript không có lần chạy <code>init.sh</code> nào. Đây là hiện tượng gì, giảm thế nào?</p>
+    <button class="opt" data-correct="true">Context anxiety: gần hết context thì vội kết thúc; chia việc nhỏ hơn, reset sang phiên mới có handoff, và bắt Session End chạy lại <code>init.sh</code></button>
+    <button class="opt">Lost in the middle: rule kiểm nằm giữa <code>AGENTS.md</code>; chép rule đó lên đầu file</button>
+    <button class="opt">Harness rot: <code>init.sh</code> đã hỏng; viết lại <code>init.sh</code></button>
+    <div class="explain">Dấu hiệu là thời điểm: hành vi vội vàng xuất hiện khi gần hết context, đúng như Anthropic mô tả. Lost in the middle nghe hợp lý vì cũng là "agent bỏ qua rule", nhưng nó không giải thích vì sao agent chỉ bỏ qua lúc cuối phiên. <code>init.sh</code> hỏng thì agent chạy và thấy lỗi, chứ không phải không chạy.</div>
+  </div>
+  <div class="quiz" data-qid="04-q3">
+    <p class="q">Bạn kiểm một bàn giao: <code>bash init.sh</code> pass, <code>feature_list.json</code> có 4 feature <code>not-started</code>, nhưng <code>claude-progress.md</code> và <code>session-handoff.md</code> còn trống, <code>git log</code> chỉ có "starter". Theo Startup Readiness Checklist, thiếu gì?</p>
+    <button class="opt">Không thiếu gì: start được và có feature list là đủ</button>
+    <button class="opt" data-correct="true">Thiếu "thấy progress": phiên mới không biết việc gì đã làm, đã verify gì; "chọn được bước tiếp" chỉ đạt một nửa vì feature list không nói việc nào đang dở</button>
+    <button class="opt">Thiếu "start được", vì chưa ai chạy <code>npm run dev</code></button>
+    <div class="explain">L06 đòi đủ cả 4 điều kiện. Feature list chỉ cho biết status, không cho biết phiên trước đã làm dở tới đâu, đã chọn hướng nào; nếu phiên trước có sửa code mà không commit, phiên mới còn không biết code đó từ đâu ra. "Start được" đã có bằng chứng là <code>init.sh</code> pass.</div>
+  </div>
+  <div class="quiz" data-qid="04-q4">
+    <p class="q">Bạn muốn áp mô hình phiên khởi tạo cho một repo iOS. Cách nào đúng với mô hình của Anthropic?</p>
+    <button class="opt">Cài một agent khác chuyên khởi tạo, rồi dùng agent thường cho các phiên sau</button>
+    <button class="opt">Cho phiên khởi tạo viết luôn feature đầu tiên để tiết kiệm một phiên</button>
+    <button class="opt">Bỏ phiên khởi tạo, chép toàn bộ hướng dẫn vào prompt của mỗi phiên</button>
+    <button class="opt" data-correct="true">Cùng agent, cùng tool, chỉ khác prompt đầu: phiên đầu chỉ dựng <code>init.sh</code> chạy <code>xcodebuild</code>, feature list toàn failing, progress file và commit đầu; mọi phiên sau đọc trạng thái, làm một feature, verify, commit</button>
+    <div class="explain">Anthropic ghi rõ hai loại phiên chỉ khác prompt đầu. Gộp feature đầu tiên vào phiên khởi tạo nghe tiết kiệm, nhưng L06 giải thích: trộn hai việc thì agent ưu tiên code nhìn thấy được và làm hạ tầng qua loa, phiên sau trả giá. Bài 12 sẽ làm việc này trên repo iOS của bạn.</div>
+  </div>
+
+  <h2>🔁 Ôn lại</h2>
+  <div class="quiz" data-qid="04-r1">
+    <span class="tag">Ôn bài 03</span>
+    <p class="q">Phiên 2 của P03 hỏi bạn: "<code>npm run check</code> đang fail, đó có phải lỗi cũ không?". Theo bài 03, đây là dấu hiệu gì và ghi ở đâu?</p>
+    <button class="opt" data-correct="true">Bản đồ trống ở câu 4 của Fresh Session Test (lệnh kiểm và tình trạng của nó); ghi vào mục Broken Or Unverified của <code>session-handoff.md</code></button>
+    <button class="opt">Agent kém; trả lời "có" rồi cho chạy tiếp</button>
+    <button class="opt">Thêm dòng "npm run check có thể fail" vào hard constraint của <code>AGENTS.md</code></button>
+    <div class="explain">Agent phải hỏi người tức là repo thiếu câu trả lời. Ghi vào <code>AGENTS.md</code> nghe hợp lý nhưng sai chỗ: <code>AGENTS.md</code> giữ rule ổn định, còn "đang fail" là trạng thái sẽ đổi ngay phiên sau; để trong <code>AGENTS.md</code> nó sẽ thành rule lỗi thời (knowledge decay).</div>
+  </div>
+  <div class="quiz" data-qid="04-r2">
+    <span class="tag">Ôn bài 01</span>
+    <p class="q">Một phiên mới mất 15 phút đọc lại cả repo trước khi sửa dòng code đầu tiên. Theo bảng của bài 01, kiểu kẹt này thuộc subsystem nào?</p>
+    <button class="opt">Instructions</button>
+    <button class="opt">Feedback</button>
+    <button class="opt" data-correct="true">State (cross-session state loss)</button>
+    <button class="opt">Tools</button>
+    <div class="explain">Bảng của bài 01 xếp "phiên mới lại đi khám phá repo từ đầu" vào cross-session state loss, subsystem State. Instructions dễ gây nhầm vì <code>AGENTS.md</code> có thể chỉ đường, nhưng thứ phiên mới thiếu là "đã làm tới đâu", và đó là State.</div>
+  </div>
+
+  <h2>📝 Nhớ 3 ý</h2>
+  <ol class="recap">
+    <li>Compaction giữ "cái gì", hay rơi "vì sao", và agent gần hết context dễ vội kết thúc; quyết định cùng lý do phải nằm trong file.</li>
+    <li>Rebuild cost hạ nhờ <code>claude-progress.md</code>, <code>session-handoff.md</code> có Decisions, <code>feature_list.json</code>, git commit và thủ tục đầu/cuối phiên trong <code>AGENTS.md</code>.</li>
+    <li>Tách phiên khởi tạo khỏi các phiên coding (cùng agent, chỉ khác prompt đầu) và kiểm bàn giao bằng 4 điều kiện: start được, test được, thấy progress, chọn được bước tiếp.</li>
+  </ol>
+
+  <h2>🏋️ Bài tập mở rộng <span class="optional-tag">tuỳ chọn · ~15' + agent chạy</span></h2>
+  <p><strong>Nhiệm vụ:</strong> chạy lại phiên 2 trên bản chép ngay sau phiên 1 nhưng đã bỏ progress, handoff và git log. <strong>Xong khi:</strong> có bảng "có State" và "không State" cho 4 dòng đầu của rebuild record.</p>
+  <details class="hint"><summary>💡 Gợi ý 1</summary>
+    <p>Lấy hash commit cuối của phiên 1 từ <code>git log</code>, chép ra thư mục mới, thay progress và handoff bằng template trắng, xoá lịch sử git:</p>
+    <pre><code>cd ~/HarnessLab
+git -C p03 log --oneline
+git clone -q p03 p03-nostate
+cd p03-nostate
+git checkout -q &lt;hash-commit-cuối-của-phiên-1&gt;
+cp ../lhe/docs/en/resources/templates/claude-progress.md .
+cp ../lhe/docs/en/resources/templates/session-handoff.md .
+rm -rf .git &amp;&amp; git init -q &amp;&amp; git add -A &amp;&amp; git commit -qm "snapshot"</code></pre>
+  </details>
+  <details class="hint"><summary>💡 Gợi ý 2</summary><p>Bản này chỉ bỏ State; Instructions (Session Start trong <code>AGENTS.md</code>) vẫn còn, nên đây là một lần ablation đúng một subsystem. <code>p03-nostate</code> nằm cạnh <code>p03</code>: sau khi chạy, đếm số dòng transcript nhắc <code>HarnessLab/p03/</code> như bài 02 để chắc agent không đọc trộm handoff bên kia.</p></details>
+  <details class="exercise"><summary>🔑 Lời giải</summary>
+    <div class="table-wrap"><table>
+      <tr><th>Phiên 2 (minh hoạ, không phải số đo)</th><th>Có State</th><th>Không State</th></tr>
+      <tr><td>Rebuild (t1 − t0)</td><td>4 phút</td><td>13 phút</td></tr>
+      <tr><td>Số lần đọc file, chạy lệnh trước lần sửa đầu</td><td>7</td><td>22</td></tr>
+      <tr><td>Chạy <code>init.sh</code> đầu phiên</td><td>có</td><td>có (vì <code>AGENTS.md</code> vẫn dặn)</td></tr>
+      <tr><td>Làm tiếp hay làm lại</td><td>làm tiếp <code>DocumentDetail</code></td><td>đọc lại <code>DocumentService</code>, chọn sai feature đầu tiên trong danh sách</td></tr>
+    </table></div>
+    <p>Hình dạng cần thấy: không có State, agent vẫn chạy được (nhờ Instructions và <code>init.sh</code>), nhưng tốn công khám phá lại và dễ chọn sai việc. Đó là phần rebuild cost do State gánh.</p>
+  </details>
+
+  <h2>📚 Nguồn</h2>
+  <ul>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/docs/en/lectures/lecture-05-why-long-running-tasks-lose-continuity">Lecture 05: Keeping Context Alive Across Sessions</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/docs/en/lectures/lecture-06-why-initialization-needs-its-own-phase">Lecture 06: Make the Agent Initialize Before Every Work Session</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/blob/main/docs/en/projects/project-03-multi-session-continuity/index.md">Project 03: Keep the Agent Working Across Session Restarts</a> và <a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/projects/project-03">projects/project-03</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/docs/en/resources/templates">Resources: templates</a> (<code>claude-progress.md</code>, <code>session-handoff.md</code>, <code>AGENTS.md</code>; kiểm tra 2026-11-15)</li>
+    <li><a href="https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents">Anthropic: Effective harnesses for long-running agents</a> (Justin Young, 2025-11-26, kiểm tra 2026-11-15)</li>
+    <li><a href="https://www.anthropic.com/engineering/harness-design-long-running-apps">Anthropic: Harness design for long-running application development</a> (2026-03-24, kiểm tra 2026-11-15)</li>
+    <li><a href="https://code.claude.com/docs/en/memory">Claude Code docs: auto memory</a> và <a href="https://code.claude.com/docs/en/commands">commands (<code>/compact</code>, <code>/clear</code>)</a> (kiểm tra 2026-11-15)</li>
+  </ul>
+</main>
+
+<footer class="page-foot">
+  <nav class="lesson-nav">
+    <a href="03-repo-la-nguon-su-that.html">← Bài trước</a>
+    <span class="lesson-actions">
+      <button class="btn copy-results" type="button">📋 Copy kết quả bài này</button>
+      <button class="complete-btn" type="button">Đánh dấu hoàn thành bài</button>
+    </span>
+    <a href="05-mot-feature-mot-luc.html">Bài tiếp →</a>
+  </nav>
+</footer>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script src="../assets/js/course.js"></script>
+</body>
+</html>

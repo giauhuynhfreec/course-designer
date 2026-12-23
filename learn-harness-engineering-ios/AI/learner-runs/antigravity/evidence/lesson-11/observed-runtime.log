@@ -1,0 +1,4 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-02 11:56:36.019 Df NotesLab[57304:11faef] [com.harnesslab.notes:NotePipeline] event=import_parse fixture=simulator inputParagraphs=3 outputParagraphs=2
+2026-12-02 11:56:36.019 Df NotesLab[57304:11faef] [com.harnesslab.notes:NotePipeline] event=import_parse fixture=testing inputParagraphs=2 outputParagraphs=2
+2026-12-02 11:56:40.503 Df NotesLab[57304:11faef] [com.harnesslab.notes:NotePipeline] event=search_submit resultCount=0

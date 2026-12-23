@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 11 · Soi harness của Claude Code và Codex</title>
+<link rel="stylesheet" href="../assets/css/course.css">
+<link rel="icon" href="../assets/favicon.png" sizes="128x128" type="image/png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-course="learn-harness-engineering" data-lesson="11">
+<header class="page-head">
+  <a class="crumb" href="../index.html">← Mục lục</a>
+  <div class="kicker">Bài 11 · ⏱ 35' <span class="optional-tag">(+10' bài tập tuỳ chọn)</span></div>
+  <h1>Soi harness của Claude Code và Codex</h1>
+  <ul class="objectives">
+    <li>🎯 Sau bài này bạn có thể điền bảng so sánh 5 subsystem giữa Claude Code và Codex, mỗi ô dẫn được về docs chính thức hoặc <code>--help</code>.</li>
+    <li>🎯 Sau bài này bạn có thể kiểm tra file hướng dẫn nào Claude Code và Codex thật sự nạp khi chạy trong <code>~/HarnessLab/p06</code>.</li>
+    <li>🎯 Sau bài này bạn có thể viết và chạy thử một Stop hook chặn Claude Code báo xong khi <code>npm run check</code> còn lỗi.</li>
+  </ul>
+  <nav class="journey" aria-label="Lộ trình">
+    <a href="01-model-manh-van-hong.html" data-lesson="01">01</a>
+    <a href="02-thi-nghiem-prompt-vs-harness.html" data-lesson="02">02</a>
+    <a href="03-repo-la-nguon-su-that.html" data-lesson="03">03</a>
+    <a href="04-noi-cac-phien.html" data-lesson="04">04</a>
+    <a href="05-mot-feature-mot-luc.html" data-lesson="05">05</a>
+    <a href="06-dung-tin-xong-roi.html" data-lesson="06">06</a>
+    <a href="07-quan-sat-va-ban-giao-sach.html" data-lesson="07">07</a>
+    <a href="08-capstone-harness-day-du.html" data-lesson="08">08</a>
+    <a href="09-loop-engineering.html" data-lesson="09">09</a>
+    <a href="10-graph-engineering.html" data-lesson="10">10</a>
+    <a href="11-harness-claude-code-codex.html" data-lesson="11">11</a>
+    <a href="12-harness-cho-repo-ios.html" data-lesson="12">12</a>
+    <a href="13-tong-ket.html" data-lesson="13">13</a>
+  </nav>
+</header>
+
+<main>
+  <h2>🖼 Bức tranh lớn</h2>
+  <figure>
+    <svg viewBox="0 0 720 360" role="img" aria-labelledby="t11-bigpic">
+      <title id="t11-bigpic">Repo của bạn ở giữa, dùng chung cho hai runtime Claude Code và Codex, mỗi runtime có cơ chế harness riêng</title>
+      <defs>
+        <marker id="m11" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+        </marker>
+      </defs>
+      <!-- Claude Code -->
+      <rect x="12" y="16" width="220" height="328" rx="18" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+      <text x="122" y="44" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor">Claude Code (runtime)</text>
+      <rect x="28" y="62" width="188" height="40" rx="9" fill="var(--surface)" stroke="currentColor"/>
+      <text x="122" y="87" text-anchor="middle" font-size="12" fill="currentColor">CLAUDE.md theo 4 scope</text>
+      <rect x="28" y="112" width="188" height="40" rx="9" fill="var(--surface)" stroke="currentColor"/>
+      <text x="122" y="137" text-anchor="middle" font-size="12" fill="currentColor">hooks · .claude/settings.json</text>
+      <rect x="28" y="162" width="188" height="40" rx="9" fill="var(--surface)" stroke="currentColor"/>
+      <text x="122" y="187" text-anchor="middle" font-size="12" fill="currentColor">subagent · .claude/agents/</text>
+      <rect x="28" y="212" width="188" height="40" rx="9" fill="var(--surface)" stroke="currentColor"/>
+      <text x="122" y="237" text-anchor="middle" font-size="12" fill="currentColor">permission mode · --worktree</text>
+      <rect x="28" y="262" width="188" height="40" rx="9" fill="var(--surface)" stroke="currentColor"/>
+      <text x="122" y="287" text-anchor="middle" font-size="12" fill="currentColor">/compact · --resume</text>
+      <text x="122" y="328" text-anchor="middle" font-size="11" fill="var(--muted)">"cộng": nhiều cơ chế trong lõi</text>
+      <!-- Repo -->
+      <rect x="262" y="70" width="196" height="220" rx="18" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="2"/>
+      <text x="360" y="98" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor">Repo của bạn</text>
+      <text x="360" y="116" text-anchor="middle" font-size="11" fill="var(--muted)">dùng chung cho cả hai</text>
+      <text x="360" y="146" text-anchor="middle" font-size="12" fill="currentColor">AGENTS.md</text>
+      <text x="360" y="168" text-anchor="middle" font-size="12" fill="currentColor">CLAUDE.md = @AGENTS.md</text>
+      <text x="360" y="190" text-anchor="middle" font-size="12" fill="currentColor">init.sh · npm run check</text>
+      <text x="360" y="212" text-anchor="middle" font-size="12" fill="currentColor">feature_list.json</text>
+      <text x="360" y="234" text-anchor="middle" font-size="12" fill="currentColor">claude-progress.md</text>
+      <text x="360" y="268" text-anchor="middle" font-size="11" fill="var(--muted)">khoá học dựng phần này</text>
+      <line x1="262" y1="180" x2="236" y2="180" stroke="currentColor" marker-end="url(#m11)"/>
+      <line x1="458" y1="180" x2="484" y2="180" stroke="currentColor" marker-end="url(#m11)"/>
+      <!-- Codex -->
+      <rect x="488" y="16" width="220" height="328" rx="18" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="2"/>
+      <text x="598" y="44" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor">Codex (runtime)</text>
+      <rect x="504" y="62" width="188" height="40" rx="9" fill="var(--surface)" stroke="currentColor"/>
+      <text x="598" y="87" text-anchor="middle" font-size="12" fill="currentColor">AGENTS.md: git root → cwd</text>
+      <rect x="504" y="112" width="188" height="40" rx="9" fill="var(--surface)" stroke="currentColor"/>
+      <text x="598" y="137" text-anchor="middle" font-size="12" fill="currentColor">hooks · .codex/hooks.json</text>
+      <rect x="504" y="162" width="188" height="40" rx="9" fill="var(--surface)" stroke="currentColor"/>
+      <text x="598" y="187" text-anchor="middle" font-size="12" fill="currentColor">subagent · .codex/agents/</text>
+      <rect x="504" y="212" width="188" height="40" rx="9" fill="var(--surface)" stroke="currentColor"/>
+      <text x="598" y="237" text-anchor="middle" font-size="12" fill="currentColor">--sandbox · --worktree</text>
+      <rect x="504" y="262" width="188" height="40" rx="9" fill="var(--surface)" stroke="currentColor"/>
+      <text x="598" y="287" text-anchor="middle" font-size="12" fill="currentColor">codex resume · codex fork</text>
+      <text x="598" y="328" text-anchor="middle" font-size="11" fill="var(--muted)">"trừ": dựa vào quy ước repo</text>
+    </svg>
+    <figcaption>Claude Code và Codex là hai harness dựng sẵn quanh model. Phần màu xanh ở giữa là harness trong repo mà bạn đã dựng từ bài 02 tới bài 10; hai tool đọc nó theo cách riêng.</figcaption>
+  </figure>
+  <p>Mười bài trước bạn dựng harness <em>trong repo</em>. Tool bạn dùng hằng ngày cũng là một harness: nó quyết định file nào được nạp, lệnh nào tự chạy, agent con thấy gì. Bài này soi hai tool theo khung 5 subsystem, dựa trên phần Harness designs của repo gốc.</p>
+  <div class="callout warn">⚠️ Phần Harness designs tự ghi: một số số liệu Claude Code lấy từ bản phân tích v2.1.88 (có thể đã cũ), một số chi tiết Codex lấy từ nguồn cộng đồng. Vì vậy mọi cú pháp trong bài đã được đối chiếu lại với docs chính thức và <code>--help</code> trên máy bạn (Claude Code 2.1.323, codex-cli 0.165.0).</div>
+
+  <h2>💡 Ý chính</h2>
+  <div class="idea">
+    <h3>Instructions phân tầng: mỗi tool nạp file hướng dẫn một kiểu</h3>
+    <figure>
+      <pre class="mermaid">
+flowchart TB
+  subgraph CC["Claude Code: nối theo scope"]
+    direction TB
+    C1["Managed policy CLAUDE.md"] --> C2["~/.claude/CLAUDE.md"]
+    C2 --> C3["CLAUDE.md từ / xuống cwd<br/>CLAUDE.local.md đứng sau ở mỗi tầng"]
+    C3 --> C4["CLAUDE.md thư mục con<br/>nạp khi Claude đụng file ở đó"]
+  end
+  subgraph CX["Codex: nối theo đường đi"]
+    direction TB
+    X1["~/.codex/AGENTS.override.md<br/>hoặc ~/.codex/AGENTS.md"] --> X2["git root: override, AGENTS.md<br/>hoặc tên fallback"]
+    X2 --> X3["mỗi thư mục con trên đường đi<br/>tối đa 1 file"]
+    X3 --> X4["thư mục cwd<br/>đứng cuối nên được ưu tiên"]
+  end
+      </pre>
+      <figcaption>Cả hai đều nối nội dung theo thứ tự từ chung tới riêng, file gần chỗ bạn chạy lệnh nằm cuối. Codex dừng thêm file khi tổng vượt 32 KiB (<code>project_doc_max_bytes</code>).</figcaption>
+    </figure>
+    <p class="analogy">Nhân viên mới đọc nội quy tập đoàn, rồi nội quy chi nhánh, rồi tờ ghi chú trên bàn mình; tờ đọc sau cùng gần việc nhất nên hay được làm theo. Tập đoàn ứng với managed policy hoặc <code>~/.codex</code>, chi nhánh ứng với git root, tờ trên bàn ứng với file ở thư mục bạn đứng. Ví dụ hụt: không có luật "đè" thật. Tool chỉ nối chữ; hai file mâu thuẫn thì model có thể chọn bừa.</p>
+    <p class="define">Instruction hierarchy (thứ bậc hướng dẫn) là cách tool nạp nhiều file hướng dẫn theo tầng từ chung tới riêng rồi nối thành một khối context, file gần thư mục làm việc nằm sau cùng.</p>
+    <div class="table-wrap"><table>
+      <tr><th>Repo có</th><th>Claude Code đọc (mặc định)</th><th>Codex đọc</th></tr>
+      <tr><td>Chỉ <code>AGENTS.md</code></td><td><code>AGENTS.md</code> (từ v2.1.277)</td><td><code>AGENTS.md</code></td></tr>
+      <tr><td><code>AGENTS.md</code> + <code>CLAUDE.md</code> không import</td><td>Chỉ <code>CLAUDE.md</code></td><td>Chỉ <code>AGENTS.md</code></td></tr>
+      <tr><td><code>AGENTS.md</code> + <code>CLAUDE.md</code> chứa <code>@AGENTS.md</code></td><td><code>CLAUDE.md</code>, kèm <code>AGENTS.md</code> qua import</td><td><code>AGENTS.md</code></td></tr>
+    </table></div>
+    <div class="callout warn">⚠️ Hàng giữa là bẫy hay gặp: có <code>CLAUDE.md</code> thì Claude bỏ qua <code>AGENTS.md</code>. Vì vậy khoá giữ quy ước <code>CLAUDE.md</code> chỉ chứa <code>@AGENTS.md</code> (import lồng tối đa 4 tầng). Docs ghi giữ import này không làm Claude đọc <code>AGENTS.md</code> hai lần. Codex thì không đọc <code>CLAUDE.md</code>, trừ khi bạn thêm tên đó vào <code>project_doc_fallback_filenames</code>.</div>
+    <p>Về compaction (nén context khi gần đầy): docs nói <code>CLAUDE.md</code> ở gốc project được đọc lại từ đĩa sau <code>/compact</code>, còn lời dặn chỉ nằm trong hội thoại thì mất. Đó là lý do bài 03 bắt mọi quy ước nằm trong repo. Con số "5 lớp compaction" trong repo gốc lấy từ bản v2.1.88, hãy coi là lịch sử.</p>
+  </div>
+
+  <div class="idea">
+    <h3>Hook: biến lời dặn thành check tất định</h3>
+    <figure>
+      <pre class="mermaid">
+sequenceDiagram
+  participant A as Agent
+  participant CC as Claude Code
+  participant H as Stop hook
+  participant C as npm run check
+  A->>CC: Trả lời xong, định dừng
+  CC->>H: JSON qua stdin, stop_hook_active=false
+  H->>C: chạy type check
+  C-->>H: lỗi TS2322
+  H-->>CC: exit 2, lỗi ghi ra stderr
+  CC->>A: Chưa được dừng, đây là lý do
+  A->>A: Sửa file, chạy lại check
+  A->>CC: Trả lời xong lần nữa
+  CC->>H: stop_hook_active=true
+  H-->>CC: exit 0, cho dừng
+      </pre>
+      <figcaption>Stop hook chạy mỗi khi agent trả lời xong. Exit code 2 nghĩa là chặn, và nội dung stderr được đưa cho agent làm lý do để làm tiếp.</figcaption>
+    </figure>
+    <p class="analogy">Cuối dây chuyền có cái cân tự động: thùng nào thiếu ký thì bị đẩy lại kèm phiếu ghi thiếu bao nhiêu, không ai phải nhắc công nhân "nhớ cân". Công nhân ứng với agent, lúc đóng thùng ứng với sự kiện Stop, cái cân ứng với <code>npm run check</code>, phiếu lỗi ứng với stderr. Ví dụ hụt: cân chỉ đo đúng một thứ. Hook chỉ chạy lệnh bạn viết; lệnh chỉ là type check thì lỗi logic vẫn lọt.</p>
+    <p class="define">Hook là lệnh shell (hoặc prompt) mà tool tự chạy ở một mốc cố định trong vòng đời phiên (trước hoặc sau khi dùng tool, lúc agent định dừng); với Claude Code, exit code 2 nghĩa là chặn.</p>
+    <div class="table-wrap">
+      <table>
+        <tr><th>Event của Claude Code</th><th>Chạy khi nào</th><th>Exit 2 làm gì</th><th>Hợp để</th></tr>
+        <tr><td><code>PreToolUse</code></td><td>Trước khi một tool chạy</td><td>Chặn tool đó, stderr được đưa cho Claude</td><td>Chặn lệnh nguy hiểm</td></tr>
+        <tr><td><code>PostToolUse</code></td><td>Sau khi tool chạy thành công</td><td>Không huỷ được (tool đã chạy), chỉ đưa stderr cho Claude</td><td>Ép check ngay sau mỗi lần sửa file</td></tr>
+        <tr><td><code>Stop</code></td><td>Khi agent trả lời xong (không chạy khi bạn ngắt)</td><td>Không cho dừng, Claude làm tiếp với stderr làm lý do</td><td>Chặn "xong rồi" khi check còn đỏ</td></tr>
+      </table>
+    </div>
+    <p>Matcher là bộ lọc tên tool: <code>"Edit|Write"</code> khớp đúng hai tool đó, <code>"*"</code> hoặc bỏ trống là khớp tất cả; <code>Stop</code> không dùng matcher. Docs ghi <code>/goal</code> ở bài 09 chính là một Stop hook dạng prompt dựng sẵn. Codex cũng có hooks (bật sẵn) trong <code>.codex/hooks.json</code> hoặc <code>[hooks]</code> của <code>config.toml</code>, nhưng mỗi hook phải được bạn duyệt (trust) qua <code>/hooks</code> rồi mới chạy.</p>
+  </div>
+
+  <div class="idea">
+    <h3>Subagent và worktree: tách context, tách thư mục làm việc</h3>
+    <figure>
+      <svg viewBox="0 0 720 300" role="img" aria-labelledby="t11-sub">
+        <title id="t11-sub">Phiên chính giao việc cho hai subagent, mỗi subagent có context riêng, một subagent chạy trong worktree riêng, chỉ bản tóm tắt quay về</title>
+        <rect x="200" y="14" width="320" height="76" rx="14" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+        <text x="360" y="44" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor">Phiên chính</text>
+        <text x="360" y="66" text-anchor="middle" font-size="12" fill="currentColor">context giữ gọn: chỉ nhận bản tóm tắt</text>
+        <rect x="40" y="170" width="280" height="110" rx="14" fill="var(--surface)" stroke="currentColor"/>
+        <text x="180" y="198" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Subagent A: đọc 40 file</text>
+        <text x="180" y="220" text-anchor="middle" font-size="12" fill="currentColor">context riêng, không thấy hội thoại</text>
+        <text x="180" y="240" text-anchor="middle" font-size="12" fill="var(--muted)">output dài ở lại bên này</text>
+        <rect x="400" y="170" width="280" height="110" rx="14" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="2"/>
+        <text x="540" y="198" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Subagent B: sửa thử</text>
+        <text x="540" y="220" text-anchor="middle" font-size="12" fill="currentColor">context riêng + worktree riêng</text>
+        <text x="540" y="240" text-anchor="middle" font-size="12" fill="var(--muted)">không đụng thư mục của phiên chính</text>
+        <line x1="260" y1="92" x2="200" y2="166" stroke="currentColor" marker-end="url(#m11)"/>
+        <text x="196" y="128" text-anchor="end" font-size="12" fill="currentColor">đề bài</text>
+        <line x1="300" y1="166" x2="330" y2="96" stroke="var(--ok)" stroke-dasharray="5 4" marker-end="url(#m11)"/>
+        <text x="340" y="140" font-size="12" fill="var(--ok)">tóm tắt</text>
+        <line x1="460" y1="92" x2="520" y2="166" stroke="currentColor" marker-end="url(#m11)"/>
+        <line x1="420" y1="166" x2="400" y2="96" stroke="var(--ok)" stroke-dasharray="5 4" marker-end="url(#m11)"/>
+      </svg>
+      <figcaption>Tách task thì tách luôn context. Subagent làm phần nặng ở context của nó; phiên chính chỉ nhận kết quả. Muốn tách cả file trên đĩa thì cho chạy trong worktree.</figcaption>
+    </figure>
+    <p class="analogy">Bếp trưởng sai phụ bếp ra bàn riêng sơ chế rau; phụ bếp chỉ mang khay rau sạch về, không mang đống vỏ. Phụ bếp ứng với subagent, bàn riêng ứng với context riêng, khay rau ứng với bản tóm tắt. Cần thử món mà không làm bẩn bếp chính thì cho gian bếp phụ dùng chung kho: gian bếp phụ ứng với worktree (thư mục làm việc riêng của cùng repo), kho ứng với <code>.git</code>. Ví dụ hụt: phụ bếp thật nghe được chuyện lúc sáng, subagent thì chỉ thấy đề bài bạn giao.</p>
+    <p class="define">Subagent là agent con chạy trong context window riêng, nhận một đề bài và chỉ trả kết quả tóm tắt về phiên chính.</p>
+    <div class="table-wrap">
+      <table>
+        <tr><th></th><th>Claude Code</th><th>Codex</th></tr>
+        <tr><td>Định nghĩa agent riêng</td><td><code>.claude/agents/&lt;tên&gt;.md</code>, frontmatter <code>name</code>, <code>description</code></td><td><code>.codex/agents/&lt;tên&gt;.toml</code>, có <code>name</code>, <code>description</code>, <code>developer_instructions</code></td></tr>
+        <tr><td>Thấy gì khi bắt đầu</td><td>Đề bài + <code>CLAUDE.md</code> (Explore và Plan thì không, hoặc khi đặt <code>omitClaudeMd</code>)</td><td>Kế thừa sandbox và approval của phiên cha; có kế thừa <code>AGENTS.md</code> hay không thì docs chưa nói <span class="verify">[Cần xác minh]</span></td></tr>
+        <tr><td>Khi nào được gọi</td><td>Claude tự giao theo <code>description</code>, hoặc bạn gọi tên</td><td>Khi bạn yêu cầu, hoặc khi <code>AGENTS.md</code> hay skill yêu cầu</td></tr>
+        <tr><td>Worktree</td><td><code>isolation: worktree</code> trong frontmatter; cả phiên thì <code>claude -w</code></td><td>Cả phiên: <code>codex --worktree</code></td></tr>
+      </table>
+    </div>
+    <p>Repo gốc gọi "mỗi task một worktree" là chữ ký của Codex. Hiện cả hai tool đều có cờ <code>--worktree</code> trong <code>--help</code>. Khác biệt "cộng" và "trừ" đang mờ dần; nguyên tắc mới là thứ cần nhớ: tách task thì tách context, tách thư mục.</p>
+    <div class="callout">💡 Repo gốc còn phân tích Pi (lõi tối giản + extension TypeScript) và DeepSeek Harness (mọi thứ là plugin, kể cả agent loop); bài này bỏ qua.</div>
+  </div>
+
+  <h2>🧰 Chuẩn bị</h2>
+  <ul class="checklist">
+    <li><label><input type="checkbox"> <code>~/HarnessLab/p06</code> đã có harness đầy đủ từ bài 08, <code>npm run check</code> đang pass, <code>git status</code> sạch.</label></li>
+    <li><label><input type="checkbox"> <code>claude --version</code> từ 2.1.277 trở lên (máy bạn: 2.1.323), <code>codex --version</code> (máy bạn: codex-cli 0.165.0), cả hai đã đăng nhập.</label></li>
+    <li><label><input type="checkbox"> <code>which jq</code> in ra đường dẫn. Máy bạn có sẵn <code>/usr/bin/jq</code> (jq-1.7.1-apple).</label></li>
+  </ul>
+
+  <h2>🛠 Thực hành <span class="optional-tag">~20'</span></h2>
+  <ol class="steps">
+    <li>
+      <h3>Tạo branch riêng cho bài này</h3>
+      <p>Hook là cấu hình của project, nên làm trên branch để dễ so sánh và bỏ đi nếu cần.</p>
+      <pre><code>cd ~/HarnessLab/p06
+git status --short
+git switch -c p11-hooks
+ls -la .claude 2&gt;/dev/null</code></pre>
+      <p class="expect">→ Kết quả mong đợi: <code>git status --short</code> không in gì; branch <code>p11-hooks</code> được tạo. Nếu <code>.claude/settings.json</code> đã có (từ bài 09–10), ở bước 4 bạn gộp khoá <code>"hooks"</code> vào file đó thay vì ghi đè.</p>
+    </li>
+    <li>
+      <h3>Kiểm Claude Code nạp gì trong p06</h3>
+      <p>Có <code>CLAUDE.md</code> thì Claude chỉ đọc <code>CLAUDE.md</code>. Kiểm xem file đó có import <code>AGENTS.md</code> không.</p>
+      <pre><code>head -5 CLAUDE.md
+grep -n "@AGENTS.md" CLAUDE.md
+wc -l AGENTS.md CLAUDE.md</code></pre>
+      <p>Rồi mở Claude Code trong p06 và xem danh sách <strong>Memory files</strong>:</p>
+      <pre><code>claude
+/context all</code></pre>
+      <p class="expect">→ Kết quả mong đợi: <code>grep</code> in ra dòng <code>@AGENTS.md</code>; <code>/context all</code> liệt kê <code>CLAUDE.md</code> của p06 (và <code>~/.claude/CLAUDE.md</code> nếu có). Import có hiện thành dòng riêng không <span class="verify">[Cần xác minh]</span>; không thấy thì gõ <code>/memory</code>.</p>
+      <div class="callout warn">⚠️ <code>grep</code> không in gì? Có thể bạn đã chép <code>CLAUDE.md</code> 86 dòng của solution P06, file đó không import <code>AGENTS.md</code>, nên Claude đang không thấy <code>AGENTS.md</code>. Thay nội dung <code>CLAUDE.md</code> bằng <code>@AGENTS.md</code> rồi kiểm lại.</div>
+    </li>
+    <li>
+      <h3>Kiểm Codex nạp <code>AGENTS.md</code> thế nào</h3>
+      <p>Codex đọc file global trước, rồi đi từ git root xuống thư mục bạn đứng. Kiểm từng tầng bằng lệnh, sau đó hỏi Codex ở chế độ chỉ đọc (lệnh lấy theo docs, thêm <code>--sandbox read-only</code> cho chắc).</p>
+      <pre><code>ls -la ~/.codex/AGENTS.md ~/.codex/AGENTS.override.md 2&gt;/dev/null
+git rev-parse --show-toplevel
+ls AGENTS.override.md 2&gt;/dev/null; wc -c AGENTS.md
+codex --sandbox read-only --ask-for-approval never "Summarize the current instructions. Quote the rules you were given and say which file each came from."</code></pre>
+      <p class="expect">→ Kết quả mong đợi: git root là <code>~/HarnessLab/p06</code>; <code>AGENTS.md</code> dưới 32768 byte nên không bị cắt. Codex trích luật trong <code>~/.codex/AGENTS.md</code> (nếu có) rồi tới <code>p06/AGENTS.md</code>, không nhắc gì tới nội dung chỉ có trong <code>CLAUDE.md</code>. Vừa sửa <code>AGENTS.md</code> mà Codex vẫn trả lời bản cũ thì mở lại Codex.</p>
+    </li>
+    <li>
+      <h3>Viết Stop hook chạy <code>npm run check</code></h3>
+      <p>Script đọc JSON từ stdin. Nếu đã chặn một lần (<code>stop_hook_active</code> là <code>true</code>) thì cho dừng để tránh lặp; nếu check đỏ thì in lỗi ra stderr và exit 2. Đường dẫn project lấy từ biến <code>CLAUDE_PROJECT_DIR</code> mà Claude Code truyền vào, nếu không có thì dùng git root.</p>
+      <pre><code>mkdir -p .claude/hooks
+cat &gt; .claude/hooks/check-on-stop.sh &lt;&lt;'EOF'
+#!/bin/bash
+# Stop hook: do not let the agent stop while npm run check is red
+INPUT=$(cat)
+if [ "$(echo "$INPUT" | jq -r '.stop_hook_active')" = "true" ]; then
+  exit 0
+fi
+ROOT="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}"
+cd "$ROOT" || exit 0
+if ! OUTPUT=$(npm run check 2&gt;&amp;1); then
+  echo "npm run check FAILED. Fix these errors before you report done:" &gt;&amp;2
+  echo "$OUTPUT" | tail -n 30 &gt;&amp;2
+  exit 2
+fi
+exit 0
+EOF
+chmod +x .claude/hooks/check-on-stop.sh</code></pre>
+      <p>Rồi khai báo hook trong <code>.claude/settings.json</code> (file của project, commit được). Cấu trúc 3 tầng: event, nhóm matcher, handler. <code>Stop</code> không cần matcher; <code>timeout</code> tính bằng giây.</p>
+      <pre><code>{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PROJECT_DIR}/.claude/hooks/check-on-stop.sh",
+            "timeout": 120
+          }
+        ]
+      }
+    ]
+  }
+}</code></pre>
+      <p class="expect">→ Kết quả mong đợi: <code>jq . .claude/settings.json</code> in lại JSON không lỗi (JSON không được có dấu phẩy thừa hay comment).</p>
+    </li>
+    <li>
+      <h3>Thử hook bằng tay trước khi giao cho agent</h3>
+      <p>Docs khuyên test hook bằng cách tự đưa JSON mẫu vào stdin. Tạo một file cố ý sai kiểu để thấy hook chặn.</p>
+      <pre><code>echo '{"stop_hook_active": false}' | CLAUDE_PROJECT_DIR="$PWD" .claude/hooks/check-on-stop.sh; echo "exit: $?"
+echo 'export const harnessProbe: number = "oops";' &gt; src/shared/harness-probe.ts
+echo '{"stop_hook_active": false}' | CLAUDE_PROJECT_DIR="$PWD" .claude/hooks/check-on-stop.sh; echo "exit: $?"
+echo '{"stop_hook_active": true}' | CLAUDE_PROJECT_DIR="$PWD" .claude/hooks/check-on-stop.sh; echo "exit: $?"</code></pre>
+      <p class="expect">→ Kết quả mong đợi: lần 1 <code>exit: 0</code>. Lần 2 thấy dòng <code>npm run check FAILED</code>, lỗi <code>TS2322</code> trỏ vào <code>harness-probe.ts</code>, và <code>exit: 2</code>. Lần 3 <code>exit: 0</code> ngay vì đã chặn một lần rồi.</p>
+    </li>
+    <li>
+      <h3>Xem hook chặn agent thật</h3>
+      <p>Giữ nguyên file probe. Mở <code>claude</code> trong p06, gõ <code>/hooks</code> để thấy hook nằm dưới <code>Stop</code> với nguồn là project settings, rồi giao một việc không liên quan tới file probe.</p>
+      <div class="prompt" data-agent="Claude Code · trong ~/HarnessLab/p06">
+<pre>Tóm tắt AGENTS.md trong 3 gạch đầu dòng.</pre>
+      </div>
+      <p class="expect">→ Kết quả mong đợi: Claude tóm tắt xong, định dừng thì transcript hiện lỗi của Stop hook kèm output <code>npm run check</code>. Claude làm tiếp: mở <code>harness-probe.ts</code>, sửa hoặc xoá nó, rồi dừng.</p>
+      <pre><code>npm run check; echo "exit: $?"
+rm -f src/shared/harness-probe.ts</code></pre>
+      <p class="expect">→ Kết quả mong đợi: bạn tự kiểm, không tin lời agent: <code>exit: 0</code>, rồi xoá file probe nếu còn.</p>
+    </li>
+    <li>
+      <h3>Điền bảng 5 subsystem × 2 tool rồi commit</h3>
+      <p>Tự điền trước, mỗi ô ghi kèm nguồn (trang docs, hoặc dòng nào trong <code>claude --help</code>, <code>codex --help</code>, <code>codex features list</code>). Ô nào bạn không tìm được nguồn thì ghi <em>chưa kiểm</em>.</p>
+      <pre><code>claude --help | grep -n -i -E "worktree|permission-mode|resume|setting-sources"
+codex --help | grep -n -i -E "worktree|sandbox|ask-for-approval|resume|fork|review"
+codex features list | grep -E "^(hooks|multi_agent|goals) "
+git add .claude/settings.json .claude/hooks/check-on-stop.sh
+git commit -m "p11: Stop hook runs npm run check before the agent stops"</code></pre>
+      <p class="expect">→ Kết quả mong đợi: <code>codex features list</code> cho thấy <code>hooks</code>, <code>multi_agent</code>, <code>goals</code> đều <code>stable</code> và <code>true</code>; commit chỉ chứa 2 file của hook.</p>
+      <details class="exercise"><summary>🔑 Bảng mẫu (đã đối chiếu docs và --help ngày 2026-11-15)</summary>
+        <div class="table-wrap"><table>
+          <tr><th>Subsystem</th><th>Claude Code 2.1.323</th><th>Codex 0.165.0</th></tr>
+          <tr><td>Instructions</td><td><code>CLAUDE.md</code> 4 scope, thư mục con nạp khi cần, <code>@import</code>, <code>.claude/rules/</code>, auto memory; <code>AGENTS.md</code> chỉ khi không có <code>CLAUDE.md</code></td><td><code>~/.codex/</code> rồi git root xuống cwd, mỗi thư mục 1 file, tối đa 32 KiB</td></tr>
+          <tr><td>Tools</td><td>Tool có sẵn, MCP, skills, subagent <code>.claude/agents/*.md</code>, plugin</td><td>Tool có sẵn, MCP (<code>codex mcp</code>), plugin (<code>codex plugin</code>), subagent <code>.codex/agents/*.toml</code></td></tr>
+          <tr><td>Environment</td><td><code>--permission-mode</code>, <code>-w/--worktree</code>, subagent <code>isolation: worktree</code></td><td><code>--sandbox read-only | workspace-write | danger-full-access</code>, <code>--worktree</code></td></tr>
+          <tr><td>State</td><td>Transcript phiên, <code>--continue</code>, <code>--resume</code>, <code>--fork-session</code>; <code>CLAUDE.md</code> gốc đọc lại sau <code>/compact</code></td><td><code>codex resume</code>, <code>codex fork</code>; chuỗi <code>AGENTS.md</code> dựng lại mỗi lần chạy</td></tr>
+          <tr><td>Feedback</td><td>Hooks <code>PreToolUse</code>, <code>PostToolUse</code>, <code>Stop</code>… trong <code>settings.json</code>, exit 2 chặn; <code>/goal</code></td><td>Hooks trong <code>.codex/hooks.json</code> hoặc <code>config.toml</code>, phải trust qua <code>/hooks</code>; <code>--ask-for-approval</code>; <code>codex review</code></td></tr>
+        </table></div>
+        <p>Đọc cột nào cũng thấy: tool lo cơ chế, còn <em>nội dung</em> (lệnh check, feature list, progress) vẫn do repo cung cấp. Hook hay nhất cũng chỉ chạy được lệnh <code>npm run check</code> mà bạn đã viết.</p>
+      </details>
+    </li>
+  </ol>
+
+  <h2>✅ Kết quả mong đợi</h2>
+  <figure class="shot" data-todo="Màn hình /hooks của Claude Code trong ~/HarnessLab/p06, thấy event Stop có hook check-on-stop.sh từ project settings">
+    <img src="../assets/screenshots/11-hooks-menu.png" alt="Menu /hooks của Claude Code hiện Stop hook của project p06">
+    <figcaption>Hook nằm dưới event Stop, nguồn là project settings. Từ giờ mọi phiên Claude Code trong p06 đều qua "cái cân" này.</figcaption>
+  </figure>
+  <div class="callout ok">✅ Xong bài khi: bạn chỉ ra được file hướng dẫn mà mỗi tool nạp trong p06; chạy tay hook ra đúng <code>exit: 0</code> / <code>exit: 2</code> / <code>exit: 0</code>; thấy Claude bị chặn rồi tự sửa file probe; <code>npm run check</code> pass; branch <code>p11-hooks</code> có commit của hook; bảng 5 subsystem có nguồn ở từng ô.</div>
+
+  <h2>🧯 Lỗi hay gặp</h2>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Triệu chứng</th><th>Nguyên nhân</th><th>Cách sửa</th></tr>
+      <tr><td><code>/hooks</code> không thấy hook vừa thêm</td><td>JSON sai (dấu phẩy thừa, có comment), sai chỗ file, hoặc file watcher bỏ lỡ thay đổi</td><td><code>jq . .claude/settings.json</code>; file phải ở <code>.claude/settings.json</code> của project; vẫn không thấy thì mở lại phiên</td></tr>
+      <tr><td>Hook có trong <code>/hooks</code> nhưng không chạy</td><td>Script chưa có quyền chạy</td><td><code>chmod +x .claude/hooks/check-on-stop.sh</code></td></tr>
+      <tr><td>Claude bị chặn liên tục rồi tự dừng kèm cảnh báo chặn quá nhiều lần</td><td>Script không kiểm <code>stop_hook_active</code>; Claude Code tự bỏ qua sau 8 lần chặn liên tiếp</td><td>Giữ đoạn kiểm <code>stop_hook_active</code> như bước 4</td></tr>
+      <tr><td>Agent vẫn dừng dù check còn đỏ sau lần sửa thứ nhất</td><td>Đánh đổi của đoạn kiểm <code>stop_hook_active</code>: chỉ chặn một lần mỗi lượt</td><td>Luôn tự chạy <code>npm run check</code> sau phiên; muốn chặt hơn thì bỏ đoạn kiểm và dựa vào giới hạn 8 lần (chấp nhận rủi ro lặp)</td></tr>
+      <tr><td>Mỗi câu trả lời đều chậm thêm vài giây</td><td>Stop chạy sau <em>mọi</em> lượt trả lời, kể cả câu hỏi thường</td><td>Thêm dòng <code>[ -z "$(git status --porcelain -- src)" ] &amp;&amp; exit 0</code> trước khi chạy check để bỏ qua khi <code>src</code> không đổi</td></tr>
+      <tr><td>Codex trả lời theo <code>AGENTS.md</code> cũ hoặc thiếu file sau</td><td>Chuỗi file dựng một lần mỗi lần chạy; tổng vượt 32 KiB thì file sau bị bỏ</td><td>Mở lại Codex; <code>wc -c</code> các file; tách bớt sang <code>docs/</code></td></tr>
+    </table>
+  </div>
+
+  <h2>🧠 Tự kiểm tra <span class="quiz-score"></span></h2>
+  <div class="quiz" data-qid="11-q1">
+    <p class="q">p06 có <code>AGENTS.md</code> mới viết lại và một <code>CLAUDE.md</code> 86 dòng chép từ solution P06, không có dòng <code>@AGENTS.md</code>. Với Claude Code 2.1.323 và cấu hình mặc định, Claude đọc gì?</p>
+    <button class="opt">Cả hai file, tự gộp lại vì Claude Code đã hỗ trợ <code>AGENTS.md</code></button>
+    <button class="opt" data-correct="true">Chỉ <code>CLAUDE.md</code>; <code>AGENTS.md</code> bị bỏ qua vì đã có <code>CLAUDE.md</code></button>
+    <button class="opt">Chỉ <code>AGENTS.md</code>, vì đó là chuẩn chung giữa các tool</button>
+    <div class="explain">Mặc định Claude Code chỉ đọc <code>AGENTS.md</code> khi không có <code>CLAUDE.md</code>, <code>.claude/CLAUDE.md</code> hay <code>CLAUDE.local.md</code> ở thư mục làm việc hoặc phía trên. "Cả hai" hấp dẫn vì ai cũng nghe "Claude Code đã đọc được AGENTS.md", nhưng điều đó chỉ đúng khi repo không có <code>CLAUDE.md</code> hoặc bạn đổi setting Project instructions.</div>
+  </div>
+  <div class="quiz" data-qid="11-q2">
+    <p class="q">Agent hay báo "xong" khi type check còn lỗi. Bạn muốn chặn bằng cơ chế tất định của Claude Code. Cách nào đúng?</p>
+    <button class="opt">Thêm dòng "MUST run npm run check before finishing" vào <code>CLAUDE.md</code></button>
+    <button class="opt">PostToolUse hook exit 2 để huỷ lần sửa file gây lỗi</button>
+    <button class="opt">PreToolUse hook với matcher <code>Bash</code>, exit 1 khi check đỏ</button>
+    <button class="opt" data-correct="true">Stop hook chạy <code>npm run check</code>, khi đỏ thì ghi lỗi ra stderr và exit 2</button>
+    <div class="explain">Stop chạy đúng lúc agent định dừng, và exit 2 giữ agent lại kèm stderr làm lý do. Dòng trong <code>CLAUDE.md</code> vẫn chỉ là lời dặn; docs nói rõ Claude coi <code>CLAUDE.md</code> là context chứ không phải cấu hình bắt buộc. PostToolUse hấp dẫn vì chạy ngay sau khi sửa, nhưng exit 2 ở đó không huỷ được gì vì tool đã chạy; còn exit 1 ở bất kỳ event nào chỉ là lỗi không chặn.</div>
+  </div>
+  <div class="quiz" data-qid="11-q3">
+    <p class="q">Sau khi thêm Stop hook, một phiên Claude cứ làm tiếp mãi rồi kết thúc với cảnh báo hook chặn quá nhiều lần. Lỗi do đâu?</p>
+    <button class="opt" data-correct="true">Script không kiểm <code>stop_hook_active</code>, lại gặp lỗi agent không tự sửa được (vd chưa cài dependency)</button>
+    <button class="opt">Thiếu <code>matcher</code> cho event Stop nên hook chạy cho mọi tool</button>
+    <button class="opt"><code>timeout</code> 120 quá ngắn nên hook bị giết giữa chừng</button>
+    <div class="explain">Khi hook chặn mãi vì một điều kiện agent không thể làm xanh, Claude Code bỏ qua sau 8 lần chặn liên tiếp. Docs dặn đọc <code>stop_hook_active</code> và thoát sớm khi nó là <code>true</code>. Lựa chọn về matcher nghe hợp lý nhưng sai: Stop không dùng matcher, thêm vào cũng bị bỏ qua. Hook bị timeout là lỗi không chặn, không gây lặp.</div>
+  </div>
+  <div class="quiz" data-qid="11-q4">
+    <p class="q">Bạn chạy Codex trong <code>p06/src/services</code>. Có các file: <code>~/.codex/AGENTS.md</code>, <code>p06/AGENTS.md</code>, <code>p06/src/AGENTS.override.md</code>, <code>p06/src/AGENTS.md</code>. Codex nạp những file nào?</p>
+    <button class="opt">Cả 4 file, file override đứng cuối cùng</button>
+    <button class="opt">Chỉ <code>p06/AGENTS.md</code>, vì Codex chỉ đọc file ở git root</button>
+    <button class="opt" data-correct="true"><code>~/.codex/AGENTS.md</code>, <code>p06/AGENTS.md</code>, <code>p06/src/AGENTS.override.md</code>; bỏ <code>p06/src/AGENTS.md</code></button>
+    <div class="explain">Codex đi từ git root xuống cwd và lấy tối đa một file mỗi thư mục, theo thứ tự ưu tiên <code>AGENTS.override.md</code> rồi <code>AGENTS.md</code> rồi tên fallback. Ở <code>src/</code> có override nên <code>src/AGENTS.md</code> bị bỏ. "Cả 4 file" là cách hiểu của Claude Code (nối mọi file trên đường đi); Codex thì mỗi thư mục chỉ một.</div>
+  </div>
+
+  <h2>🔁 Ôn lại</h2>
+  <div class="quiz" data-qid="11-r1">
+    <span class="tag">Ôn bài 10</span>
+    <p class="q">Task của bạn: sửa một hàm và chạy test, không chia được thành phần độc lập, không có nhánh hay rollback, không cần lưu state giữa chừng. Bạn có nên vẽ graph với subagent chạy song song trong worktree không?</p>
+    <button class="opt">Có, vì Claude Code và Codex đã có sẵn subagent và <code>--worktree</code>, dùng càng nhiều càng tốt</button>
+    <button class="opt" data-correct="true">Không, task không đạt tối thiểu 3 trong 5 tiêu chí; một loop maker-checker là đủ, graph chỉ thêm orchestration tax</button>
+    <button class="opt">Có, nhưng chỉ khi dùng LangGraph</button>
+    <div class="explain">Bài 10 (theo L14): chỉ vẽ graph khi task đạt ít nhất 3 trong 5 tiêu chí (chia được độc lập, có nhánh hoặc rollback, state giữa chừng đáng lưu, kết quả kiểm được, lợi ích điều phối lớn hơn chi phí). Tool có sẵn subagent không có nghĩa task cần subagent; khởi động agent thì rẻ, duyệt kết quả của nó thì đắt.</div>
+  </div>
+  <div class="quiz" data-qid="11-r2">
+    <span class="tag">Ôn bài 08</span>
+    <p class="q">Bạn muốn chứng minh Stop hook vừa thêm thật sự có ích cho p06. Theo cách làm ở bài 08, làm gì?</p>
+    <button class="opt">Chạy <code>scripts/benchmark.sh</code> và xem điểm tăng</button>
+    <button class="opt">Hỏi agent xem nó thấy hook có ích không</button>
+    <button class="opt" data-correct="true">Ablation thủ công: chạy cùng một task có hook và không có hook, đếm số lần agent báo xong khi check còn đỏ, ghi vào bảng</button>
+    <div class="explain">Bài 08: ablation là tắt từng thành phần, chạy lại cùng task, so sánh kết quả. <code>benchmark.sh</code> của P06 chỉ mô phỏng nên không đo được tác dụng của hook. Hỏi agent tự đánh giá là đúng cái self-evaluation bias mà bài 06 đã cảnh báo.</div>
+  </div>
+
+  <h2>📝 Nhớ 3 ý</h2>
+  <ol class="recap">
+    <li>Claude Code và Codex là harness dựng sẵn: tool lo cơ chế (nạp hướng dẫn, hook, subagent, worktree), còn lệnh check, feature list, progress vẫn do repo cung cấp.</li>
+    <li>Claude Code bỏ qua <code>AGENTS.md</code> khi repo có <code>CLAUDE.md</code>; Codex nối <code>AGENTS.md</code> từ git root xuống cwd, mỗi thư mục một file; nên <code>CLAUDE.md</code> chỉ chứa <code>@AGENTS.md</code>.</li>
+    <li>Stop hook chạy <code>npm run check</code> và exit 2 khi đỏ, nên agent không được báo xong; kiểm <code>stop_hook_active</code> để không lặp.</li>
+  </ol>
+
+  <h2>🏋️ Bài tập mở rộng <span class="optional-tag">tuỳ chọn · ~10'</span></h2>
+  <p><strong>Nhiệm vụ:</strong> dùng lại <code>check-on-stop.sh</code> làm Stop hook cho Codex trong p06. <strong>Xong khi:</strong> <code>/hooks</code> của Codex hiện hook đã trust, và có file probe thì Codex bị giữ lại tới khi sửa xong.</p>
+  <details class="hint"><summary>💡 Gợi ý 1</summary><p>Hook của project Codex nằm ở <code>.codex/hooks.json</code> (hoặc bảng <code>[hooks]</code> trong <code>.codex/config.toml</code>). Hook ở project chỉ được nạp khi lớp <code>.codex/</code> của project được trust, và từng hook phải được bạn duyệt qua <code>/hooks</code>.</p></details>
+  <details class="hint"><summary>💡 Gợi ý 2</summary><p>Codex chạy hook với thư mục làm việc là cwd của phiên và không có <code>CLAUDE_PROJECT_DIR</code>. Script ở bước 4 đã có nhánh dự phòng <code>git rev-parse --show-toplevel</code>, nên chỉ cần gọi đúng đường dẫn. Codex cũng gửi <code>stop_hook_active</code> trong input của Stop.</p></details>
+  <details class="exercise"><summary>🔑 Lời giải</summary>
+    <pre><code>{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/check-on-stop.sh\"",
+            "timeout": 120
+          }
+        ]
+      }
+    ]
+  }
+}</code></pre>
+    <p>Lưu thành <code>.codex/hooks.json</code>, mở <code>codex</code> trong p06, gõ <code>/hooks</code>, duyệt hook mới. Tạo lại file probe và giao một việc nhỏ: Codex nhận lý do qua stderr (exit 2) như một prompt làm tiếp. Hai điểm chưa chắc: docs của Codex ghi Stop "expects JSON on stdout" khi exit 0, chưa rõ stdout rỗng có được coi là hợp lệ không <span class="verify">[Cần xác minh]</span>; đơn vị của <code>timeout</code> nhiều khả năng là giây như ví dụ trong docs <span class="verify">[Cần xác minh]</span>. Tự kiểm bằng cách xem Codex có báo lỗi hook khi check xanh hay không.</p>
+  </details>
+
+  <h2>📚 Nguồn</h2>
+  <ul>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/docs/en/harness-designs">Harness designs: index, Claude Code, Codex, Pi, DeepSeek</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://code.claude.com/docs/en/hooks">Claude Code: Hooks reference</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://code.claude.com/docs/en/hooks-guide">Claude Code: Automate actions with hooks</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://code.claude.com/docs/en/memory">Claude Code: How Claude remembers your project</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://code.claude.com/docs/en/sub-agents">Claude Code: Subagents</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://developers.openai.com/codex/guides/agents-md">Codex: AGENTS.md</a>, chuyển hướng sang learn.chatgpt.com (kiểm tra 2026-11-15)</li>
+    <li><a href="https://developers.openai.com/codex/subagents">Codex: Subagents</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://developers.openai.com/codex/hooks">Codex: Hooks</a> (kiểm tra 2026-11-15)</li>
+    <li><code>claude --help</code> 2.1.323, <code>codex --help</code> và <code>codex features list</code> 0.165.0 trên máy bạn (kiểm tra 2026-11-15)</li>
+  </ul>
+</main>
+
+<footer class="page-foot">
+  <nav class="lesson-nav">
+    <a href="10-graph-engineering.html">← Bài trước</a>
+    <span class="lesson-actions">
+      <button class="btn copy-results" type="button">📋 Copy kết quả bài này</button>
+      <button class="complete-btn" type="button">Đánh dấu hoàn thành bài</button>
+    </span>
+    <a href="12-harness-cho-repo-ios.html">Bài tiếp →</a>
+  </nav>
+</footer>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script src="../assets/js/course.js"></script>
+</body>
+</html>

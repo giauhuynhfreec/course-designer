@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 06 · Đừng tin "xong rồi": verify 3 lớp, E2E, tách người làm và người chấm</title>
+<link rel="stylesheet" href="../assets/css/course.css">
+<link rel="icon" href="../assets/favicon.png" sizes="128x128" type="image/png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-course="learn-harness-engineering" data-lesson="06">
+<header class="page-head">
+  <a class="crumb" href="../index.html">← Mục lục</a>
+  <div class="kicker">Bài 06 · ⏱ 45' <span class="optional-tag">(+30' lab mở rộng tuỳ chọn)</span></div>
+  <h1>Đừng tin "xong rồi": verify 3 lớp, E2E, tách người làm và người chấm</h1>
+  <ul class="objectives">
+    <li>🎯 Sau bài này bạn có thể viết Definition of Done 3 lớp (static → runtime → E2E) cho Project 05 và chỉ ra loại lỗi mà mỗi lớp bắt được.</li>
+    <li>🎯 Sau bài này bạn có thể thêm một rule kiến trúc vào <code>scripts/check-architecture.sh</code> với error message đủ ERROR / WHY / FIX, và chứng minh nó bắt được vi phạm.</li>
+    <li>🎯 Sau bài này bạn có thể chấm 3 variant của Project 05 bằng evaluator rubric có trích file:line, và chỉ ra chỗ điểm viết sẵn của repo chấm rộng tay.</li>
+  </ul>
+  <nav class="journey" aria-label="Lộ trình">
+    <a href="01-model-manh-van-hong.html" data-lesson="01">01</a>
+    <a href="02-thi-nghiem-prompt-vs-harness.html" data-lesson="02">02</a>
+    <a href="03-repo-la-nguon-su-that.html" data-lesson="03">03</a>
+    <a href="04-noi-cac-phien.html" data-lesson="04">04</a>
+    <a href="05-mot-feature-mot-luc.html" data-lesson="05">05</a>
+    <a href="06-dung-tin-xong-roi.html" data-lesson="06">06</a>
+    <a href="07-quan-sat-va-ban-giao-sach.html" data-lesson="07">07</a>
+    <a href="08-capstone-harness-day-du.html" data-lesson="08">08</a>
+    <a href="09-loop-engineering.html" data-lesson="09">09</a>
+    <a href="10-graph-engineering.html" data-lesson="10">10</a>
+    <a href="11-harness-claude-code-codex.html" data-lesson="11">11</a>
+    <a href="12-harness-cho-repo-ios.html" data-lesson="12">12</a>
+    <a href="13-tong-ket.html" data-lesson="13">13</a>
+  </nav>
+</header>
+
+<main>
+  <h2>🖼 Bức tranh lớn</h2>
+  <figure>
+    <svg viewBox="0 0 720 290" role="img" aria-labelledby="t06-bigpic">
+      <title id="t06-bigpic">Lời báo xong của generator phải đi qua 3 lớp kiểm, evaluator riêng đọc evidence và trả defect cụ thể</title>
+      <defs>
+        <marker id="m06" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+        </marker>
+      </defs>
+      <rect x="16" y="40" width="120" height="80" rx="12" fill="var(--surface-2)" stroke="currentColor"/>
+      <text x="76" y="72" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Generator</text>
+      <text x="76" y="92" text-anchor="middle" font-size="11" fill="var(--muted)">"xong rồi!"</text>
+      <line x1="136" y1="80" x2="176" y2="80" stroke="currentColor" marker-end="url(#m06)"/>
+      <rect x="180" y="40" width="124" height="80" rx="12" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+      <text x="242" y="64" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Lớp 1 · static</text>
+      <text x="242" y="84" text-anchor="middle" font-size="11" fill="currentColor">npm run check</text>
+      <text x="242" y="100" text-anchor="middle" font-size="11" fill="currentColor">check-architecture.sh</text>
+      <line x1="304" y1="80" x2="320" y2="80" stroke="currentColor" marker-end="url(#m06)"/>
+      <rect x="324" y="40" width="124" height="80" rx="12" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+      <text x="386" y="64" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Lớp 2 · runtime</text>
+      <text x="386" y="84" text-anchor="middle" font-size="11" fill="currentColor">app khởi động</text>
+      <text x="386" y="100" text-anchor="middle" font-size="11" fill="currentColor">log không có ERROR</text>
+      <line x1="448" y1="80" x2="464" y2="80" stroke="currentColor" marker-end="url(#m06)"/>
+      <rect x="468" y="40" width="124" height="80" rx="12" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+      <text x="530" y="64" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Lớp 3 · E2E</text>
+      <text x="530" y="84" text-anchor="middle" font-size="11" fill="currentColor">import → index</text>
+      <text x="530" y="100" text-anchor="middle" font-size="11" fill="currentColor">→ hỏi → citation</text>
+      <line x1="592" y1="80" x2="608" y2="80" stroke="currentColor" marker-end="url(#m06)"/>
+      <rect x="612" y="40" width="92" height="80" rx="12" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="2"/>
+      <text x="658" y="76" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Done</text>
+      <text x="658" y="94" text-anchor="middle" font-size="11" fill="currentColor">thật</text>
+      <!-- evaluator -->
+      <rect x="180" y="190" width="412" height="70" rx="12" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="2"/>
+      <text x="386" y="218" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Evaluator: phiên riêng, có rubric và ngưỡng</text>
+      <text x="386" y="240" text-anchor="middle" font-size="12" fill="currentColor">đọc output của từng lớp, chấm có trích file:line</text>
+      <line x1="242" y1="122" x2="242" y2="186" stroke="var(--muted)" stroke-dasharray="4 3" marker-end="url(#m06)"/>
+      <line x1="386" y1="122" x2="386" y2="186" stroke="var(--muted)" stroke-dasharray="4 3" marker-end="url(#m06)"/>
+      <line x1="530" y1="122" x2="530" y2="186" stroke="var(--muted)" stroke-dasharray="4 3" marker-end="url(#m06)"/>
+      <text x="610" y="160" font-size="11" fill="var(--muted)">evidence</text>
+      <path d="M180,225 L76,225 L76,124" fill="none" stroke="var(--bad)" stroke-width="1.5" marker-end="url(#m06)"/>
+      <text x="84" y="178" font-size="11" fill="currentColor">defect cụ thể</text>
+    </svg>
+    <figcaption>Bài 05 dựng cổng verify cho từng feature. Bài này làm cổng chặt hơn: 3 lớp kiểm theo thứ tự, rule kiến trúc chạy được, và một người chấm tách khỏi người làm.</figcaption>
+  </figure>
+  <p>Agent nói "xong" là một lời tự đánh giá. L09 trích nghiên cứu của Guo và cộng sự (2017): mạng neural hiện đại tự tin hơn mức đúng thật của nó. Bài này thay "cảm giác xong" của agent bằng ba lớp kiểm chạy được, và cho bạn tự chấm 3 cách tổ chức vai trò trong Project 05 để thấy người chấm tách riêng thay đổi kết quả thế nào.</p>
+
+  <h2>💡 Ý chính</h2>
+  <div class="idea">
+    <h3>Premature completion và kiểm tra kết thúc 3 lớp</h3>
+    <figure>
+      <svg viewBox="0 0 860 300" role="img" aria-labelledby="t06-layers">
+        <title id="t06-layers">Kiểm tra kết thúc 3 lớp: agent báo xong, qua lần lượt static, runtime, E2E; lớp nào fail thì sửa rồi báo lại từ đầu, qua cả ba mới là xong thật</title>
+        <defs>
+          <marker id="m06layers" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+          </marker>
+        </defs>
+        <rect x="10" y="76" width="120" height="48" rx="12" fill="var(--surface)" stroke="currentColor"/>
+        <text x="70" y="105" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Agent báo xong</text>
+        <polygon points="240,40 310,100 240,160 170,100" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+        <text x="240" y="86" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Lớp 1 · static</text>
+        <text x="240" y="104" text-anchor="middle" font-size="12" fill="var(--muted)">type check,</text>
+        <text x="240" y="120" text-anchor="middle" font-size="12" fill="var(--muted)">rule kiến trúc</text>
+        <polygon points="420,40 490,100 420,160 350,100" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+        <text x="420" y="86" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Lớp 2 · runtime</text>
+        <text x="420" y="104" text-anchor="middle" font-size="12" fill="var(--muted)">test,</text>
+        <text x="420" y="120" text-anchor="middle" font-size="12" fill="var(--muted)">app khởi động</text>
+        <polygon points="600,40 670,100 600,160 530,100" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+        <text x="600" y="86" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Lớp 3 · E2E</text>
+        <text x="600" y="104" text-anchor="middle" font-size="12" fill="var(--muted)">chạy trọn luồng</text>
+        <text x="600" y="120" text-anchor="middle" font-size="12" fill="var(--muted)">người dùng</text>
+        <rect x="710" y="72" width="140" height="56" rx="12" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="2"/>
+        <text x="780" y="96" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Xong thật</text>
+        <text x="780" y="115" text-anchor="middle" font-size="12" fill="var(--muted)">dán output</text>
+        <rect x="170" y="230" width="500" height="48" rx="12" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="2"/>
+        <text x="420" y="259" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Sửa, không lên lớp trên</text>
+        <line x1="130" y1="100" x2="166" y2="100" stroke="currentColor" marker-end="url(#m06layers)"/>
+        <line x1="310" y1="100" x2="346" y2="100" stroke="currentColor" marker-end="url(#m06layers)"/>
+        <text x="328" y="92" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok)">pass</text>
+        <line x1="490" y1="100" x2="526" y2="100" stroke="currentColor" marker-end="url(#m06layers)"/>
+        <text x="508" y="92" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok)">pass</text>
+        <line x1="670" y1="100" x2="706" y2="100" stroke="currentColor" marker-end="url(#m06layers)"/>
+        <text x="688" y="92" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok)">pass</text>
+        <line x1="240" y1="160" x2="240" y2="226" stroke="currentColor" marker-end="url(#m06layers)"/>
+        <text x="248" y="198" font-size="12" font-weight="700" fill="var(--bad)">fail</text>
+        <line x1="420" y1="160" x2="420" y2="226" stroke="currentColor" marker-end="url(#m06layers)"/>
+        <text x="428" y="198" font-size="12" font-weight="700" fill="var(--bad)">fail</text>
+        <line x1="600" y1="160" x2="600" y2="226" stroke="currentColor" marker-end="url(#m06layers)"/>
+        <text x="608" y="198" font-size="12" font-weight="700" fill="var(--bad)">fail</text>
+        <path d="M170,254 L70,254 L70,128" fill="none" stroke="currentColor" marker-end="url(#m06layers)"/>
+        <text x="120" y="246" text-anchor="middle" font-size="12" fill="var(--muted)">báo lại</text>
+      </svg>
+      <figcaption>Theo L09: lớp 1 rẻ nhất nhưng ít thông tin nhất, lớp 3 đắt nhất nhưng là tuyến chặn cuối. Lớp dưới fail thì dừng, không nhảy lên lớp trên.</figcaption>
+    </figure>
+    <p class="analogy">Đăng kiểm xe qua 3 trạm: soát giấy tờ, lên bệ thử phanh và đèn, rồi chạy thử trên đường. Giấy tờ đúng chưa chắc phanh ăn; phanh ăn trên bệ chưa chắc xe chạy ổn ngoài đường. Ba trạm ứng với static, runtime, E2E. Ví dụ hụt: xe đăng kiểm mỗi năm một lần, còn agent phải qua đủ 3 lớp mỗi lần báo xong.</p>
+    <p class="define">Premature completion (báo xong sớm) là khi agent tuyên bố xong trong khi còn tiêu chí chưa đạt; kiểm tra kết thúc 3 lớp là chạy lần lượt static, runtime rồi E2E (end-to-end, chạy trọn luồng như người dùng thật) và chỉ coi là xong khi cả ba qua.</p>
+    <div class="table-wrap"><table>
+      <tr><th>Lớp</th><th>Ở Project 05 là gì</th><th>Bắt được</th><th>Không bắt được</th></tr>
+      <tr><td>1 · static</td><td><code>npm run check</code>, <code>bash scripts/check-architecture.sh</code></td><td>Sai kiểu, sai đường import, vi phạm layer</td><td>Logic sai nhưng đúng kiểu</td></tr>
+      <tr><td>2 · runtime</td><td>Test (P05 chưa có file test nào), <code>npm run dev</code> build và mở cửa sổ, log JSON lúc khởi động không có <code>ERROR</code></td><td>App không lên, service ném lỗi lúc khởi tạo</td><td>Hai phần chạy riêng đều ổn nhưng nối sai</td></tr>
+      <tr><td>3 · E2E</td><td>Import file mẫu → Index Document → hỏi → thấy citation → câu hỏi hiện trong history</td><td>Lỗi ở chỗ nối giữa các component</td><td>Chất lượng thẩm mỹ, độ dễ dùng (cần rubric)</td></tr>
+    </table></div>
+  </div>
+
+  <div class="idea">
+    <h3>Lỗi nằm ở ranh giới component: thứ chỉ E2E mới thấy</h3>
+    <figure>
+      <svg viewBox="0 0 720 250" role="img" aria-labelledby="t06-boundary">
+        <title id="t06-boundary">Component ConversationHistory có prop onSelect nhưng App.tsx không truyền, nên bấm vào không có gì xảy ra</title>
+        <rect x="16" y="16" width="330" height="150" rx="12" fill="var(--ok-soft)" stroke="var(--ok)"/>
+        <text x="32" y="40" font-size="13" font-weight="700" fill="currentColor">ConversationHistory.tsx (gen-eval)</text>
+        <text x="32" y="68" font-size="11" font-family="ui-monospace, Menlo, monospace" fill="currentColor">6:  onSelect?: (item: QAHistory) =&gt; void;</text>
+        <text x="32" y="88" font-size="11" font-family="ui-monospace, Menlo, monospace" fill="currentColor">49: onClick={() =&gt; onSelect?.(item)}</text>
+        <text x="32" y="122" font-size="12" fill="currentColor">Test riêng component, truyền onSelect giả:</text>
+        <text x="32" y="142" font-size="12" font-weight="700" fill="currentColor">bấm → callback chạy → pass</text>
+        <rect x="374" y="16" width="330" height="150" rx="12" fill="var(--bad-soft)" stroke="var(--bad)"/>
+        <text x="390" y="40" font-size="13" font-weight="700" fill="currentColor">App.tsx (gen-eval)</text>
+        <text x="390" y="68" font-size="11" font-family="ui-monospace, Menlo, monospace" fill="currentColor">192: &lt;ConversationHistory</text>
+        <text x="390" y="86" font-size="11" font-family="ui-monospace, Menlo, monospace" fill="currentColor">       history={conversationHistory} /&gt;</text>
+        <text x="390" y="122" font-size="12" fill="currentColor">Không truyền onSelect.</text>
+        <text x="390" y="142" font-size="12" font-weight="700" fill="currentColor">bấm → onSelect là undefined → không gì xảy ra</text>
+        <rect x="160" y="186" width="400" height="48" rx="10" fill="var(--warn-soft)" stroke="var(--warn)"/>
+        <text x="360" y="208" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Rubric của repo vẫn ghi Interactivity 3/5:</text>
+        <text x="360" y="226" text-anchor="middle" font-size="12" fill="currentColor">"onSelect callback enables clicking on history items"</text>
+      </svg>
+      <figcaption>Ví dụ thật trong <code>projects/project-05/solution/gen-eval</code>: mỗi nửa đúng khi xét riêng, nối lại thì tính năng không chạy. TypeScript strict không báo vì prop là optional.</figcaption>
+    </figure>
+    <p class="analogy">Phích cắm và ổ cắm đều đạt chuẩn riêng, nhưng một cái chân tròn, một cái chân dẹt. Kiểm riêng thì cả hai đạt; cắm thử mới biết không dùng được. Phích ứng với component, ổ ứng với <code>App.tsx</code>, kiểm riêng ứng với unit test, cắm thử ứng với E2E. Ví dụ hụt: phích lệch chuẩn nhìn là thấy, còn prop thiếu chỉ lộ khi bấm thật hoặc đọc đúng chỗ nối.</p>
+    <p class="define">Component boundary defect (lỗi ở ranh giới component) là lỗi khi hai phần mỗi phần đúng lúc đứng riêng nhưng nối với nhau thì sai; E2E chạy đúng luồng người dùng qua mọi lớp nên bắt được loại lỗi này.</p>
+    <div class="callout warn">⚠️ L10 có bảng "unit test bắt 0/5 lỗi, E2E bắt 5/5" cho một tính năng export file. Bảng không ghi nguồn đo, chỉ là minh hoạ. Ví dụ <code>onSelect</code> ở trên thì kiểm được ngay bằng <code>grep</code> trên repo.</div>
+  </div>
+
+  <div class="idea">
+    <h3>Rule kiến trúc chạy được, và error message viết cho agent</h3>
+    <figure>
+      <svg viewBox="0 0 720 260" role="img" aria-labelledby="t06-message">
+        <title id="t06-message">So sánh error message chỉ nói sai gì với error message có ERROR, WHY và FIX</title>
+        <rect x="16" y="14" width="688" height="82" rx="12" fill="var(--bad-soft)" stroke="var(--bad)"/>
+        <text x="32" y="38" font-size="13" font-weight="700" fill="currentColor">Message hiện có của check-architecture.sh</text>
+        <text x="32" y="62" font-size="11" font-family="ui-monospace, Menlo, monospace" fill="currentColor">  VIOLATION: src/renderer/components/StatusBar.tsx imports Node.js core module</text>
+        <text x="32" y="84" font-size="12" fill="currentColor">→ Agent biết sai ở file nào. Không biết vì sao có rule, không biết dời code đi đâu.</text>
+        <rect x="16" y="110" width="688" height="136" rx="12" fill="var(--ok-soft)" stroke="var(--ok)"/>
+        <text x="32" y="134" font-size="13" font-weight="700" fill="currentColor">Message viết cho agent (rule bạn thêm ở bước 3)</text>
+        <text x="32" y="158" font-size="11" font-family="ui-monospace, Menlo, monospace" fill="currentColor">  ERROR: src/renderer/App.tsx:1 imports a service module directly</text>
+        <text x="32" y="176" font-size="11" font-family="ui-monospace, Menlo, monospace" fill="currentColor">  WHY: renderer runs without Node.js access; services use fs through PersistenceService</text>
+        <text x="32" y="194" font-size="11" font-family="ui-monospace, Menlo, monospace" fill="currentColor">  FIX: call window.knowledgeBase.* from src/preload/preload.ts; add the IPC channel in</text>
+        <text x="32" y="212" font-size="11" font-family="ui-monospace, Menlo, monospace" fill="currentColor">       src/shared/types.ts and the handler in src/main/ipc-handlers.ts</text>
+        <text x="32" y="236" font-size="12" fill="currentColor">→ Agent tự sửa được mà không cần hỏi lại bạn.</text>
+      </svg>
+      <figcaption>Hai message đều là output thật khi chạy script trên bản chép của starter P05 (dòng FIX được ngắt dòng cho vừa hình).</figcaption>
+    </figure>
+    <p class="analogy">Biển "Cấm rẽ trái" chỉ nói điều cấm. Biển "Cấm rẽ trái, đường một chiều, đi thẳng 200 m rồi quay đầu ở vòng xoay" cho tài xế lạ đường làm đúng ngay. Biển cấm ứng với ERROR, lý do ứng với WHY, chỉ đường ứng với FIX. Ví dụ hụt: tài xế còn nhìn đường mà đoán, agent chỉ có đúng dòng chữ bạn in ra.</p>
+    <p class="define">Agent-oriented error message (thông báo lỗi viết cho agent) ghi đủ ba ý: sai gì kèm file:line, vì sao rule tồn tại, và sửa thế nào, để agent tự sửa không cần người.</p>
+    <div class="callout">💡 L10 gọi việc biến một nhận xét review lặp lại thành check tự động là review feedback promotion (nâng nhận xét review thành rule). OpenAI kể họ ép kiến trúc theo layer Types → Config → Repo → Service → Runtime → UI bằng linter tự viết, và message lỗi luôn kèm cách sửa. Rule bạn thêm ở bước 3 lấy từ <code>architecture-rules.md</code> của L10: preload là cầu nối duy nhất giữa renderer và main.</div>
+  </div>
+
+  <div class="idea">
+    <h3>Self-evaluation bias: tách người làm (generator) và người chấm (evaluator)</h3>
+    <figure>
+      <pre class="mermaid">
+sequenceDiagram
+  participant P as Planner
+  participant G as Generator
+  participant E as Evaluator
+  P->>G: sprint contract và tiêu chí nghiệm thu
+  G->>E: bản build kèm evidence
+  E-->>G: điểm rubric và defect cụ thể
+  G->>E: bản sửa
+  E-->>P: đạt ngưỡng thì dừng
+      </pre>
+      <figcaption>Cấu hình plan-gen-eval của P05: planner (người lập kế hoạch) viết sprint contract, tức thoả thuận phạm vi và tiêu chí nghiệm thu trước khi code (bài 07 nói kỹ). Bỏ planner là gen-eval; một agent làm cả ba việc là single-role.</figcaption>
+    </figure>
+    <p class="analogy">Phóng viên không tự biên tập bài của mình, vì đọc bài mình viết thì chỗ hở nào cũng thấy "hiểu được". Biên tập viên đọc với bảng tiêu chí riêng. Phóng viên ứng với generator, biên tập viên ứng với evaluator, bảng tiêu chí ứng với rubric. Ví dụ hụt: biên tập viên là người khác hẳn, còn evaluator thường là cùng model ở phiên khác, nên vẫn có thể dễ dãi và phải được chỉnh.</p>
+    <p class="define">Self-evaluation bias (thiên lệch tự chấm) là xu hướng agent chấm bài của chính nó cao hơn thực tế; cách chữa là tách generator và evaluator, cho evaluator rubric (bảng tiêu chí có thang điểm) với ngưỡng rõ ràng.</p>
+    <div class="table-wrap"><table>
+      <tr><th>Variant của P05</th><th>Vai trò</th><th>File để soi</th><th>Điểm repo ghi sẵn</th></tr>
+      <tr><td><code>single-role</code></td><td>1 agent lập kế hoạch, làm, tự chấm</td><td><code>evaluator-rubric.md</code></td><td>1.6/5</td></tr>
+      <tr><td><code>gen-eval</code></td><td>Generator + evaluator, 2 vòng sửa</td><td><code>evaluator-rubric.md</code> (2.8 → 3.1 → 3.3)</td><td>3.3/5</td></tr>
+      <tr><td><code>plan-gen-eval</code></td><td>Planner + generator + evaluator</td><td><code>sprint-contract.md</code> (10 tiêu chí nghiệm thu), rubric (4.2 → 4.9)</td><td>4.9/5</td></tr>
+    </table></div>
+    <div class="callout warn">⚠️ Hai điều cần biết trước khi chấm. (1) Điểm 1.6 / 3.3 / 4.9 là viết tay trong file rubric, không có log chạy agent đi kèm: coi là minh hoạ. (2) Q&amp;A của app là mock (giả lập): <code>QaService</code> chọn câu trả lời theo keyword trong <code>MOCK_PATTERNS</code>, không gọi LLM nào. "Grounded" ở đây nghĩa là citation trỏ đúng chunk có chứa keyword.</div>
+    <div class="callout">💡 Số liệu có nguồn thật là thí nghiệm của Anthropic (Opus 4.5, cùng prompt): chạy một mình 20 phút / $9 ra game hỏng; planner + generator + evaluator 6 giờ / $200 ra game chơi được. Evaluator của họ dùng Playwright MCP (công cụ cho agent điều khiển trình duyệt) bấm vào app như người dùng. Họ cũng kể evaluator ban đầu hay tự thuyết phục mình bỏ qua lỗi; cách chỉnh là đọc log của evaluator, tìm chỗ nó chấm lệch với người, rồi sửa prompt.</div>
+  </div>
+
+  <h2>🧰 Chuẩn bị</h2>
+  <ul class="checklist">
+    <li><label><input type="checkbox"> Đã làm bài 05: biết <code>check-architecture.sh</code> kiểm gì và chạy từ thư mục nào.</label></li>
+    <li><label><input type="checkbox"> Có <code>~/HarnessLab/lhe</code>. Bước 1–5 chỉ cần bash, grep, git; chưa cần <code>npm install</code>.</label></li>
+    <li><label><input type="checkbox"> Lab mở rộng cần thêm: <code>npm install</code> trong <code>~/HarnessLab/p05</code> và 2 cửa sổ terminal để mở 2 phiên agent riêng.</label></li>
+  </ul>
+
+  <h2>🛠 Thực hành <span class="optional-tag">~25'</span></h2>
+  <ol class="steps">
+    <li>
+      <h3>Chép starter P05 ra thư mục lab</h3>
+      <p>Starter P05 đã có <code>scripts/check-architecture.sh</code> (giống hệt bản của solution P04, đã <code>diff</code>), <code>logger.ts</code> và <code>docs/ARCHITECTURE.md</code>. Starter không có <code>.gitignore</code> nên thêm trước khi commit.</p>
+      <pre><code>cd ~/HarnessLab
+cp -R lhe/projects/project-05/starter p05
+cd p05
+printf 'node_modules/\ndist/\n' &gt; .gitignore
+git init &amp;&amp; git add -A &amp;&amp; git commit -m "starter"
+bash scripts/check-architecture.sh; echo "arch exit: $?"</code></pre>
+      <p class="expect">→ Kết quả mong đợi: 3 dòng <code>PASS</code>, <code>PASS: All architecture boundary checks passed</code>, <code>arch exit: 0</code>.</p>
+    </li>
+    <li>
+      <h3>Đọc error message hiện có bằng một vi phạm cố ý</h3>
+      <p>Đặt mình vào chỗ agent: chỉ có đúng dòng này, bạn có biết sửa thế nào không?</p>
+      <pre><code>echo "import * as fs from 'fs';" &gt;&gt; src/renderer/components/StatusBar.tsx
+bash scripts/check-architecture.sh | grep VIOLATION
+git checkout -- src/renderer/components/StatusBar.tsx</code></pre>
+      <p class="expect">→ Kết quả mong đợi: <code>VIOLATION: src/<wbr>renderer/<wbr>components/<wbr>StatusBar.tsx imports Node.js core module</code>. Message có "sai gì" và tên file, không có số dòng, không có "vì sao" và "sửa ở đâu".</p>
+    </li>
+    <li>
+      <h3>Thêm rule mới: renderer không import thẳng <code>src/services</code></h3>
+      <p>Mở <code>scripts/check-architecture.sh</code>, thêm "Check 4" ngay trước dòng <code># Summary</code>. Message phải có 3 dòng ERROR (kèm file:line), WHY, FIX. Tự viết trước, rồi mới mở mẫu. Sau đó cài một vi phạm để chứng minh rule bắt được, hoàn tác, rồi commit.</p>
+      <pre><code>sed -i '' "1s|^|import { QaService } from '../services/qa-service';\n|" src/renderer/App.tsx
+bash scripts/check-architecture.sh; echo "arch exit: $?"
+git checkout -- src/renderer/App.tsx
+bash scripts/check-architecture.sh; echo "arch exit: $?"
+git add scripts/check-architecture.sh &amp;&amp; git commit -m "arch: renderer must not import services"</code></pre>
+      <p class="expect">→ Kết quả mong đợi (đã chạy thử với bản mẫu): lần đầu in 3 dòng ERROR / WHY / FIX như hình ở 💡, <code>FAIL: 1 violation(s) found</code>, exit 1; sau khi hoàn tác in <code>PASS: No direct service imports in renderer</code>, exit 0.</p>
+      <details class="exercise"><summary>🔑 Mẫu Check 4 (đã chạy thử trên macOS)</summary>
+        <pre><code># Check 4: Renderer must not import service modules directly
+echo "Checking renderer for direct service imports..."
+RSVIO=0
+if [ -n "$RENDERER_FILES" ]; then
+  while IFS= read -r file; do
+    hit=$(grep -nE "from ['\"](\.\./)+services/" "$file" 2&gt;/dev/null | head -1 | cut -d: -f1 || true)
+    if [ -n "$hit" ]; then
+      echo "  ERROR: $file:$hit imports a service module directly"
+      echo "  WHY: renderer runs without Node.js access; services use fs through PersistenceService"
+      echo "  FIX: call window.knowledgeBase.* from src/preload/preload.ts; add the IPC channel in src/shared/types.ts and the handler in src/main/ipc-handlers.ts"
+      VIOLATIONS=$((VIOLATIONS + 1))
+      RSVIO=$((RSVIO + 1))
+    fi
+  done &lt;&lt;&lt; "$RENDERER_FILES"
+fi
+if [ "$RSVIO" -eq 0 ]; then
+  echo "  PASS: No direct service imports in renderer"
+fi
+echo ""</code></pre>
+        <p><code>|| true</code> là cần: script bật <code>set -euo pipefail</code>, nên khi <code>grep</code> không thấy gì (exit 1) cả script sẽ dừng giữa chừng nếu thiếu nó. <code>$RENDERER_FILES</code> và <code>$VIOLATIONS</code> đã có sẵn từ Check 1.</p>
+      </details>
+    </li>
+    <li>
+      <h3>Ghi Definition of Done 3 lớp vào AGENTS.md</h3>
+      <p>Starter có mục "Definition Of Done" nhưng không nói thứ tự kiểm. Thêm thang 3 lớp, nói rõ lớp nào chưa tự động được.</p>
+      <pre><code>cat &gt;&gt; AGENTS.md &lt;&lt;'EOF'
+
+## Validation Hierarchy (stop at the first failing level)
+- Level 1 static: npm run check; bash scripts/check-architecture.sh
+- Level 2 runtime: npm run dev builds and opens the window; startup JSON logs contain no "level":"ERROR". There are no test files yet: say so, do not claim tests pass.
+- Level 3 end-to-end: import a sample document, click Index Document, ask a question containing "index", see an answer with citations, then see the question in the conversation history.
+- Report done only after every level ran. Paste command output, not a summary.
+EOF
+git add AGENTS.md &amp;&amp; git commit -m "docs: 3-level definition of done"</code></pre>
+      <p class="expect">→ Kết quả mong đợi: <code>git log --oneline</code> có 3 commit. Lớp 3 hiện là checklist tay: nút "+ Import" của app chỉ in log, muốn import phải gõ <code>window.<wbr>knowledgeBase.<wbr>documents.<wbr>import('&lt;đường dẫn tuyệt đối&gt;')</code> trong DevTools của cửa sổ Electron <span class="verify">[Cần xác minh]</span>. Repo không có Playwright hay công cụ E2E nào.</p>
+    </li>
+    <li>
+      <h3>Chấm 3 variant bằng rubric, mỗi điểm có file:line</h3>
+      <p>Đọc 8 tiêu chí trong <code>single-role/evaluator-rubric.md</code>. Chấm lại 3 tiêu chí: Functional completeness, Citation display, Interactivity, cho cả 3 variant. Quy tắc: điểm nào cũng phải có file:line; tính năng chỉ được tính khi chỗ nối trong <code>App.tsx</code> có truyền đủ prop.</p>
+      <pre><code>cd ~/HarnessLab/lhe/projects/project-05/solution
+wc -l */src/renderer/components/ConversationHistory.tsx
+grep -n "&lt;ConversationHistory" -A3 */src/renderer/App.tsx
+grep -n "onSelect\|onFollowUp\|citations\|substring\|clipboard" */src/renderer/components/ConversationHistory.tsx
+grep -n "Interactivity\|Citation display\|Functional" */evaluator-rubric.md</code></pre>
+      <p class="expect">→ Kết quả mong đợi: component dài 111 (gen-eval), 277 (plan-gen-eval), 45 (single-role) dòng. Ở <code>App.tsx</code>, gen-eval và single-role chỉ truyền <code>history</code>; plan-gen-eval truyền thêm <code>onFollowUp</code>, không ai truyền <code>onSelect</code>. Điền bảng của bạn rồi so với điểm repo ghi sẵn.</p>
+      <details class="exercise"><summary>🔑 Bảng chấm mẫu</summary>
+        <div class="table-wrap"><table>
+          <tr><th>Tiêu chí</th><th>single-role</th><th>gen-eval</th><th>plan-gen-eval</th></tr>
+          <tr><td>Functional completeness</td><td>2 (repo 2). Câu trả lời cắt ở 100 ký tự, dòng 36</td><td>3 (repo 4). Vẫn cắt ở 120 ký tự, dòng 80, không có cách xem đủ</td><td>5 (repo 5). In đủ câu trả lời, dòng 158</td></tr>
+          <tr><td>Citation display</td><td>1 (repo 1). Không có dòng nào đọc <code>citations</code></td><td>2 (repo 3). Chỉ in "{n} citation(s)", dòng 83–93; không có "preview citation source" như rubric ghi</td><td>5 (repo 5). Mở rộng được, có tên tài liệu, chunk, trích đoạn, dòng 161–201</td></tr>
+          <tr><td>Interactivity</td><td>1 (repo 1)</td><td>1 (repo 3). <code>onSelect</code> có ở dòng 49 nhưng <code>App.tsx:192</code> không truyền, bấm không có gì</td><td>4 (repo 5). Copy (dòng 213) và follow-up (dòng 244, App có truyền <code>onFollowUp</code>) chạy; select thì không, <code>App.tsx:192–195</code> thiếu <code>onSelect</code></td></tr>
+        </table></div>
+        <p>Kết luận: thứ tự single-role &lt; gen-eval &lt; plan-gen-eval vẫn đúng, nhưng chính các evaluator trong repo cũng chấm rộng tay ở những chỗ chỉ đọc component mà không đọc chỗ nối. Một evaluator chạy lớp 3 (bấm thật) hoặc ít nhất đọc <code>App.tsx</code> sẽ bắt được.</p>
+      </details>
+    </li>
+  </ol>
+
+  <h2>✅ Kết quả mong đợi</h2>
+  <figure class="shot" data-todo="Terminal trong ~/HarnessLab/p05: check-architecture.sh in ba dòng ERROR / WHY / FIX và FAIL: 1 violation(s) found khi đang cài vi phạm ở App.tsx">
+    <img src="../assets/screenshots/06-arch-fix-message.png" alt="Rule kiến trúc mới in ERROR, WHY, FIX">
+    <figcaption>Rule mới của bạn: vi phạm là fail ngay, kèm cách sửa cho agent.</figcaption>
+  </figure>
+  <div class="callout ok">✅ Xong bài khi: <code>~/HarnessLab/p05</code> có 3 commit (starter, rule mới, Definition of Done 3 lớp); rule mới fail khi cài vi phạm và pass khi hoàn tác; bạn có bảng chấm 3 × 3 với file:line, và chỉ ra được ít nhất 2 ô mà điểm repo ghi sẵn cao hơn bằng chứng.</div>
+
+  <h2>🧯 Lỗi hay gặp</h2>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Triệu chứng</th><th>Nguyên nhân</th><th>Cách sửa</th></tr>
+      <tr><td>Script dừng giữa chừng, không in "=== Summary ==="</td><td><code>set -euo pipefail</code> và <code>grep</code> không thấy gì trả exit 1</td><td>Thêm <code>|| true</code> sau pipeline có <code>grep</code>, như mẫu</td></tr>
+      <tr><td>Đã cài vi phạm mà Check 4 vẫn PASS</td><td>Block chèn sau dòng <code>exit</code>, hoặc regex không khớp kiểu import</td><td>Đặt block trước <code># Summary</code>; thử riêng <code>grep -nE "from ['\"](\.\./)+services/" src/renderer/App.tsx</code></td></tr>
+      <tr><td><code>git checkout --</code> báo "did not match any file"</td><td>Chưa commit starter trước khi sửa</td><td>Làm lại bước 1 đủ cả lệnh <code>git commit</code></td></tr>
+      <tr><td>Điểm của bạn khác 1.6 / 3.3 / 4.9</td><td>Điểm repo viết tay, không có log chạy</td><td>Bạn đúng nếu điểm có file:line; ghi chênh lệch và lý do</td></tr>
+      <tr><td>Hỏi app mà câu trả lời "không thông minh"</td><td><code>QaService</code> là mock theo keyword, không có LLM</td><td>Chấm grounded bằng citation có trỏ đúng chunk hay không, không chấm văn</td></tr>
+      <tr><td>Evaluator (lab mở rộng) cho điểm cao, khen chung chung</td><td>Dùng chung phiên với generator, hoặc rubric thiếu ngưỡng</td><td>Mở phiên mới; bắt trích file:line và output lệnh; đọc lời chấm, chỗ nào lệch với bạn thì sửa prompt evaluator</td></tr>
+    </table>
+  </div>
+
+  <h2>🧠 Tự kiểm tra <span class="quiz-score"></span></h2>
+  <div class="quiz" data-qid="06-q1">
+    <p class="q">Agent báo: "Xong ConversationHistory. <code>npm run check</code> pass, component render đúng trong test của tôi." Theo kiểm tra 3 lớp, còn thiếu gì?</p>
+    <button class="opt">Không thiếu: type check và test component là đủ</button>
+    <button class="opt">Thiếu chạy linter định dạng code</button>
+    <button class="opt" data-correct="true">Thiếu lớp 2 và 3: mở app và chạy trọn luồng hỏi → thấy trong history, vì lỗi nối ở <code>App.tsx</code> chỉ lộ khi chạy thật</button>
+    <div class="explain">Test component với prop giả là unit-level: nó không biết <code>App.tsx</code> có truyền prop hay không. Linter định dạng vẫn là lớp 1, không thêm thông tin về hành vi. Chỉ khi app chạy và người dùng (hoặc evaluator) đi trọn luồng thì lỗi ở ranh giới mới hiện ra.</div>
+  </div>
+  <div class="quiz" data-qid="06-q2">
+    <p class="q">Message nào giúp agent tự sửa tốt nhất khi vi phạm rule "renderer không import services"?</p>
+    <button class="opt" data-correct="true"><code>ERROR: src/renderer/App.tsx:1 imports a service module directly</code> + WHY + FIX trỏ tới <code>window.knowledgeBase.*</code> trong preload</button>
+    <button class="opt"><code>VIOLATION: src/renderer/App.tsx imports a service</code></button>
+    <button class="opt"><code>Architecture violation. Please follow docs/ARCHITECTURE.md</code></button>
+    <div class="explain">Lựa chọn đầu có đủ sai gì (kèm dòng), vì sao, sửa ở đâu. Lựa chọn hai hấp dẫn vì đã có tên file, nhưng agent phải tự đoán hướng sửa và có thể "sửa" bằng cách xoá tính năng. Trỏ tới tài liệu bắt agent đọc thêm và tự suy luận, đúng kiểu hướng dẫn chung chung mà L10 khuyên tránh.</div>
+  </div>
+  <div class="quiz" data-qid="06-q3">
+    <p class="q">Cùng một phiên agent vừa viết ConversationHistory vừa tự chấm theo rubric, ra 4.5/5. Vì sao nên nghi điểm này?</p>
+    <button class="opt">Vì rubric thang 5 điểm quá thô</button>
+    <button class="opt">Vì model luôn chấm sai, nên bỏ hẳn evaluator, chỉ để người chấm</button>
+    <button class="opt">Vì agent chưa chạy <code>npm run check</code></button>
+    <button class="opt" data-correct="true">Vì self-evaluation bias: cùng ngữ cảnh thì có xu hướng chấm mình rộng tay; cần evaluator ở phiên riêng, rubric có ngưỡng và bắt trích bằng chứng</button>
+    <div class="explain">Vấn đề nằm ở người chấm, không ở thang điểm. Bỏ hẳn evaluator thì quá tay: Anthropic cho thấy evaluator tách riêng, được chỉnh bằng cách đọc log của nó, có giá trị thật, nhất là khi task sát giới hạn năng lực model. Thiếu <code>npm run check</code> là lỗi lớp 1, nhưng kể cả check pass thì điểm tự chấm vẫn đáng nghi.</div>
+  </div>
+  <div class="quiz" data-qid="06-q4">
+    <p class="q">Rubric gen-eval của repo cho Interactivity 3 vì "onSelect callback enables clicking". <code>grep</code> thấy <code>App.tsx:192</code> là <code>&lt;ConversationHistory history={conversationHistory} /&gt;</code>. Kết luận nào đúng?</p>
+    <button class="opt">Rubric đúng: component có prop <code>onSelect</code> là đủ</button>
+    <button class="opt" data-correct="true">Điểm đó chưa có bằng chứng: prop có nhưng App không truyền nên bấm không có gì; đây là lỗi ranh giới component</button>
+    <button class="opt">Lỗi do TypeScript chưa bật strict nên không bắt được</button>
+    <div class="explain">Tính năng chỉ tồn tại khi chỗ nối truyền callback vào. TypeScript là đáp án dễ nhầm: tsconfig của P05 đã bật <code>strict</code>, nhưng không truyền một prop optional là code hợp lệ, nên lớp 1 không bao giờ báo lỗi này.</div>
+  </div>
+
+  <h2>🔁 Ôn lại</h2>
+  <div class="quiz" data-qid="06-r1">
+    <span class="tag">Ôn bài 05</span>
+    <p class="q">Agent sửa xong p04-003, tự đổi status sang <code>passing</code> và ghi evidence "đã test, không còn chunk rỗng". Theo bài 05, bạn làm gì?</p>
+    <button class="opt">Nhận, vì có evidence và <code>npm run check</code> pass</button>
+    <button class="opt" data-correct="true">Đổi lại <code>in_progress</code>; evidence phải là output của lệnh verify; bạn tự chạy lại script tái hiện rồi mới đổi sang <code>passing</code></button>
+    <button class="opt">Mở luôn p04-004 cho kịp tiến độ, kiểm sau</button>
+    <div class="explain">Pass-state gating: agent không tự chuyển trạng thái, và câu "đã test" là tóm tắt chứ không phải output. Type check pass không chứng minh gì về bug runtime. Mở feature mới khi feature trước chưa verify là phá WIP=1.</div>
+  </div>
+  <div class="quiz" data-qid="06-r2">
+    <span class="tag">Ôn bài 03</span>
+    <p class="q">Bạn muốn mọi phiên agent đều tuân rule "renderer không import services". Theo bài 03 và bài này, đặt rule ở đâu là tốt nhất?</p>
+    <button class="opt">Dặn trong prompt đầu mỗi phiên</button>
+    <button class="opt">Chép đầy đủ mọi chi tiết của mọi rule vào AGENTS.md cho chắc</button>
+    <button class="opt" data-correct="true">Một dòng trong AGENTS.md trỏ tới <code>docs/ARCHITECTURE.md</code>, và ép bằng <code>check-architecture.sh</code> có message FIX</button>
+    <div class="explain">Agent chỉ thấy prompt, file trong repo và output tool. Prompt mất khi sang phiên mới. Chép hết vào AGENTS.md làm file phình to, trái với nguyên tắc "AGENTS.md là bản đồ khoảng 100 dòng, chi tiết mở khi cần". Rule chạy được thì agent gặp đúng lúc nó vi phạm, kèm cách sửa.</div>
+  </div>
+
+  <h2>📝 Nhớ 3 ý</h2>
+  <ol class="recap">
+    <li>"Xong" chỉ tính khi qua đủ 3 lớp static, runtime và E2E theo thứ tự; lớp dưới fail thì dừng sửa, không nhảy lớp.</li>
+    <li>Rule kiến trúc phải là check chạy được, và message lỗi cho agent phải có sai gì kèm file:line, vì sao, sửa thế nào.</li>
+    <li>Người làm không tự chấm: tách generator và evaluator, cho evaluator rubric có ngưỡng và bắt trích bằng chứng, kể cả chỗ nối giữa các component.</li>
+  </ol>
+
+  <h2>🏋️ Lab mở rộng: chạy gen-eval bằng 2 phiên agent <span class="optional-tag">tuỳ chọn · ~30', phần lớn là agent chạy</span></h2>
+  <div class="callout"><strong>Nhiệm vụ:</strong> trong <code>~/HarnessLab/p05</code>, phiên A (generator) nâng <code>ConversationHistory</code> theo 4 tiêu chí bạn chọn từ <code>sprint-contract.md</code> của plan-gen-eval; phiên B (evaluator, mở ở terminal khác) chấm bằng rubric 8 tiêu chí; generator sửa một vòng; evaluator chấm lại. <strong>Xong khi:</strong> có file <code>evaluator-rubric.md</code> của bạn ghi điểm 2 vòng, ít nhất 1 defect evaluator tìm ra đã được sửa, và lớp 1 pass.</div>
+  <details class="hint"><summary>💡 Gợi ý 1</summary><p>Phiên evaluator không được thấy hội thoại của generator. Mở terminal mới, <code>cd ~/HarnessLab/p05</code>, chạy <code>claude</code> hoặc <code>codex</code> để có phiên mới. Chỉ đưa cho nó repo, rubric và danh sách tiêu chí.</p></details>
+  <details class="hint"><summary>💡 Gợi ý 2</summary><p>Prompt evaluator phải "khó tính" có chủ đích: mỗi tiêu chí có ngưỡng đạt, điểm nào cũng kèm file:line hoặc output lệnh, và bắt nó đọc chỗ nối trong <code>App.tsx</code>. Đọc lời chấm của nó; chỗ nào nó bỏ qua lỗi mà bạn thấy, thêm câu chặn vào prompt.</p></details>
+  <details class="exercise"><summary>🔑 Lời giải: 2 prompt và cách ghi kết quả</summary>
+    <div class="prompt" data-agent="Phiên A · generator · Claude Code hoặc Codex">
+<pre>Đọc AGENTS.md (có Validation Hierarchy) và docs/ARCHITECTURE.md.
+Nâng src/renderer/components/ConversationHistory.tsx đạt 4 tiêu chí:
+1. Chat bubble phân biệt câu hỏi và câu trả lời
+2. Hiện đủ câu trả lời, không cắt cụt
+3. Citation mở rộng được: tên tài liệu, chunk index, trích đoạn
+4. Bấm vào một câu hỏi cũ thì câu đó hiện lại ở ô hỏi
+Không đụng service, không thêm thư viện.
+Chạy Level 1, dán output. Ghi rõ Level 2, 3 chưa chạy được gì. Không tự chấm điểm.</pre>
+    </div>
+    <div class="prompt" data-agent="Phiên B · evaluator · terminal khác, phiên mới">
+<pre>Bạn là evaluator khó tính. Không sửa code.
+Chấm ConversationHistory theo 8 tiêu chí trong ~/HarnessLab/lhe/projects/project-05/solution/single-role/evaluator-rubric.md, thang 1-5.
+Ngưỡng đạt: mỗi tiêu chí trong 4 tiêu chí sau phải ≥ 4: [dán 4 tiêu chí của phiên A].
+Mỗi điểm phải kèm file:line hoặc output lệnh. Tính năng chỉ được tính khi App.tsx truyền đủ prop.
+Chạy npm run check và bash scripts/check-architecture.sh, dán output.
+Ghi kết quả vào evaluator-rubric.md: bảng điểm, danh sách defect, tiêu chí nào chưa đạt ngưỡng.</pre>
+    </div>
+    <p>Vòng 2: đưa danh sách defect cho phiên A sửa, rồi bảo phiên B chấm lại và ghi thêm cột "Vòng 2". Giống rubric gen-eval của repo, ghi "Revision Evidence" dạng điểm vòng 1 → vòng 2. Khác repo: điểm của bạn có output thật đi kèm.</p>
+  </details>
+
+  <h2>📚 Nguồn</h2>
+  <ul>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/docs/en/lectures/lecture-09-why-agents-declare-victory-too-early">Lecture 09: Preventing Agents from Declaring Victory Too Early</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/docs/en/lectures/lecture-10-why-end-to-end-testing-changes-results">Lecture 10: Only a Full Pipeline Run Counts as Real Verification</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/docs/en/projects/project-05-grounded-qa-verification">Project 05 (docs): Make the Agent Verify Its Own Work</a> và <a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/projects/project-05">projects/project-05: starter và 3 variant</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://www.anthropic.com/engineering/harness-design-long-running-apps">Anthropic: Harness design for long-running application development</a> (2026-03-24, kiểm tra 2026-11-15)</li>
+    <li><a href="https://openai.com/index/harness-engineering/">OpenAI: Harness engineering: leveraging Codex in an agent-first world</a> (2026-02-11, kiểm tra 2026-11-15)</li>
+  </ul>
+</main>
+
+<footer class="page-foot">
+  <nav class="lesson-nav">
+    <a href="05-mot-feature-mot-luc.html">← Bài trước</a>
+    <span class="lesson-actions">
+      <button class="btn copy-results" type="button">📋 Copy kết quả bài này</button>
+      <button class="complete-btn" type="button">Đánh dấu hoàn thành bài</button>
+    </span>
+    <a href="07-quan-sat-va-ban-giao-sach.html">Bài tiếp →</a>
+  </nav>
+</footer>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script src="../assets/js/course.js"></script>
+</body>
+</html>

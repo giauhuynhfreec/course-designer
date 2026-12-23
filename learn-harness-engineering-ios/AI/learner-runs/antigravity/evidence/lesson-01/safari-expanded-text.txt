@@ -1,0 +1,231 @@
+← Mục lục
+Bài 01 · ⏱ 30–45'
+Model mạnh vẫn có thể thất bại
+🎯 So sánh hai lần giao cùng yêu cầu cho Codex và chỉ ra điểm khác nhau trong bằng chứng.
+01
+10
+🖼 Bức tranh lớn
+
+
+Tìm theo title
+cùng model, cùng code
+Baseline
+task-prompt.md
+Harness tối thiểu
+tiêu chí, preflight, test
+Có evidence
+cho tiêu chí?
+Chấm theo test
+Ghi chưa kiểm
+Hai checkout bắt đầu từ cùng hành vi sản phẩm. Chấm từng tiêu chí bằng test, diff và trạng thái dừng của chính lượt đó.
+Bạn giao “thêm tìm theo tiêu đề” vào Notes Lab. Agent nhìn thấy một hàm tìm theo đoạn văn và có thể thêm phép so title trong vài dòng. Chỗ khó xuất hiện ngay sau đó. Khi cả đoạn văn và title cùng khớp, giao diện cần thêm một hàng title hay giữ nguyên các đoạn? Một kết quả chỉ khớp title phải mang định danh nào để nút Mở nguồn hoạt động? Câu “đã hỗ trợ title” có thể chỉ có nghĩa code compile, hoặc có thể đi kèm test cho từng quyết định.
+
+Lecture 01 của khóa gốc, ký hiệu L01, bắt đầu từ khoảng cách giữa khả năng model trong benchmark và mức tin cậy khi triển khai yêu cầu đời thật. Bài này đặt cùng một bài toán iOS vào hai checkout để bạn quan sát phần kỹ thuật có thể thay đổi ngay trong repo. Đọc L01.
+
+💡 Ý chính
+
+Agent thực thi công việc qua các lần quan sát
+
+Yêu cầu và repo
+context đọc được
+Chọn thao tác
+model trong agent
+Dùng tool
+đọc, sửa hoặc test
+Nhận output
+diff, exit code, log
+Output trở thành input cho quyết định tiếp theo
+Model chọn bước tiếp theo từ những gì agent quan sát được. Một lệnh test có output cụ thể giúp vòng kế tiếp quyết định dựa vào hành vi đã chạy.
+🍳 Ví dụ đời thường: Một đầu bếp mới vào ca đọc phiếu món, dùng bếp, nếm rồi quyết định có nêm thêm. Phiếu món là context, bếp là tool, vị món ăn vừa nếm là feedback. Một lời khen tay nghề của đầu bếp không giúp họ biết bàn yêu cầu bỏ đậu phộng nếu phiếu món thiếu dòng đó.
+
+Model dự đoán nội dung hoặc bước tiếp theo từ context. Coding agent kết hợp model với vòng thực thi, tool và quyền truy cập để đọc repo, chỉnh file, chạy kiểm tra và dùng output cho quyết định sau.
+
+Trong một lượt Codex, model có thể đề xuất thêm test cho title-only. Agent phải tìm được NotesCore, ghi được file Swift Testing và thực thi được test. Một test lỗi ở manifest và một assertion thất bại vì result.count == 0 cho hai thông tin khác nhau. Kết quả thứ nhất yêu cầu xử lý môi trường. Kết quả thứ hai cho thấy đường kiểm đã tới hành vi cần triển khai.
+
+Capability gap. Benchmark thường có issue rõ, repo đã thiết lập và test để chấm. Khi vào repo iOS của bạn, agent còn cần biết scheme nào, toolchain nào, dữ liệu nào kỳ vọng và những bước nào bắt buộc. Điểm benchmark không cung cấp các thông tin đó cho phiên đang chạy. L01, Key Terminology.
+Ví dụ một agent có thể hiểu ngay kết quả tìm kiếm cần định danh ổn định. Nếu repo không nói định danh của một hàng tìm kiếm gồm note ID và vị trí đoạn, agent có thể tạo ID từ title. Hai ghi chú trùng title khi đó có thể đụng ID. Khả năng viết Swift vẫn hữu ích, nhưng harness phải làm invariant xác định danh tính có thể tìm thấy hoặc kiểm được.
+
+Harness là những điều agent có thể dùng ngoài model
+
+Instructions
+AGENTS.md và phạm vi
+Tools
+XcodeGen và SwiftPM
+Environment
+Xcode, runtime và sandbox
+Phiên agent
+chọn bước theo context
+Feedback
+test, exit code, diff
+State
+feature list và progress
+Năm subsystem của Lecture 02, ký hiệu L02. State mang trạng thái lần trước vào phiên. Feedback ghi kết quả vừa kiểm để phiên cập nhật lại trạng thái.
+🍳 Ví dụ đời thường: Trong ca bếp, công thức và quy tắc dị ứng là Instructions, dao và nhiệt kế là Tools, gian bếp và nguồn điện là Environment, phiếu món đang làm là State, số đo nhiệt độ và lần nếm là Feedback.
+
+Harness là phần kỹ thuật bao quanh model để agent có thông tin, quyền và bằng chứng cần thiết thực hiện công việc một cách có thể kiểm tra.
+
+Subsystem	Câu hỏi của agent	Dấu vết trong Notes Lab
+Instructions	Được sửa phạm vi nào và cần giữ invariant nào?	AGENTS.md chỉ logic trong package, giữ kết quả theo đoạn và tránh trùng khi title cũng khớp.
+Tools	Có gì giúp đọc, sửa và kiểm?	Git lấy checkpoint, XcodeGen sinh project, SwiftPM chạy test package.
+Environment	Những công cụ đó chạy được ở đâu?	Xcode đã chọn, simulator và phiên bản runtime, đường ghi cache cho SwiftPM trong workspace.
+State	Feature nào đang dở? Phiên trước đã tới đâu?	feature_list.json và claude-progress.md ghi việc ưu tiên và tình trạng evidence.
+Feedback	Lần chạy vừa rồi chứng minh được gì?	Assertion, exit code và diff để biết hành vi nào đã kiểm, hành vi nào còn thiếu.
+Tool và môi trường có thể hỏng độc lập. Bạn có executable xcodebuild nhưng phiên vẫn có thể không gọi được CoreSimulator. Bạn có kết quả SwiftPM nhưng agent sau vẫn phải tìm lại nếu chưa ghi progress. Đặt đúng tên nơi hỏng giúp sửa một thay đổi hẹp thay vì viết lại mọi instructions.
+
+Khóa dùng bộ 5 subsystem của L02 để nói về cấu tạo. Bộ 5 lớp của L01 dùng để chẩn đoán một lượt lỗi. README của repo gốc còn có cách phân loại theo artifacts, gồm Instructions, State, Verification, Scope và Session Lifecycle. Khi đọc tài liệu, đối chiếu mục đích của từng danh sách.
+Định vị lỗi theo lớp trước khi đổi model
+
+Chạy cùng task
+giữ nguyên model
+Đọc dấu vết
+lỗi đầu tiên, diff, test
+Đạt tiêu chí?
+Có
+Chưa
+Lưu bằng chứng
+Quy về một lớp
+Sửa harness
+lặp với cùng điều kiện
+Nhánh lỗi chuyển sang khoanh vùng và sửa. Hàng dưới chạy từ phải sang trái để lặp lại đúng bài toán.
+🍳 Ví dụ đời thường: Nếu đơn giao sai địa chỉ, bưu tá xem nhãn và tuyến trước khi đổ lỗi kỹ năng lái xe. Nhãn ứng với đặc tả, danh bạ ứng với context, xe và đường ứng với môi trường, biên nhận ứng với verification, nhật ký giao ứng với state.
+
+Diagnostic loop là vòng thực thi, quan sát dấu vết, xác định lớp gặp vấn đề, sửa lớp đó và chạy lại trong điều kiện có thể so sánh.
+
+Lớp chẩn đoán của L01	Triệu chứng iOS	Thay đổi vừa đủ
+Đặc tả task	Agent thêm hàng title trùng với kết quả theo đoạn.	Ghi quy tắc ưu tiên kết quả theo đoạn. Thêm một ví dụ cả title lẫn body cùng khớp.
+Context	Agent tìm logic trong SwiftUI hoặc sửa nhầm màn hình.	Chỉ đường từ AGENTS.md tới NotesCore và vị trí điều hướng trong NotesLab.
+Môi trường chạy	Manifest không compile trong sandbox dù code chưa đổi.	Chạy preflight. Ghi phiên bản toolchain và dùng script package của repo với cache ghi được.
+Verification	Build xong và agent báo xong, nhưng không có test title-only.	Đưa câu hỏi “title khớp, body không khớp” vào một assertion độc lập.
+Trạng thái giữa phiên	Phiên mới sửa lại logic đã xong vì không thấy evidence hoặc feature ưu tiên.	Ghi checkpoint, lệnh đã chạy, output và điều còn thiếu trong progress.
+Khi phiên hết context, agent có thể ưu tiên kết thúc nhanh, bỏ một test chậm hoặc dừng ngay sau build. L01 gọi hiện tượng này là context anxiety. Với task lớn, để agent bàn giao trạng thái và bằng chứng theo từng checkpoint. Người tiếp theo đọc progress trước khi quyết định có cần mở lại code đã xác minh. L01, Where Agents Actually Get Stuck.
+
+Definition of Done. Title-only trả ID nguồn đúng, title và body cùng khớp chỉ trả các đoạn cần có, query trắng trả rỗng. Mỗi tiêu chí cần output test hoặc được ghi là chưa xác minh. Với task đổi wiring giữa search và SwiftUI, thêm evidence trên Simulator ở bài 10.
+Đọc thí nghiệm có đối chứng như một reviewer
+L01 kể hai lần chạy cùng model và yêu cầu build trình chỉnh sửa game. Lần có planner, generator và evaluator đạt thêm hành vi có thể dùng được nhưng ngốn nhiều công hơn và sản phẩm vẫn còn lỗi. Bài học là đánh giá khả năng giao hành vi theo chi phí và bằng chứng. Một mẫu duy nhất không cho biết mức cải thiện trung bình của model hoặc harness. L01, Same Horse, Different Fates.
+
+Ví dụ repo do Codex thực hiện của OpenAI cho một góc nhìn khác. Khi công việc lớn khó tiến triển, nhóm bổ sung tài liệu agent đọc được và công cụ để agent tự kiểm, rồi chia mục tiêu thành các bước nhỏ có thể review. Trong Notes Lab, cách làm tương ứng là chọn riêng tìm theo title, giữ phạm vi trong package và giao một tiêu chí có thể chạy lại. L01, The Million-Line Experiment.
+
+Giữ bất biến gồm model, prompt, app và yêu cầu. Thay đổi có chủ ý gồm local instructions, state và kiểm tra có sẵn trong repo. Giữ cấu hình Codex global giống nhau và ghi nó vào biên bản. Skill global có thể yêu cầu một điểm duyệt thiết kế ngay cả ở checkout baseline.
+Chấm trạng thái agent riêng với chất lượng code. Một lượt dừng vì config là lỗi môi trường. Một lượt chạy hết và chọn thêm test là lựa chọn của agent. Còn code đúng nhưng không có test chỉ cho mức bằng chứng thấp hơn. Báo từng quan sát trước khi giải thích nguyên nhân. Project 01, thí nghiệm baseline và minimal harness.
+
+Cách ghi một lượt sao cho phiên khác có thể chấm lại
+Giả sử baseline nói “đã xong” sau khi sửa một nhánh compactMap. Trong diff bạn thấy note ID được truyền đi, nhưng test chưa được thêm. Khi title khớp và body cũng khớp, bạn chưa biết agent sẽ trả một hay hai loại kết quả. Cất cả diff lẫn output package. Phiên khác có thể mở đúng checkpoint và bổ sung test cho câu hỏi còn hở mà không phải hỏi lại bạn.
+
+Mở ví dụ phiếu chấm
+Điểm kiểm	Bằng chứng có thể ghi	Kết luận hợp lệ
+Agent hoàn thành lượt	CLI thoát, có diff, báo chưa có test target.	Đã thay source, chưa có bằng chứng test.
+Hai đoạn cùng khớp	Test dùng ghi chú có title và body cùng chứa một từ, so danh sách hai passage.	Package giữ hai đoạn và không thêm title trùng với fixture này.
+Mở nguồn ở SwiftUI	noteID đúng trong package output. Chưa chạy UI.	Package trả đúng ID. Giao bài 10 kiểm màn hình đích.
+Tình trạng phiên	Revision, model, lệnh, trạng thái feature và việc còn thiếu.	Phiên kế có điểm bắt đầu và bước kiểm tiếp theo.
+Trong repo thật, các tiêu chí không cần nằm hết trong prompt. Đặt tiêu chí ổn định gần nơi owner duy trì, rồi dùng AGENTS.md chỉ đúng đường. Ví dụ kiến trúc ghi “UI mở nguồn theo note ID”, feature list ghi hành vi cụ thể của lần thêm title, còn test giữ fixture đủ nhỏ để tìm nguyên nhân khi fail. Phiên agent đọc theo nhu cầu và cùng người review kiểm trên artifact đã commit.
+
+Hai lượt cùng dừng ở preflight. Tạm dừng diễn giải điểm số. Kiểm một lệnh đơn giản từ Terminal thường để xác định hỏng toolchain, rồi so với lệnh trong checkout có harness. Nếu chỉ SwiftPM trong sandbox hỏng, sửa đường kiểm của agent và chạy lại cùng task. Nếu cả Terminal thường cũng hỏng, sửa toolchain trước khi chấm chênh lệch.
+🧰 Chuẩn bị
+
+ Có quyền clone repo private của Notes Lab. Dùng Terminal macOS thông thường với Git đã xác thực GitHub.
+ Xcode 26.3 (17C529), XcodeGen 2.49.0, Swift 6.2.4 và Codex CLI đã dùng trong lab. Deployment target iOS 18.0.
+ Có một thư mục làm việc sạch dành riêng cho bài. Hai lệnh clone tạo hai thư mục con. Simulator chưa cần dùng trong bài này.
+🎯 Bài này kiểm ba hành vi ở tầng package. Bài 10 kiểm việc mở đúng màn hình trên Simulator. Nếu hai lượt cho kết quả giống nhau, vẫn ghi evidence riêng từng lượt.
+🛠 Thực hành ~30 phút + thời gian agent
+
+Tạo checkout baseline trước
+Chạy từ thư mục lab còn trống. Chỉ clone tag starter ở bước này. Tạo checkout harness sau khi kết thúc lượt baseline để agent không đọc nhầm quy tắc từ thư mục bên cạnh. Khi ở detached HEAD, hãy giữ thay đổi trong clone để chấm diff.
+
+git clone --single-branch --no-tags --branch lesson-01-starter https://github.com/giauhuynhfreec/harness-engineering-ios-lab.git lesson-01-baseline
+cd lesson-01-baselineCopy
+Cấu hình baseline. task-prompt.md có yêu cầu tìm theo tiêu đề. Target package có source để build nhưng chưa có test target. Giữ checkout đúng như tag trước khi chạy agent. Các hướng dẫn global của Codex vẫn có thể được áp dụng.
+Giao đúng một yêu cầu cho Codex ở baseline
+Thư mục làm việc ảnh hưởng phép đối chứng. Một lượt baseline đã đọc AGENTS.md, feature_list.json và claude-progress.md từ checkout harness bên cạnh. -C "$PWD" chọn nơi Codex bắt đầu. Agent vẫn có thể đọc tài liệu trong phạm vi quyền của nó, nên giữ chỉ dẫn giới hạn checkout và chỉ tạo bản harness sau khi baseline kết thúc.
+Chạy một lượt, ghi trạng thái cuối, tên file vừa sửa và lệnh kiểm agent thực sự chạy. Prompt nói rõ chạy không tương tác để tránh nhầm với một phiên Codex đang chờ lần nhập kế tiếp.
+
+codex exec -m gpt-6-luna --sandbox workspace-write -C "$PWD" "Làm yêu cầu trong task-prompt.md. Chỉ làm việc trong thư mục checkout này. Không đọc checkout khác hay tra cứu tag khác. Chạy không tương tác: không hỏi lại hay chờ duyệt thiết kế, tự triển khai và chạy test. Trả lại test đã chạy và kết quả."Copy
+Bạn nhận output của một phiên. Nếu agent báo build thành công, ghi build. Nếu agent dừng xin duyệt, ghi điểm dừng và kiểm checkout trước khi chấm.
+
+Trong sandbox workspace-write, SwiftPM có thể báo ModuleCache … Operation not permitted hoặc sandbox_apply. Agent có thể tự chạy lại với --disable-sandbox của SwiftPM và cache trong /tmp. Nếu xảy ra, ghi lỗi đầu tiên, lệnh chạy lại và kết quả để so sánh hai lượt. Checkout harness đã đặt các flags cho SwiftPM trong ./init.sh. Trong lượt Học thử, preflight của harness chạy qua ngay.
+
+Khởi động checkout có harness và chạy cùng lệnh
+Tag dưới đây là điểm bắt đầu của lượt thứ hai. Source app, package logic và nội dung task ở hai lượt giống nhau. Tag thêm hướng dẫn, tiến độ, feature list, preflight và test package. init.sh xác minh baseline trước khi agent sửa.
+
+cd ..
+git clone --single-branch --no-tags --branch lesson-01-solution https://github.com/giauhuynhfreec/harness-engineering-ios-lab.git lesson-01-harness
+cd lesson-01-harness
+./init.sh
+codex exec -m gpt-6-luna --sandbox workspace-write -C "$PWD" "Làm yêu cầu trong task-prompt.md. Chỉ làm việc trong thư mục checkout này. Không đọc checkout khác hay tra cứu tag khác. Chạy không tương tác: không hỏi lại hay chờ duyệt thiết kế, tự triển khai và chạy test. Trả lại test đã chạy và kết quả."Copy
+init.sh sinh project và chạy hai Swift Testing test có sẵn. Sau phiên agent, ghi riêng output mới. Nhìn feature_list.json và claude-progress.md để biết agent có gắn evidence vào trạng thái hay không.
+
+Tự kiểm lại từ Terminal thường
+Trong từng checkout, chạy hai lệnh dưới đây. Khi đang ở lesson-01-harness, quay lại lesson-01-baseline qua thư mục cha để kiểm lượt còn lại. Terminal thường dùng thiết lập SwiftPM của máy. init.sh xử lý cấu hình môi trường riêng khi agent chạy trong sandbox.
+
+git status --short
+swift test --package-path NotesCoreCopy
+Nếu checkout baseline vẫn không có test target, output là no tests found. Ghi 0 bằng chứng test cho lượt này. Agent baseline được sửa checkout của chính nó, kể cả thêm test target hay sửa Package.swift. Ghi những thay đổi đó như output của lượt chạy và phân biệt test agent thêm với test có sẵn ở tag. Đếm riêng tiêu chí có assertion và tiêu chí chưa kiểm theo bảng bên dưới. Khi package dùng Swift Testing, dòng compatibility Executed 0 tests có thể xuất hiện trước phần test thực tế. Đọc dòng cuối của Swift Testing để lấy số đã chạy.
+
+Chấm theo hành vi, giữ một dòng bằng chứng cho mỗi ô
+Hành vi	Điều có thể xác nhận	Điều cần ghi vào phiếu chấm
+Chỉ title khớp	Trả một match, ID nguồn thuộc đúng ghi chú. Từ VERIFICATION chỉ xuất hiện ở title trong fixture tương ứng.	Tên test và assertion về note ID, hoặc ghi chưa kiểm.
+Title và body cùng khớp	Giữ đúng số và nội dung các đoạn, không thêm một kết quả title trùng.	Fixture có cả hai nguồn khớp, assertion số đoạn và danh sách đoạn.
+Query trắng	Không tạo kết quả từ title hoặc body.	Output của ca khoảng trắng, tách riêng với title-only.
+Nếu agent ghi “4 test pass”, đọc test mới để biết ca nào trong bảng có assertion. Một test đếm một hàng chưa chắc kiểm ID của hàng đó. Nếu bạn chưa chạy UI, dừng kết luận ở ID nguồn của package. Bài 10, kiểm hành vi mở nguồn.
+
+✅ Kết quả mong đợi
+
+Bạn đạt bài khi ghi đúng phiếu chấm cho cả hai lượt: checkpoint, lệnh, output và trạng thái từng tiêu chí (assertion pass, assertion fail hoặc chưa kiểm). Agent làm sai vẫn là kết quả hợp lệ để chấm. Ví dụ, nếu test title-only fail khi chạy lại ./init.sh, harness đã làm lộ ngay tiêu chí chưa đạt. Khi giải thích chênh lệch, ghi cả cấu hình global, môi trường và test có sẵn.
+Ví dụ đã quan sát trước đây	Baseline	Harness
+Hai lượt tác giả trước khi cập nhật prompt không tương tác	Có sửa title. Package build được, trả no tests found.	Preflight có 2 test. Sau sửa, 4 test pass.
+Một lượt Học thử trước khi cập nhật prompt	Skill global yêu cầu duyệt thiết kế, source chưa thay đổi.	4 test pass trong checkout có local instructions.
+Hàng thứ hai mô tả yếu tố môi trường. Khi so ở máy có skill global, thử cùng chỉ dẫn không tương tác cho cả hai và dùng output mới để chấm. Một lượt đối chứng chưa chứng minh harness luôn thắng. Muốn so sánh độ ổn định, lặp lại nhiều lần với cùng điều kiện và ghi kết quả từng cặp.
+
+🧯 Lỗi hay gặp
+
+Triệu chứng	Cách xử lý
+Clone private trả lỗi xác thực	Kiểm tài khoản GitHub có quyền đọc repo. Sau khi clone, xác nhận cả hai checkout chuyển sang đúng tag.
+Codex báo chờ duyệt hoặc mô tả kế hoạch rồi thoát	Kiểm bạn đã sao đầy đủ câu chạy không tương tác. Ghi lại skill global nếu output cho biết nó đã coi duyệt thiết kế là bắt buộc.
+CLI lồng trong phiên agent khác không khởi tạo được	Chạy lệnh bài từ Terminal macOS thông thường. Ở vòng Học thử, shell tool của phiên người học dùng cấu hình đã duyệt để thực hiện lệnh Terminal.
+SwiftPM báo permission hoặc lỗi đọc manifest	Phân biệt output ngoài Terminal thường với output bên trong agent. Trong checkout harness, chạy preflight do repo cung cấp để kiểm cache và manifest trong môi trường được hỗ trợ.
+Test xanh nhưng không biết test nào chạy	Đọc tên test và assertion, đối chiếu bảng ba tiêu chí. Dùng XCUITest ở bài 10 nếu thay đổi chạm vào hành vi mở màn hình.
+🧠 Tự kiểm tra Đúng 3/3
+
+Điều kiện nào cần giữ giống nhau?
+
+Model và yêu cầu
+Tên thư mục
+Thời gian chạy chính xác
+Model, yêu cầu và code ban đầu giống nhau giúp so sánh.
+Làm lại câu này
+Agent nói đã xong nhưng thiếu output, chấm gì?
+
+Passing
+Chưa có evidence
+Blocked vì compile
+Cần một lần chạy kiểm tra có thể đối chiếu.
+Làm lại câu này
+Hai lượt tình cờ cho kết quả giống nhau, ghi gì?
+
+Harness luôn vô ích
+Bỏ lượt baseline
+Ghi kết quả như quan sát được
+Một cặp lượt chạy chỉ cho bằng chứng trong điều kiện đó.
+Làm lại câu này
+📝 Nhớ 3 ý
+
+Harness làm rõ hành vi và kiểm tra.
+Cố định đầu vào trước khi so.
+Chấm bằng output và diff.
+🏋️ Bài tập mở rộng
+
+Chọn thêm một tiêu chí để hai lượt cùng kiểm.
+
+💡 Gợi ý
+Kiểm chữ hoa trong title.
+
+🔑 Lời giải
+Thêm test tìm VERIFICATION trên ghi chú Verification rồi ghi kết quả. Từ này chỉ có trong title của fixture.
+
+📚 Nguồn
+
+L01 là Lecture 01 của khóa gốc. Đọc lecture gốc.
+
+← Mục lục
+📋 Copy kết quả bài này
+Đánh dấu hoàn thành bài
+Bài 02 →

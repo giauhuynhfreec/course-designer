@@ -1,0 +1,17 @@
+{
+  "node": "BLOCKED",
+  "mode": "blocked",
+  "budget": 3,
+  "attempts": 0,
+  "feedback": "start",
+  "revision": "9dedd5d",
+  "startedAt": "2026-12-02T05:36:58Z",
+  "history": [
+    {
+      "from": "preflight",
+      "to": "BLOCKED",
+      "attempt": 0,
+      "detail": "MISSING_REFERENCE"
+    }
+  ]
+}

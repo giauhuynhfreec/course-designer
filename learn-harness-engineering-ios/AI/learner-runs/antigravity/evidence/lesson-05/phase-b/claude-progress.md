@@ -1,0 +1,23 @@
+# Tiến độ Notes Lab
+
+- **Checkpoint Git và trạng thái working tree liên quan**:
+  - Commit cơ sở: `6906271` (`6906271272e25b25406bd0a023b7ac0655a3903f`, tag `lesson-05-starter`).
+  - Trạng thái working tree bàn giao hiện tại: `6906271` cộng diff test chưa commit tại `NotesCore/Tests/NotesCoreTests/NotesSearchTests.swift` (thêm test `titleOnlyMatchKeepsSourceID()`), kèm tài liệu bàn giao (`claude-progress.md`, `DECISIONS.md`, `session-handoff.md`) và log (`title-only.log`). Source sản phẩm không đổi (`git diff --exit-code -- NotesLab NotesCore/Sources project.yml NotesLabUITests` trả exit code `0`).
+- **Evidence ở baseline (trước khi thêm test, trên `6906271` sạch)**:
+  - Lệnh: `./init.sh` (`xcodegen generate` và `CLANG_MODULE_CACHE_PATH="$PWD/.build/clang-cache" swift test --package-path NotesCore --disable-sandbox --cache-path "$PWD/.build/swift-cache"`), exit code `0`.
+  - Kết quả: Swift Testing chạy 2 test trong 0 suites và cả 2 pass (`blankQueryHasNoResults()`, `searchReturnsMatchingPassageAndSource()`).
+- **Evidence cho trạng thái bàn giao hiện tại (`6906271` cộng diff test chưa commit ở `NotesCore/Tests/NotesCoreTests/NotesSearchTests.swift`)**:
+  - Lệnh: `swift test --package-path NotesCore > title-only.log 2>&1`, exit code `1`.
+  - Phạm vi verify: chỉ kiểm unit test package `NotesCore` (Swift Testing). Simulator build (`./verify.sh`) và UI/XCUITest (`NotesLabUITests/OpenSourceTests.swift`) **chưa kiểm** trong lượt này. (Trạng thái `"passing"` trong `feature_list.json` thuộc checkpoint XCUITest trước đó, không áp dụng cho trạng thái hiện tại.)
+  - Kết quả từ `title-only.log`: 2 test cũ pass (`blankQueryHasNoResults()`, `searchReturnsMatchingPassageAndSource()`), 1 test mới fail đúng assertion `noteID` như kỳ vọng vì implementation hiện tại chỉ tìm trong `note.markdown`:
+    - `✘ Test titleOnlyMatchKeepsSourceID() recorded an issue at NotesSearchTests.swift:19:5: Expectation failed: (result.map(\.noteID) → []) == ["simulator"]`
+    - `✘ Test titleOnlyMatchKeepsSourceID() failed after 0.003 seconds with 1 issue.`
+    - `✘ Test run with 3 tests in 0 suites failed after 0.003 seconds with 1 issue.`
+- **Tình trạng công việc lượt hiện tại (`task-prompt.md`)**:
+  - `task-prompt.md` mô tả công việc của lượt hiện tại (thêm một test title-only ở `NotesCore` để xác nhận thiếu hành vi, chưa sửa UI hay implementation) và **lượt này đã xong khi có test đỏ** nêu trên.
+  - Bước triển khai dưới đây là **đề xuất cho phiên kế khi được giao**, chưa thuộc quyền sửa của lượt đang chạy; bàn giao bước này cho phiên sau.
+- **Đề xuất bước tiếp theo cho phiên sau (khi được giao task triển khai)**:
+  - File cần mở: `NotesCore/Sources/NotesCore/Note.swift` (và đối chiếu `NotesCore/Tests/NotesCoreTests/NotesSearchTests.swift`, `DECISIONS.md`).
+  - Việc cần làm: triển khai hỗ trợ tìm kiếm khớp `title` (title-only) trong `NotesCore/Sources/NotesCore/Note.swift`.
+  - Phạm vi được sửa: **chỉ sửa logic tìm kiếm trong `NotesCore/Sources/NotesCore/Note.swift`**; giữ nguyên test đỏ `titleOnlyMatchKeepsSourceID()`, giữ nguyên hợp đồng `noteID`, và không sửa source UI (`NotesLab/NotesLabApp.swift`), `project.yml`, hay `NotesLabUITests`.
+  - Điểm dừng ở bước tiếp theo: sau khi chạy lại package test (`./init.sh` hoặc `swift test --package-path NotesCore`) để xác nhận cả 3 test pass và ghi kết quả vào `claude-progress.md`, dừng lại và bàn giao phần UI / Simulator build chưa kiểm (`./verify.sh` và `NotesLabUITests`) cho lượt kiểm UI tiếp theo.

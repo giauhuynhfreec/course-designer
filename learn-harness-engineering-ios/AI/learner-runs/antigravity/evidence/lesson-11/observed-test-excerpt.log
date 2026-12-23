@@ -1,0 +1,4 @@
+/Users/giauhuynh/HarnessLab-ios/agy-lesson-11-20261202-115328/notes-lab/NotesLabUITests/ImportTailTests.swift:16: error: -[NotesLabUITests.ImportTailTests testSearchFindsImportedTail] : XCTAssertTrue failed - Đoạn cuối đã import phải có kết quả tìm.
+2026-12-02 11:57:01.335 xcodebuild[57250:1177578] [MT] IDETestOperationsObserverDebug: 30.642 elapsed -- Testing started completed.
+** TEST FAILED **
+Testing started

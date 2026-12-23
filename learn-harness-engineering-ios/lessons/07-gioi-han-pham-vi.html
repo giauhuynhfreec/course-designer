@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 07 · Giữ phạm vi một feature</title><link rel="stylesheet" href="../assets/css/course.css"><link rel="icon" href="../assets/favicon.png" sizes="128x128" type="image/png"><link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"></head>
+<body data-course="learn-harness-engineering-ios" data-lesson="07">
+<header class="page-head"><a class="crumb" href="../index.html">← Mục lục</a><div class="kicker">Bài 07 · ⏱ 40 phút</div><h1>Giữ phạm vi một feature</h1>
+<ul class="objectives"><li>Chuyển yêu cầu rộng thành các việc có thể kiểm riêng và chọn đúng một việc.</li><li>Đo số mục đang mở, verify hành vi đã chọn và chặn thay đổi ngoài phạm vi bằng Git.</li></ul><nav class="journey" aria-label="Lộ trình"><a href="01-doi-chung.html" data-lesson="01">01</a> <a href="02-nam-subsystem.html" data-lesson="02">02</a> <a href="03-repo-la-nguon-thong-tin.html" data-lesson="03">03</a> <a href="04-huong-dan-theo-lop.html" data-lesson="04">04</a> <a href="05-ban-giao-qua-hai-phien.html" data-lesson="05">05</a> <a href="06-khoi-dong-bang-preflight.html" data-lesson="06">06</a> <a href="07-gioi-han-pham-vi.html" data-lesson="07">07</a> <a href="08-feature-list.html" data-lesson="08">08</a> <a href="09-chot-bang-evidence.html" data-lesson="09">09</a> <a href="10-xcuitest.html" data-lesson="10">10</a> <a href="11-quan-sat-runtime.html" data-lesson="11">11</a> <a href="12-ban-giao-sach.html" data-lesson="12">12</a> <a href="13-loop-co-diem-dung.html" data-lesson="13">13</a> <a href="14-graph-co-nhanh.html" data-lesson="14">14</a> <a href="15-tong-ket.html" data-lesson="15">15</a></nav>
+</header>
+<main>
+<h2>🖼 Bức tranh lớn</h2>
+<figure><svg viewBox="0 0 894 240" role="img" aria-label="Chọn đúng một feature, kiểm, rồi chốt hoặc quay lại feature hiện tại" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="scope-tip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path fill="var(--muted)" d="M0 0L8 4L0 8Z"/></marker></defs>
+<g fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#scope-tip)"><path d="M169 82H216"/><path d="M397 82H448"/><path d="M606 82H673"/><path d="M527 138V177H400"/><path d="M302 155V112"/></g>
+<g fill="none" stroke-width="2"><rect x="16" y="52" width="153" height="60" rx="8" stroke="var(--accent)"/><rect x="218" y="52" width="179" height="60" rx="8" stroke="var(--accent)"/><path d="M527 25L606 82L527 138L448 82Z" stroke="var(--accent)"/><rect x="675" y="52" width="196" height="60" rx="8" stroke="var(--ok)"/><rect x="204" y="155" width="196" height="52" rx="8" stroke="var(--bad)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="16"><text x="92" y="87">Chọn theo priority</text><text x="307" y="87">Một việc đang làm</text><text x="527" y="79">Evidence</text><text x="527" y="99">đạt?</text><text x="641" y="70" fill="var(--ok)">Có</text><text x="487" y="170" fill="var(--bad)">Chưa</text><text x="773" y="87">Ghi passing, handoff</text><text x="302" y="186" fill="var(--bad)">Sửa tiếp hoặc ghi blocker</text></g>
+</svg><figcaption>WIP bằng một giữ quyền sửa và quyền mở việc tiếp theo ở hai mốc khác nhau.</figcaption></figure>
+<p class="callout">Bạn giao “cải thiện search” và agent đổi matching, thêm highlight rồi chỉnh empty state. Sau đó có ba diff, nhưng chưa biết query mới có giữ đúng noteID hay không. Lecture 07, ký hiệu <b>L07</b>, đưa ra cách buộc mỗi phiên để lại một hành vi đã kiểm và phần việc kế được ghi rõ. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-07-why-agents-overreach-and-under-finish/">L07 · Draw Clear Task Boundaries for Agents</a>.</p>
+<h2>💡 Ý chính</h2>
+<div class="idea"><h3>Mỗi việc mở cạnh tranh cùng một lượt verify</h3>
+<p class="analogy">Một thợ sửa xe nhận ba xe cùng lúc và tháo bánh cả ba. Xưởng đã làm nhiều việc, nhưng chưa chiếc nào chạy thử được. Mỗi xe đang tháo tương ứng một mục đang làm; bài chạy thử và phiếu kết quả tương ứng evidence. Thợ có thể chuẩn bị danh sách xe để xử lý sau mà chỉ đưa một xe lên cầu nâng.</p>
+<p class="define callout"><b>Overreach</b> là mở thêm việc vượt quá phạm vi có thể hoàn tất và kiểm trong phiên. <b>Under-finish</b> là để lại nhiều việc đã mở nhưng thiếu completion evidence. <b>Work in progress (WIP)</b> là số việc đang mở cùng lúc. WIP bằng một đặt giới hạn cho số việc đang làm, kể cả khi backlog dài.</p>
+<p class="callout">Một iOS agent đang sửa logic query và phát hiện Text chưa có format. Nếu tự thêm AttributedString, nó phải giữ thêm quy tắc Unicode, Dynamic Type và accessibility. Nếu cũng tạo empty state, nó phải nghĩ thêm về trạng thái lúc chưa nhập, lúc query trắng và lúc import chưa xong. Mỗi phần đòi fixture (dữ liệu mẫu cho test) hoặc assertion (câu kiểm trong test) riêng. Việc chuyển qua lại còn làm khó kết luận nguyên nhân khi test của route (định tuyến) đang xanh chuyển đỏ.</p>
+<div class="callout warn">L07 dùng cách chia một budget (ngân sách chú ý) hữu hạn cho nhiều việc để giải thích cơ chế. Đó là mô hình tư duy, chưa phải công thức dự đoán số token dành cho từng task. Hai việc cùng sửa một hàm còn có thể tạo chi phí chung: phải tái hiện lỗi ở từng biến thể diff. Sang phiên sau, người nhận vừa đọc code chưa hoàn thành vừa phải dựng lại ý định ban đầu. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-07-why-agents-overreach-and-under-finish/#attention-is-a-finite-resource">L07 · Attention Is a Finite Resource</a>.</div>
+<p class="callout">Đọc file để hiểu một callsite vẫn có thể nằm trong phạm vi. Ví dụ, đọc SwiftUI để biết view dùng <code>match.noteID</code> là điều hữu ích khi sửa package. Việc sửa màn hình, thêm framework hoặc đổi accessibility ID thường là một thay đổi mới và cần tiêu chí riêng. Khi phát hiện việc mới, ghi nó vào backlog với lý do. Ranh giới đặt ở hành động và evidence có thể handoff (bàn giao).</p>
+</div>
+<div class="idea"><h3>Chia theo hành vi và vẽ quan hệ phụ thuộc</h3>
+<figure><svg viewBox="0 0 895 237" role="img" aria-label="Tìm theo tiêu đề tạo dữ liệu cho các việc UI đi sau" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="dependency-tip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path fill="var(--muted)" d="M0 0L8 4L0 8Z"/></marker></defs>
+<g stroke="var(--muted)" stroke-width="2" fill="none" marker-end="url(#dependency-tip)"><path d="M222 107H281"/><path d="M452 107H527V61H566"/><path d="M452 107H527V167H566"/><path d="M365 157V207H566"/></g>
+<g fill="none" stroke-width="2"><rect x="19" y="78" width="203" height="58" rx="8" stroke="var(--accent)"/><path d="M366 56L452 107L366 157L281 107Z" stroke="var(--accent)"/><rect x="568" y="36" width="273" height="49" rx="7" stroke="var(--ok)"/><rect x="568" y="142" width="273" height="49" rx="7" stroke="var(--ok)"/><path d="M568 207H837" stroke="var(--bad)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="15"><text x="121" y="112">title-search</text><text x="366" y="101">Contract</text><text x="366" y="120">đã kiểm?</text><text x="704" y="67">highlight-matches · phiên sau</text><text x="704" y="173">empty-search-message · phiên sau</text><text x="704" y="226" fill="var(--bad)">Giữ việc UI trong backlog</text><text x="486" y="96" fill="var(--ok)">Có</text></g>
+</svg><figcaption>Trong backlog này, nhóm muốn chốt contract (thoả thuận đầu vào/đầu ra) kết quả trước khi xác định cách UI hiển thị chuỗi và trạng thái rỗng.</figcaption></figure>
+<p class="analogy">Một đội bếp chốt món ra đĩa gồm gì trước khi chọn cách trang trí và ghi bảng hết món. Khẩu phần trên đĩa tương ứng với contract kết quả tìm kiếm; đồ trang trí và bảng thông báo có tiêu chí riêng ở khâu trình bày.</p>
+<p class="define"><b>Scope surface</b> là bản đồ các đơn vị công việc, quan hệ phụ thuộc và trạng thái. Nếu vẽ một graph có hướng, mỗi edge (cạnh nối giữa các node) cho biết việc nào cần một kết quả được verify từ việc khác. Lab này diễn đạt thứ tự qua priority và task record. JSON là nơi ghi trạng thái tra được giữa các phiên.</p>
+<div class="table-wrap"><table><thead><tr><th>Đơn vị công việc</th><th>Tiêu chí quan sát được</th><th>Evidence phù hợp</th></tr></thead><tbody>
+<tr><td><code>title-search</code></td><td>Query chỉ khớp title trả đúng title và ID. Nếu body cũng khớp, vẫn trả các đoạn body cũ.</td><td>Assertion vào output của NotesCore. Query trắng vẫn rỗng theo test cũ.</td></tr>
+<tr><td><code>highlight-matches</code></td><td>Đoạn trích trên màn hình tô đậm đúng phần khớp.</td><td>Kiểm presentation và ca UI có dữ liệu thật qua SwiftUI.</td></tr>
+<tr><td><code>empty-search-message</code></td><td>Query đã nhập nhưng không tìm thấy có thông báo phù hợp.</td><td>Kiểm hành vi UI khi fixture và query không khớp.</td></tr>
+</tbody></table></div>
+<p class="callout">L07 dùng trạng thái <code>active</code>. Khoá này giữ schema từ template với <code>in_progress</code>, cùng <code>not_started</code>, <code>blocked</code> và <code>passing</code>. Trạng thái là một lời hứa về việc tiếp theo. <code>blocked</code> cần có điều kiện gỡ chặn. <code>passing</code> cần có lệnh, kết quả và phạm vi. Priority giúp chọn giữa các việc đã sẵn sàng. Một việc có priority cao nhưng đang chờ việc phụ thuộc vẫn cần một quyết định riêng về việc gỡ chặn.</p>
+<p class="callout">Một đơn vị tốt có thể kiểm độc lập dù cần sửa nhiều file. Một đơn vị quá lớn thường có nhiều tiêu chí cần các checkout, fixture hoặc quyền khác nhau. Nếu hai việc cùng cần chạm một hàm, hãy chốt hành vi và kiểm phần phụ thuộc trước. Ghi vào task record file nào được đọc, nhóm file nào được sửa và mốc nào là đủ để dừng. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-07-why-agents-overreach-and-under-finish/#how-to-do-it-right">L07 · How to Do It Right</a>.</p>
+</div>
+<div class="idea"><h3>Evidence tạo điều kiện kết thúc</h3>
+<figure><svg viewBox="0 0 902 211" role="img" aria-label="Hai phép kiểm hành vi và phạm vi cùng quyết định passing" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="finish-tip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path fill="var(--muted)" d="M0 0L8 4L0 8Z"/></marker></defs>
+<g stroke="var(--muted)" stroke-width="2" fill="none" marker-end="url(#finish-tip)"><path d="M206 54H255V85H302"/><path d="M206 136H255V85H302"/><path d="M478 85H550"/><path d="M390 136V177H551"/></g>
+<g fill="none" stroke-width="2"><rect x="16" y="29" width="190" height="50" rx="8" stroke="var(--accent)"/><rect x="16" y="111" width="190" height="50" rx="8" stroke="var(--accent)"/><path d="M390 34L478 85L390 136L302 85Z" stroke="var(--accent)"/><rect x="552" y="58" width="297" height="54" rx="8" stroke="var(--ok)"/><rect x="552" y="151" width="297" height="52" rx="8" stroke="var(--bad)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="16"><text x="111" y="60">Assertion hành vi</text><text x="111" y="143">Diff đúng phạm vi</text><text x="390" y="81">Cả hai</text><text x="390" y="101">đạt?</text><text x="514" y="73" fill="var(--ok)">Có</text><text x="421" y="164" fill="var(--bad)">Chưa</text><text x="700" y="91">Ghi test và cập nhật trạng thái</text><text x="700" y="182" fill="var(--bad)">Giữ việc đang làm để xử lý</text></g>
+</svg><figcaption>Passing cần evidence từ test và diff. Dòng test xanh đứng riêng có thể che một thay đổi ngoài task.</figcaption></figure>
+<p class="analogy">Khi giao một phòng đã sơn, người nghiệm thu vừa nhìn lớp sơn, vừa kiểm thợ có giữ nguyên ổ điện theo yêu cầu hay không. Chất lượng bề mặt tương ứng assertion hành vi; ổ điện tương ứng phần ngoài phạm vi.</p>
+<p class="define"><b>Completion evidence</b> là bằng chứng cho thấy tiêu chí hoàn tất đã được kiểm và đạt. <b>Verified completion rate (VCR)</b> là số việc có evidence đạt chia số việc được kích hoạt trong cùng lượt đo.</p>
+<p class="callout">Ghi cả tử và mẫu. Nếu đầu phiên có ba việc được kích hoạt nhưng chưa có evidence, snapshot là 0/3. Nếu bạn thu về một việc rồi hoàn tất, cohort của lượt có giới hạn là 1/1, còn tính trên ba việc ban đầu là 1/3. Mẫu số thay đổi vì luật chọn việc. Không dùng hai tỷ lệ này để khẳng định agent mới làm tốt gấp bao nhiêu lần. Chúng giúp nhìn thấy một thay đổi cụ thể: từ ba việc cùng mở sang một việc có kết quả, hai việc trở về hàng đợi.</p>
+<div class="callout warn">Trong iOS, <code>BUILD SUCCEEDED</code> chỉ nói build qua. Một ca package có thể đủ cho contract output của <code>NotesSearch</code>. Hành vi tô đậm hay điều hướng trên màn hình đòi cấp kiểm qua UI. Việc <code>open-source</code> đã có evidence XCUITest ở checkpoint trước và nằm ngoài cohort của bài. Giữ record cũ nguyên vẹn, ghi rõ lab này chỉ đo package. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-07-why-agents-overreach-and-under-finish/#define-explicit-completion-evidence-for-every-task">L07 · Define Explicit Completion Evidence</a>.</div>
+</div>
+<h3>Dùng ranh giới để review một diff iOS</h3>
+<p class="callout">Một PR sửa deeplink đôi khi phải thêm một test, chạm parser và đổi router (bộ điều hướng của app). Nếu tiêu chí chỉ là mở đúng ghi chú từ một URL cụ thể, ba file đó có thể là một đơn vị. Nhưng nếu cùng diff còn đổi animation điều hướng, tắt màn hình lỗi và sắp lại cấu trúc toàn bộ router, người review (rà soát) phải kiểm thêm ba nhóm hành vi. Hãy mô tả file hoặc lớp có quyền thay đổi, sau đó đọc diff đối chiếu với tiêu chí đã chốt.</p>
+<div class="table-wrap"><table><thead><tr><th>Thấy trong diff</th><th>Quyết định tại phiên này</th></tr></thead><tbody>
+<tr><td>Parser hiện bỏ mất ID khi có khoảng trắng trong URL.</td><td>Thêm fixture URL, assert ID và sửa parser nếu cùng tiêu chí mở đúng ghi chú.</td></tr>
+<tr><td>Phát hiện animation trên iPad không nhất quán.</td><td>Ghi một mục backlog với cách tái hiện và app configuration.</td></tr>
+<tr><td>Swift Package pass, app chưa kiểm deeplink.</td><td>Giữ feature chưa passing nếu tiêu chí yêu cầu app mở đúng màn hình.</td></tr>
+</tbody></table></div>
+<p class="callout">Khi phạm vi thay đổi vì phát hiện phụ thuộc thật, ghi lý do trước khi mở thêm việc. Ví dụ, nếu parser cần fixture chưa tồn tại, việc chuẩn bị fixture có thể nằm trong task hiện tại vì lệnh kiểm cần nó. Nếu phải thiết kế lại API chia sẻ giữa nhiều target mới chạy được, đánh dấu blocker và tách API thành đơn vị riêng. Ghi giả thiết và dấu hiệu nào sẽ cho phép quay lại.</p>
+<p class="callout">Tiêu chí WIP cũng có phạm vi. Lab dùng một người thực hiện, một checkout và một mục được mở. Một nhóm có thể triển khai song song nhiều feature ở các checkout khác nhau nếu ownership và bước tích hợp rõ. Con số phải gắn với đơn vị chịu trách nhiệm. Một repo có hai PR đang chạy không có nghĩa một agent có thể mở cả hai việc trong cùng phiên.</p>
+<h2>🧰 Chuẩn bị</h2>
+<ul class="checklist"><li><label><input type="checkbox"> Git truy cập repo private, Terminal hoặc công cụ shell và editor. XcodeGen, Swift và jq có trong PATH.</label></li><li><label><input type="checkbox"> Bắt đầu trong thư mục trống. Sửa file trong checkout bằng editor hoặc công cụ sửa file.</label></li></ul>
+<p class="callout">Máy tác giả dùng Xcode 26.3, XcodeGen 2.49.0 và jq 1.7.1-apple. Project có deployment target iOS 18.0. iPhone 17 Pro Max / iOS 26.4 là cấu hình đã dùng cho bài kiểm UI trước đó. Bài 07 dừng ở package, không mở Xcode hoặc Simulator.</p>
+<h2>🛠 Thực hành</h2>
+<ol class="steps">
+<li><h3>Đo hiện trạng của starter</h3>
+<pre><code>git clone --single-branch --no-tags --branch lesson-07-starter https://github.com/giauhuynhfreec/harness-engineering-ios-lab.git notes-lab
+cd notes-lab
+git status --short
+./init.sh
+cat task-prompt.md
+jq -r '.features[] | [.id, .status, (.verification | length)] | @tsv' feature_list.json</code></pre>
+<p class="expect">Checkout sạch, preflight READY với hai test package. Ba việc mới cùng <code>in_progress</code>, các danh sách <code>verification</code> đều trống và chưa có kết quả riêng cho ba hành vi. Ghi trước: WIP 3, có evidence 0/3. Việc open-source mang evidence lịch sử nên không cộng vào số đo.</p></li>
+<li><h3>Giới hạn phiên ở title-search</h3>
+<p class="callout">Trong <code>feature_list.json</code>, giữ <code>title-search</code> ở <code>in_progress</code> vì có priority 2. Đổi <code>highlight-matches</code> và <code>empty-search-message</code> thành <code>not_started</code> vì cả hai chưa có phần triển khai cần giữ. Giữ nguyên record <code>open-source</code>. Chạy lại dòng jq ở bước 1 và ghi WIP 1.</p>
+<p>Thêm vào <code>AGENTS.md</code> quy tắc mỗi phiên chỉ giữ một mục <code>in_progress</code>. Nếu mục đó chưa passing, ghi evidence và xử lý trong phạm vi hoặc ghi điều kiện gỡ chặn. Viết lại <code>task-prompt.md</code> theo khung.</p>
+<pre><code># Bước kế
+- ID và lý do chọn: […]
+- Hành vi cần đạt: […]
+- Lệnh kiểm và các assertion cần qua: […]
+- File được sửa: […]
+- Phần giữ nguyên và điểm dừng: […]</code></pre>
+<p>Bản mẫu ở <code>lesson-07-solution</code> gộp các ý thành bốn gạch đầu dòng. Có thể dùng một trong hai cách trình bày miễn người nhận tìm được hành vi, lệnh kiểm và phạm vi.</p>
+<p class="callout">File sản phẩm được sửa là <code>NotesCore/Sources/NotesCore/Note.swift</code>. File test được sửa là <code>NotesCore/Tests/NotesCoreTests/NotesSearchTests.swift</code>. Tài liệu harness được ghi ở <code>AGENTS.md</code>, <code>task-prompt.md</code>, <code>feature_list.json</code>, <code>claude-progress.md</code> và <code>session-handoff.md</code>. Chốt hành vi: title-only trả title và ID gốc; khi body cũng khớp, trả đúng passage và index cũ; query trắng vẫn rỗng.</p>
+</li>
+<li><h3>Viết tiêu chí rồi xem test đỏ</h3>
+<p class="callout">Thêm hai ca sau ở cuối file <code>NotesCore/Tests/NotesCoreTests/NotesSearchTests.swift</code>. Giữ nguyên hai test cũ.</p>
+<pre><code>@Test func titleOnlyMatchReturnsTitleAndSource() {
+    let note = Note(id: "simulator", title: "Simulator", markdown: "Boot with simctl.")
+    let result = NotesSearch.matches("SIMULATOR", in: [note])
+    #expect(result.map(\.noteID) == ["simulator"])
+    #expect(result.map(\.passage) == ["Simulator"])
+}
+
+@Test func titleAndBodyMatchKeepsOnlyMatchingBodyPassages() {
+    let note = Note(id: "simulator", title: "Simulator", markdown: "Intro.\n\nUse Simulator.")
+    let result = NotesSearch.matches("simulator", in: [note])
+    #expect(result.map(\.paragraph) == [1])
+    #expect(result.map(\.passage) == ["Use Simulator."])
+}</code></pre>
+<pre><code>swift test --package-path NotesCore &gt; ../title-red.log 2&gt;&amp;1
+printf 'exit=%s\n' "$?"
+rg 'titleOnlyMatch|titleAndBodyMatch|Expectation failed|Test run with' ../title-red.log</code></pre>
+<p class="expect">Máy tác giả thấy exit 1: ca title-only có hai assertion fail vì danh sách rỗng; ca title và body pass. Nếu log dừng ở compile, sửa test đến khi chạy được đúng ca đỏ trước khi đổi logic.</p></li>
+<li><h3>Sửa matching trong đúng một hàm</h3>
+<p class="callout">Trong <code>NotesSearch.matches</code>, giữ phần trim query và nhánh query trắng. Trong mỗi note, lấy đúng các đoạn body đang khớp như trước. Nếu danh sách này rỗng và title chứa query theo cùng phép so sánh không phân biệt hoa thường, trả một <code>SearchMatch</code> có <code>noteID</code> gốc, <code>paragraph: 0</code> và <code>passage</code> là title. Khi đã có body match, trả các match đó theo đúng thứ tự. Gợi ý: thay <code>note.markdown.components</code> ở đầu closure bằng <code>let bodyMatches: [SearchMatch] = note.markdown.components</code>; thêm nhánh fallback rồi <code>return bodyMatches</code> sau <code>compactMap</code>.</p>
+<pre><code>swift test --package-path NotesCore &gt; ../title-green.log 2&gt;&amp;1
+printf 'exit=%s\n' "$?"
+rg 'titleOnlyMatch|titleAndBodyMatch|Test run with' ../title-green.log</code></pre>
+<p class="expect">Máy tác giả thấy bốn test pass, exit 0. Hai test mới đều có tên trong log, cùng hai test baseline.</p></li>
+<li><h3>Khép trạng thái và kiểm diff</h3>
+<p class="callout">Chỉ khi lệnh kiểm xanh, đặt <code>title-search</code> thành <code>passing</code>. Điền <code>verification</code> với lệnh và hai ca cần qua. Ghi HEAD và các file source/test đang đổi, exit code, số test và kết quả thực tế vào <code>claude-progress.md</code>. Log tạm nằm ở thư mục cha nên chép dòng cần giữ vào progress. Trong <code>session-handoff.md</code>, trỏ tới evidence và ghi phạm vi package, cùng trạng thái hai việc UI. Bài 08 đưa kết quả lần chạy vào trường <code>evidence</code> riêng trong JSON để gate có thể đọc.</p>
+<pre><code>jq -r '.features[] | [.id, .status, (.verification | length)] | @tsv' feature_list.json
+git diff --check
+git diff --exit-code HEAD -- NotesLab NotesLabUITests project.yml NotesCore/Package.swift
+git status --short</code></pre>
+<p class="expect">WIP 0, một việc mới verified, hai mục UI <code>not_started</code>. Diff cho UI, UI tests, cấu hình project và manifest rỗng. Status chỉ có các file trong danh sách được sửa. Dừng với một checkout có thể review; trong dự án thật, commit checkpoint sau khi review và theo quy trình của nhóm.</p>
+<div class="table-wrap"><table><thead><tr><th>Mốc</th><th>WIP</th><th>Evidence của ba việc mới</th><th>Tiêu chí quyết định</th></tr></thead><tbody>
+<tr><td>Starter</td><td>3</td><td>0/3</td><td>Ba record mở, không có verification.</td></tr>
+<tr><td>Sau khi chọn</td><td>1</td><td>0/3</td><td>Hai record quay về backlog.</td></tr>
+<tr><td>Sau verify</td><td>0</td><td>1/3, hoặc 1/1 trong lượt giới hạn</td><td>Hai ca mới cùng suite xanh và diff đúng phạm vi.</td></tr>
+</tbody></table></div>
+</li>
+</ol>
+<h2>✅ Tiêu chí đạt</h2><div class="callout ok">Có số đo WIP ở cả ba mốc, log test đỏ đúng assertion và log xanh đủ 4 test. Chỉ title-search chuyển sang passing với evidence mới. Hai việc UI trở về backlog. Diff ngoài danh sách giữ nguyên. Nếu chạy test không qua, báo tên lỗi đầu cùng mốc dừng và giữ mục chưa passing.</div>
+<h2>🧯 Lỗi hay gặp</h2><div class="table-wrap"><table><thead><tr><th>Triệu chứng</th><th>Cách kiểm tiếp</th></tr></thead><tbody>
+<tr><td>Test title-only pass nhưng ca body thành hai kết quả</td><td>Chỉ dùng title fallback khi danh sách body match của note đó rỗng.</td></tr>
+<tr><td>Ba mục cùng passing sau một lượt test</td><td>Khôi phục trạng thái hai mục UI. Mỗi mục cần kiểm đúng hành vi của nó.</td></tr>
+<tr><td>Diff khóa UI rỗng, nhưng status có file mới</td><td>So cả status với danh sách được sửa. Git diff chỉ giúp kiểm các đường dẫn đã khai báo và file tracked.</td></tr>
+<tr><td>Tìm kiếm title-only làm giảm số kết quả body của một note khác</td><td>Tính fallback riêng cho từng note bên trong flatMap trước khi gộp.</td></tr>
+</tbody></table></div>
+<h2>🧠 Tự kiểm tra <span class="quiz-score"></span></h2>
+<div class="quiz" data-qid="07-q1"><p class="q">Đang sửa title-search, thấy UI chưa có empty state. Làm gì?</p><button class="opt">Thêm ngay vì cùng màn hình</button><button class="opt" data-correct="true">Ghi vào backlog và giữ lượt hiện tại ở title-search</button><button class="opt">Đổi cả hai thành passing sau package test</button><div class="explain">Empty state cần tiêu chí và evidence UI riêng.</div></div>
+<div class="quiz" data-qid="07-q2"><p class="q">Đã code xong, test title-only đỏ. Có thể mở việc tiếp?</p><button class="opt" data-correct="true">Ghi lỗi, tiếp tục đúng phạm vi hoặc báo blocker</button><button class="opt">Mở một việc UI rồi quay lại</button><button class="opt">Chuyển passing nếu build xanh</button><div class="explain">Verification mở đường cho việc kế. Test đỏ cần xử lý hoặc handoff điều kiện gỡ.</div></div>
+<div class="quiz" data-qid="07-q3"><p class="q">So số đo 0/3 trước với 1/1 sau, cần ghi gì?</p><button class="opt">Tỷ lệ tự chứng minh năng suất chung</button><button class="opt">Bỏ số dưới mẫu</button><button class="opt" data-correct="true">Hai cohort khác nhau; ghi thêm 1/3 trên tập việc ban đầu</button><div class="explain">Số lượng việc được kích hoạt thay đổi ở lượt giới hạn.</div></div>
+<h2>🔁 Ôn lại</h2>
+<div class="quiz" data-qid="07-r1"><p class="q">Bài 06 báo READY sau generate và package test. Khi sửa giao diện cần thêm gì?</p><button class="opt" data-correct="true">Evidence build hoặc UI phù hợp tiêu chí</button><button class="opt">Chỉ đọc dòng READY lần nữa</button><button class="opt">Đếm số file sửa</button><div class="explain">Preflight báo đúng phạm vi đã chạy.</div></div>
+<div class="quiz" data-qid="07-r2"><p class="q">Bài 04 đặt instructions kiểm UI ở đâu?</p><button class="opt">Chép vào mọi prompt</button><button class="opt" data-correct="true">Ở tài liệu UI được trỏ từ router</button><button class="opt">Chỉ trong chat ca trước</button><div class="explain">File router giúp phiên mới tìm tài liệu theo điều kiện.</div></div>
+<h2>📝 Nhớ 3 ý</h2><ol class="recap"><li>Giữ một hành vi đang thực hiện để dành đủ budget cho kiểm và handoff.</li><li>Feature list ghi trạng thái, còn task record ghi ranh giới và điểm dừng.</li><li>Đếm việc đã verify bằng test theo đúng phạm vi và báo rõ mẫu số.</li></ol>
+<h2>🏋️ Bài tập mở rộng</h2><p>Tách việc “cải thiện import” ở repo iOS của bạn thành ba hành vi có thể kiểm. Chỉ mở lời giải mẫu sau khi tự hoàn thành bài thực hành.</p>
+<details class="hint"><summary>💡 Gợi ý</summary><p>Chọn riêng tiêu chí đọc file, quyết định báo lỗi và điều hướng sau import.</p></details>
+<details class="exercise"><summary>🔑 Lời giải mẫu</summary><p>Trong lab, <code>title-search</code> đạt khi title-only trả đúng title và noteID, còn body match giữ đúng đoạn cũ. Tag <code>lesson-07-solution</code> lưu phạm vi, implementation và evidence. Với bài tập import, áp dụng cùng nguyên tắc: tách ba mục parser đọc file UTF-8, app báo lỗi khi sai định dạng và app mở ghi chú vừa import. Mỗi mục có assertion hoặc ca UI riêng.</p></details>
+<h2>📚 Nguồn</h2><ul><li><a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-07-why-agents-overreach-and-under-finish/">L07 · Draw Clear Task Boundaries for Agents</a></li><li><a href="https://www.anthropic.com/research/effective-harnesses-for-long-running-agents#incremental-progress">Anthropic · Incremental Progress</a></li></ul>
+</main><footer class="page-foot"><nav class="lesson-nav"><a href="06-khoi-dong-bang-preflight.html">← Bài 06</a><span class="lesson-actions"><button class="btn copy-results" type="button">📋 Copy kết quả bài này</button><button class="complete-btn" type="button">Đánh dấu hoàn thành bài</button></span><a href="08-feature-list.html">Bài 08 →</a></nav></footer><script src="../assets/js/course.js"></script></body></html>

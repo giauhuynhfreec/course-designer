@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 12 · Áp harness vào repo iOS của bạn</title>
+<link rel="stylesheet" href="../assets/css/course.css">
+<link rel="icon" href="../assets/favicon.png" sizes="128x128" type="image/png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-course="learn-harness-engineering" data-lesson="12">
+<header class="page-head">
+  <a class="crumb" href="../index.html">← Mục lục</a>
+  <div class="kicker">Bài 12 · ⏱ 60' <span class="optional-tag">(+10' bài tập tuỳ chọn)</span></div>
+  <h1>Áp harness vào repo iOS của bạn</h1>
+  <ul class="objectives">
+    <li>🎯 Sau bài này bạn có thể tạo 5 file harness tối thiểu cho một repo iOS, trong đó <code>./init.sh</code> chạy <code>xcodebuild test</code> và trả exit 0.</li>
+    <li>🎯 Sau bài này bạn có thể chạy một phiên agent làm xong đúng 1 feature, có evidence trong <code>feature_list.json</code> và một commit.</li>
+    <li>🎯 Sau bài này bạn có thể giải thích từng mục FAIL mà <code>validate-harness.mjs</code> và <code>audit-harness.sh</code> báo trên repo iOS: mục nào lệch quy ước, mục nào thiếu thật.</li>
+  </ul>
+  <nav class="journey" aria-label="Lộ trình">
+    <a href="01-model-manh-van-hong.html" data-lesson="01">01</a>
+    <a href="02-thi-nghiem-prompt-vs-harness.html" data-lesson="02">02</a>
+    <a href="03-repo-la-nguon-su-that.html" data-lesson="03">03</a>
+    <a href="04-noi-cac-phien.html" data-lesson="04">04</a>
+    <a href="05-mot-feature-mot-luc.html" data-lesson="05">05</a>
+    <a href="06-dung-tin-xong-roi.html" data-lesson="06">06</a>
+    <a href="07-quan-sat-va-ban-giao-sach.html" data-lesson="07">07</a>
+    <a href="08-capstone-harness-day-du.html" data-lesson="08">08</a>
+    <a href="09-loop-engineering.html" data-lesson="09">09</a>
+    <a href="10-graph-engineering.html" data-lesson="10">10</a>
+    <a href="11-harness-claude-code-codex.html" data-lesson="11">11</a>
+    <a href="12-harness-cho-repo-ios.html" data-lesson="12">12</a>
+    <a href="13-tong-ket.html" data-lesson="13">13</a>
+  </nav>
+</header>
+
+<main>
+  <h2>🖼 Bức tranh lớn</h2>
+  <figure>
+    <svg viewBox="0 0 720 340" role="img" aria-labelledby="t12-bigpic">
+      <title id="t12-bigpic">Repo iOS có 5 file harness, mỗi file một subsystem; init.sh chạy xcodebuild test, kết quả thành evidence; script chấm cấu trúc chỉ để tham khảo</title>
+      <defs>
+        <marker id="m12" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+        </marker>
+      </defs>
+      <rect x="12" y="14" width="400" height="262" rx="20" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+      <text x="212" y="42" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor">Repo iOS của bạn (branch harness-minimal)</text>
+      <rect x="28" y="60" width="180" height="44" rx="9" fill="var(--surface)" stroke="currentColor"/>
+      <text x="118" y="80" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">AGENTS.md</text>
+      <text x="118" y="96" text-anchor="middle" font-size="11" fill="var(--muted)">Instructions · bản đồ</text>
+      <rect x="216" y="60" width="180" height="44" rx="9" fill="var(--surface)" stroke="currentColor"/>
+      <text x="306" y="80" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">CLAUDE.md</text>
+      <text x="306" y="96" text-anchor="middle" font-size="11" fill="var(--muted)">chỉ một dòng @AGENTS.md</text>
+      <rect x="28" y="116" width="180" height="44" rx="9" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="2"/>
+      <text x="118" y="136" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">init.sh</text>
+      <text x="118" y="152" text-anchor="middle" font-size="11" fill="currentColor">Environment + Feedback</text>
+      <rect x="216" y="116" width="180" height="44" rx="9" fill="var(--surface)" stroke="currentColor"/>
+      <text x="306" y="136" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">feature_list.json</text>
+      <text x="306" y="152" text-anchor="middle" font-size="11" fill="var(--muted)">State · 1–3 feature</text>
+      <rect x="28" y="172" width="180" height="44" rx="9" fill="var(--surface)" stroke="currentColor"/>
+      <text x="118" y="192" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">claude-progress.md</text>
+      <text x="118" y="208" text-anchor="middle" font-size="11" fill="var(--muted)">State · nhật ký phiên</text>
+      <rect x="216" y="172" width="180" height="44" rx="9" fill="var(--surface-2)" stroke="var(--border)"/>
+      <text x="306" y="192" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">xcodebuild, git</text>
+      <text x="306" y="208" text-anchor="middle" font-size="11" fill="var(--muted)">Tools có sẵn trên máy</text>
+      <text x="212" y="262" text-anchor="middle" font-size="12" fill="var(--muted)">code app và test target giữ nguyên, chỉ thêm file</text>
+      <line x1="414" y1="138" x2="440" y2="138" stroke="var(--ok)" stroke-width="2" marker-end="url(#m12)"/>
+      <text x="212" y="234" text-anchor="middle" font-size="11" fill="var(--ok)">./init.sh gọi VERIFY_CMD →</text>
+      <rect x="444" y="96" width="264" height="84" rx="14" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="2"/>
+      <text x="576" y="124" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">xcodebuild test -scheme …</text>
+      <text x="576" y="146" text-anchor="middle" font-size="12" fill="currentColor">** TEST SUCCEEDED ** · exit 0</text>
+      <text x="576" y="166" text-anchor="middle" font-size="11" fill="var(--muted)">thành evidence trong feature_list.json</text>
+      <rect x="444" y="214" width="264" height="62" rx="14" fill="var(--warn-soft)" stroke="var(--warn)"/>
+      <text x="576" y="240" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">validate-harness · audit-harness</text>
+      <text x="576" y="260" text-anchor="middle" font-size="11" fill="currentColor">chấm cấu trúc, chỉ để tham khảo</text>
+      <line x1="412" y1="245" x2="440" y2="245" stroke="var(--warn)" stroke-dasharray="5 4" marker-end="url(#m12)"/>
+      <text x="360" y="312" text-anchor="middle" font-size="13" fill="currentColor">Xong bài: 1 phiên agent làm xong 1 feature, bạn tự chạy lại ./init.sh thấy exit 0</text>
+    </svg>
+    <figcaption>Bài cuối có thực hành: rời app Electron, gắn harness tối thiểu vào repo iOS thật. Bằng chứng duy nhất được tính là lệnh verify chạy xanh, không phải điểm của script chấm.</figcaption>
+  </figure>
+  <p>Bạn dùng bộ template của repo gốc, thay lệnh npm bằng <code>xcodebuild</code>. Bài viết chung cho mọi repo iOS: chỗ nào có <code>&lt;YourApp&gt;</code>, <code>&lt;Scheme&gt;</code>, <code>&lt;tên simulator&gt;</code>, <code>&lt;TestTarget&gt;</code> thì thay bằng giá trị bạn tìm được bằng lệnh ở bước 2. Không đoán tên scheme; lệnh thật trả lời được.</p>
+
+  <h2>💡 Ý chính</h2>
+  <div class="idea">
+    <h3>Thêm artifact nhỏ nhất vá đúng lỗi bạn hay gặp</h3>
+    <figure>
+      <pre class="mermaid">
+flowchart LR
+  F1["Phiên mới dò lại setup và trạng thái"] --> A1["claude-progress.md"]
+  F2["Mở nhiều feature, xong không cái nào"] --> A2["feature_list.json"]
+  F3["Báo xong khi chưa có bằng chứng chạy được"] --> A3["clean-state-checklist.md"]
+  F4["Phiên nào cũng học lại cách build"] --> A4["init.sh"]
+  F5["Phiên sau không biết cái gì đã verify"] --> A5["session-handoff.md"]
+  F6["Review tuỳ hứng"] --> A6["evaluator-rubric.md"]
+      </pre>
+      <figcaption>Method map của repo gốc: mỗi kiểu lỗi có một file vá trước tiên. Nguyên tắc đi kèm: thêm artifact nhỏ nhất vá trực tiếp lỗi đã thấy, đừng dồn thêm chữ vào một file hướng dẫn toàn cục.</figcaption>
+    </figure>
+    <p class="analogy">Tủ thuốc gia đình: nhà hay đau bụng thì có men tiêu hoá, con hay sốt thì có hạ sốt, không ai mua nguyên hiệu thuốc về nhà. Bệnh hay gặp ứng với failure mode, viên thuốc ứng với artifact, tủ thuốc ứng với harness. Ví dụ hụt ở chỗ: thuốc có hạn dùng in trên vỏ, còn file harness hết hạn lặng lẽ (lệnh trong <code>AGENTS.md</code> không còn chạy), nên phải có lệnh kiểm.</p>
+    <p class="define">Harness tối thiểu là bộ file nhỏ nhất (<code>AGENTS.md</code>, <code>init.sh</code>, <code>feature_list.json</code>, <code>claude-progress.md</code>, cộng <code>CLAUDE.md</code> trỏ về <code>AGENTS.md</code>) đủ để một phiên mới tự khởi động, biết làm gì tiếp và tự kiểm được kết quả.</p>
+    <div class="callout">💡 Template guide của repo gốc dặn chép 4 file đầu trước, file còn lại thêm khi project lớn dần. Template <code>CLAUDE.md</code> của repo là một bản hướng dẫn đầy đủ riêng; khoá học không dùng bản đó mà để <code>CLAUDE.md</code> chỉ chứa <code>@AGENTS.md</code>, để repo chỉ có một nguồn hướng dẫn cho cả Claude Code và Codex (bài 11).</div>
+  </div>
+
+  <div class="idea">
+    <h3>VERIFY là <code>xcodebuild test</code> thật, và phải đỏ khi hỏng</h3>
+    <figure>
+      <pre class="mermaid">
+sequenceDiagram
+  participant A as Agent hoặc bạn
+  participant I as init.sh
+  participant X as xcodebuild
+  participant S as Simulator
+  A->>I: ./init.sh
+  I->>X: INSTALL_CMD, resolve package
+  I->>X: VERIFY_CMD, xcodebuild test
+  X->>S: boot, cài app, chạy test target
+  S-->>X: kết quả từng test
+  X-->>I: TEST SUCCEEDED và exit 0, hoặc exit khác 0
+  I-->>A: set -e dừng ngay khi khác 0
+      </pre>
+      <figcaption>Template <code>init.sh</code> có 3 biến: <code>INSTALL_CMD</code>, <code>VERIFY_CMD</code>, <code>START_CMD</code>. Với repo iOS, phần đáng giá nhất là <code>VERIFY_CMD</code>.</figcaption>
+    </figure>
+    <p class="analogy">Cân ở sạp chợ chỉ đáng tin khi bạn đặt quả cân mẫu 1 ký lên và thấy kim chỉ đúng 1 ký. Cái cân ứng với <code>VERIFY_CMD</code>, quả cân mẫu ứng với một test cố ý fail mà bạn biết trước kết quả. Kim không nhúc nhích khi đặt quả cân thì mọi con số sau đó vô nghĩa. Ví dụ hụt ở chỗ: cân đo mọi thứ đặt lên, còn test chỉ đo những hành vi đã có test viết cho nó.</p>
+    <p class="define"><code>VERIFY_CMD</code> là lệnh duy nhất mà cả bạn và agent cùng tin để biết repo còn xanh: exit 0 là xanh, khác 0 là đỏ.</p>
+    <div class="table-wrap">
+      <table>
+        <tr><th>Giá trị</th><th>Tìm bằng lệnh</th><th>Lưu ý</th></tr>
+        <tr><td><code>&lt;Scheme&gt;</code></td><td><code>xcodebuild -list -project &lt;YourApp&gt;.xcodeproj</code> (hoặc <code>-workspace</code>)</td><td>Chọn scheme có test action; scheme không có thì <code>xcodebuild test</code> báo lỗi ngay</td></tr>
+        <tr><td><code>&lt;tên simulator&gt;</code></td><td><code>xcrun simctl list devices available</code></td><td>Destination dạng <code>platform=iOS Simulator,name=…</code>; man page: chỉ dùng <code>id</code> hoặc <code>name</code>, không cả hai</td></tr>
+        <tr><td>Destination hợp lệ cho scheme</td><td><code>xcodebuild -showdestinations -scheme &lt;Scheme&gt;</code></td><td>Không build, chỉ liệt kê</td></tr>
+        <tr><td>Một test cụ thể</td><td><code>-only-testing:&lt;TestTarget&gt;/&lt;TestClass&gt;</code></td><td>Dùng khi agent đang làm một feature, cho nhanh</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="idea">
+    <h3>Script chấm cấu trúc theo quy ước riêng, không phải trọng tài</h3>
+    <figure>
+      <div class="table-wrap"><table>
+        <tr><th>Mục</th><th>Khoá học chốt</th><th><code>harness-creator</code> đòi</th><th><code>audit-harness.sh</code> đòi</th></tr>
+        <tr><td>File progress</td><td><code>claude-progress.md</code></td><td><code>progress.md</code></td><td><code>PROGRESS.md</code> (CRITICAL)</td></tr>
+        <tr><td>Trường feature</td><td><code>title</code>, <code>user_visible_behavior</code>, <code>status</code></td><td><code>name</code>, <code>description</code>, <code>status</code></td><td><code>behavior</code>, <code>verification</code>, <code>state</code></td></tr>
+        <tr><td>Trạng thái</td><td><code>not_started / in_progress / blocked / passing</code></td><td><code>not-started / in-progress / blocked / done</code></td><td><code>active</code>, <code>passing</code></td></tr>
+        <tr><td>Lockfile</td><td>Không đòi</td><td>Không đòi</td><td>npm, yarn, pip, Go, Cargo, <code>Gemfile.lock</code>… ở gốc repo; không có <code>Package.resolved</code>, <code>Podfile.lock</code> (CRITICAL)</td></tr>
+        <tr><td>Nhận dạng stack</td><td>Bạn tự viết <code>VERIFY_CMD</code></td><td>Node, Python, Go, Rust, Maven, Gradle, .NET; Swift/Xcode ra <code>generic</code>, phải truyền <code>--commands</code></td><td>Đòi <code>Makefile</code> có target <code>check</code>, <code>test</code>…</td></tr>
+      </table></div>
+      <figcaption>Đọc từ source <code>harness-utils.mjs</code>, <code>feature-list.schema.json</code> và <code>audit-harness.sh</code> ở commit f7aa3b0. Ba nơi trong cùng một repo dùng ba quy ước khác nhau.</figcaption>
+    </figure>
+    <p class="analogy">Máy soi hành lý được cài danh sách đồ cấm của một sân bay khác: nó kêu vì vali bạn có hình dạng lạ, và bỏ qua thứ không có trong danh sách của nó. Máy soi ứng với script, danh sách đồ cấm ứng với quy ước tên file và trường JSON, vali của bạn ứng với repo iOS. Ví dụ hụt ở chỗ: máy soi thật ít ra nhìn được đồ bên trong, còn script chỉ đọc tên file và grep từ khoá, không chạy lệnh nào.</p>
+    <p class="define">Structural check (kiểm cấu trúc) là script chấm harness theo việc có file và có từ khoá, không chạy lệnh verify nên không biết harness có giúp agent thật hay không.</p>
+    <div class="callout warn">⚠️ Tôi đã thử trên thư mục mẫu: <code>create-harness.mjs --commands "xcodebuild test -scheme MyApp -destination 'id=&lt;UDID&gt;'"</code> tạo ra harness với lệnh còn chứa placeholder, vậy mà <code>validate-harness.mjs</code> chấm <strong>100/100</strong>. Còn bộ 5 file theo template của khoá được 72/100. Điểm cao không chứng minh lệnh verify chạy được.</div>
+  </div>
+
+  <h2>🧰 Chuẩn bị</h2>
+  <ul class="checklist">
+    <li><label><input type="checkbox"> Một repo iOS có ít nhất 1 test target đang chạy được trên simulator, test không cần secret hay chứng chỉ riêng. Ưu tiên side project hoặc repo bạn được phép thử.</label></li>
+    <li><label><input type="checkbox"> <code>xcodebuild -version</code> in ra Xcode (máy bạn: Xcode 26.3, build 17C529) và có ít nhất một simulator iOS.</label></li>
+    <li><label><input type="checkbox"> <code>~/HarnessLab/lhe</code> đã clone ở bài 01 (lấy template và script). Node chỉ cần nếu chạy <code>harness-creator</code>; <code>jq</code> có sẵn ở <code>/usr/bin/jq</code>.</label></li>
+    <li><label><input type="checkbox"> Repo không có thay đổi dở: <code>git status --short</code> rỗng.</label></li>
+  </ul>
+
+  <h2>🛠 Thực hành <span class="optional-tag">~40' + phiên agent</span></h2>
+  <ol class="steps">
+    <li>
+      <h3>Chọn repo và tạo branch mới</h3>
+      <p>Mọi thay đổi nằm trên branch riêng, không đụng nhánh chính. Kiểm trước loại project và các file harness đã có để không ghi đè.</p>
+      <pre><code>cd &lt;đường dẫn repo iOS của bạn&gt;
+git status --short
+git switch -c harness-minimal
+ls -d *.xcodeproj *.xcworkspace Package.swift 2&gt;/dev/null
+ls AGENTS.md CLAUDE.md init.sh feature_list.json claude-progress.md 2&gt;/dev/null</code></pre>
+      <p class="expect">→ Kết quả mong đợi: đang ở branch <code>harness-minimal</code>; biết repo dùng <code>.xcodeproj</code>, <code>.xcworkspace</code> (thường do CocoaPods) hay <code>Package.swift</code>. Lệnh cuối không in gì là tốt nhất; file nào đã có thì ghi lại để gộp tay ở các bước sau.</p>
+    </li>
+    <li>
+      <h3>Tìm scheme, simulator và chạy test bằng tay một lần</h3>
+      <p>Lệnh verify phải xanh khi bạn tự chạy trước, rồi mới giao cho agent. Ghi lại thời gian chạy.</p>
+      <pre><code>xcodebuild -list -project &lt;YourApp&gt;.xcodeproj
+# repo có .xcworkspace: xcodebuild -list -workspace &lt;YourApp&gt;.xcworkspace
+xcrun simctl list devices available
+time xcodebuild test -scheme &lt;Scheme&gt; -destination 'platform=iOS Simulator,name=&lt;tên simulator&gt;'
+echo "exit: $?"</code></pre>
+      <p class="expect">→ Kết quả mong đợi: <code>-list</code> in mục <code>Schemes:</code>; <code>simctl</code> in các dòng như <code>iPhone 16e (080CB675-…) (Shutdown)</code>; lệnh test kết thúc bằng <code>** TEST SUCCEEDED **</code> và <code>exit: 0</code>. Test chạy quá 5 phút thì cân nhắc thêm <code>-only-testing:&lt;UnitTestTarget&gt;</code> để bỏ UI test khỏi baseline. Baseline đang đỏ thì sửa trước hoặc chọn scheme khác: không dựng harness trên nền hỏng.</p>
+    </li>
+    <li>
+      <h3>Chép template, không ghi đè file có sẵn</h3>
+      <pre><code>T=~/HarnessLab/lhe/docs/en/resources/templates
+cp -n "$T/AGENTS.md" "$T/init.sh" "$T/feature_list.json" "$T/claude-progress.md" .
+[ -e CLAUDE.md ] || printf '@AGENTS.md\n' &gt; CLAUDE.md
+chmod +x init.sh
+git status --short</code></pre>
+      <p class="expect">→ Kết quả mong đợi: <code>git status</code> hiện các file mới với dấu <code>??</code>. <code>cp -n</code> bỏ qua file đã tồn tại. Repo đã có <code>CLAUDE.md</code> thì lệnh thứ ba không chạy; bạn tự thêm dòng <code>@AGENTS.md</code> lên đầu file đó.</p>
+    </li>
+    <li>
+      <h3>Sửa 3 biến trong <code>init.sh</code> rồi chạy</h3>
+      <p>Chỉ thay 3 dòng dưới chú thích <code>Replace these commands…</code>, giữ nguyên phần còn lại của template. Mỗi phần tử của mảng là một tham số, nên destination có dấu cách phải nằm trong một cặp nháy.</p>
+      <pre><code>INSTALL_CMD=(xcodebuild -resolvePackageDependencies -scheme "&lt;Scheme&gt;")
+VERIFY_CMD=(xcodebuild test -scheme "&lt;Scheme&gt;" -destination "platform=iOS Simulator,name=&lt;tên simulator&gt;")
+START_CMD=(open "&lt;YourApp&gt;.xcodeproj")</code></pre>
+      <div class="table-wrap"><table>
+        <tr><th>Repo của bạn</th><th>Đổi gì</th></tr>
+        <tr><td>Dùng CocoaPods</td><td><code>INSTALL_CMD=(pod install)</code>; thêm <code>-workspace "&lt;YourApp&gt;.xcworkspace"</code> vào <code>VERIFY_CMD</code></td></tr>
+        <tr><td>Không có dependency</td><td><code>INSTALL_CMD=(true)</code></td></tr>
+        <tr><td>Swift package thuần, không có app</td><td><code>VERIFY_CMD=(swift test)</code></td></tr>
+        <tr><td>Thư mục có nhiều <code>.xcodeproj</code></td><td>Thêm <code>-project "&lt;YourApp&gt;.xcodeproj"</code></td></tr>
+      </table></div>
+      <pre><code>./init.sh; echo "exit: $?"</code></pre>
+      <p class="expect">→ Kết quả mong đợi: thấy lần lượt <code>==&gt; Working directory</code>, <code>==&gt; Syncing dependencies</code>, <code>==&gt; Running baseline verification</code>, output của xcodebuild, <code>** TEST SUCCEEDED **</code>, rồi <code>==&gt; Startup command</code> chỉ in ra lệnh <code>open</code> (template chỉ chạy START khi đặt <code>RUN_START_COMMAND=1</code>), và <code>exit: 0</code>. Man page ghi cú pháp <code>-resolvePackageDependencies</code> kèm <code>-clonedSourcePackagesDirPath</code>; chạy không kèm cờ đó có được không thì tuỳ repo <span class="verify">[Cần xác minh]</span>: lỗi thì đổi <code>INSTALL_CMD</code> thành <code>(true)</code>, vì <code>xcodebuild test</code> cũng tự resolve package.</p>
+    </li>
+    <li>
+      <h3>Thử cho VERIFY đỏ một lần</h3>
+      <p>Như đặt quả cân mẫu: làm hỏng có chủ đích một test có sẵn, chạy lại, rồi trả về như cũ.</p>
+      <pre><code># thêm tạm vào thân một test có sẵn
+#   XCTest:        XCTFail("harness probe")
+#   Swift Testing: #expect(Bool(false))
+./init.sh; echo "exit: $?"
+git checkout -- &lt;đường dẫn file test vừa sửa&gt;</code></pre>
+      <p class="expect">→ Kết quả mong đợi: <code>** TEST FAILED **</code>, <code>exit</code> khác 0, và script dừng trước dòng <code>==&gt; Startup command</code> nhờ <code>set -euo pipefail</code>. Sau <code>git checkout</code>, chạy lại <code>./init.sh</code> phải về <code>exit: 0</code>.</p>
+    </li>
+    <li>
+      <h3>Viết <code>AGENTS.md</code> làm bản đồ, không quá 100 dòng</h3>
+      <p>Thay nội dung template bằng bản dưới (khoảng 55 dòng), sửa placeholder, chỉ giữ hard constraint đúng với repo bạn. Đề mục giữ tiếng Anh như template để Claude Code, Codex và các script đều nhận ra.</p>
+      <pre><code># AGENTS.md
+
+&lt;YourApp&gt; is an iOS app (&lt;SwiftUI/UIKit&gt;, iOS &lt;min version&gt;+). This file is a map:
+read it first, then open only the docs the current feature needs.
+
+## Startup Workflow
+
+Before writing code:
+
+1. Confirm the working directory with `pwd`.
+2. Read `claude-progress.md` for the latest verified state and next step.
+3. Read `feature_list.json` and pick the highest-priority unfinished feature.
+4. Review recent commits with `git log --oneline -5`.
+5. Run `./init.sh`. If it fails, fix the baseline first.
+
+## Verification Commands
+
+- Baseline: `./init.sh` (runs `xcodebuild test` for scheme `&lt;Scheme&gt;`). Exit 0 = green.
+- Focused test while iterating:
+  `xcodebuild test -scheme &lt;Scheme&gt; -destination 'platform=iOS Simulator,name=&lt;tên simulator&gt;' -only-testing:&lt;TestTarget&gt;/&lt;TestClass&gt;`
+
+## Project Map
+
+- `&lt;AppFolder&gt;/` - app code
+- `&lt;TestFolder&gt;/` - unit tests
+- `docs/` - architecture notes; open only the file for the area you touch
+
+## Hard Constraints
+
+- Do not change signing, bundle identifiers, or entitlements.
+- Do not add SPM or CocoaPods dependencies without asking.
+- Do not delete, skip, or weaken tests to make verification pass.
+
+## Working Rules
+
+- One feature at a time: at most one `in_progress` entry in `feature_list.json`.
+- Stay in scope: touch only files the selected feature needs.
+- Status flow: `not_started` -&gt; `in_progress` -&gt; `passing`, or `blocked` with a note.
+- Only move a feature to `passing` after its verification ran and passed.
+
+## Definition of Done
+
+A feature is done only when all of the following are true:
+
+- the target behavior is implemented and covered by a test
+- the focused test passes and `./init.sh` exits 0
+- evidence (command + result line + test count) is recorded in `feature_list.json`
+- `claude-progress.md` says what was verified and what is next
+
+## End of Session
+
+1. Update `claude-progress.md` and `feature_list.json`.
+2. Record any blocker or unverified path.
+3. Commit with a message that explains why.
+4. Leave the repo clean so the next session can run `./init.sh` immediately.</code></pre>
+      <p class="expect">→ Kết quả mong đợi: <code>wc -l AGENTS.md</code> dưới 100; <code>cat CLAUDE.md</code> chỉ in <code>@AGENTS.md</code> (hoặc dòng đó đứng đầu <code>CLAUDE.md</code> cũ của bạn).</p>
+    </li>
+    <li>
+      <h3>Điền <code>feature_list.json</code> (1–3 feature) và <code>claude-progress.md</code>, rồi commit</h3>
+      <p>Giữ nguyên <code>rules</code> và <code>status_legend</code> của template, chỉ thay <code>project</code>, <code>last_updated</code> và mảng <code>features</code>. Feature đầu tiên nên là logic thuần chứng minh được bằng unit test, ví dụ một hàm format hay validate; để UI test cho lần sau.</p>
+      <pre><code>  "features": [
+    {
+      "id": "ios-001",
+      "priority": 1,
+      "area": "&lt;module&gt;",
+      "title": "&lt;hành vi nhỏ, vd: format 125 giây thành 2:05&gt;",
+      "user_visible_behavior": "&lt;người dùng thấy gì khi nó chạy đúng&gt;",
+      "status": "not_started",
+      "verification": [
+        "Run: xcodebuild test -scheme &lt;Scheme&gt; -destination 'platform=iOS Simulator,name=&lt;tên simulator&gt;' -only-testing:&lt;TestTarget&gt;/&lt;TestClass&gt;",
+        "Confirm the new test cases for this behavior pass.",
+        "Run ./init.sh and confirm exit code 0."
+      ],
+      "evidence": [],
+      "notes": ""
+    }
+  ]</code></pre>
+      <p>Trong <code>claude-progress.md</code>, điền mục <code>Current Verified State</code>: repo root, startup path <code>./init.sh</code>, verification path (lệnh <code>VERIFY_CMD</code>), feature ưu tiên cao nhất <code>ios-001</code>, blocker. Phần Session Log để agent điền.</p>
+      <pre><code>jq -r '.features[] | "\(.id) \(.status)"' feature_list.json
+git add AGENTS.md CLAUDE.md init.sh feature_list.json claude-progress.md
+git commit -m "Add minimal agent harness: init.sh runs xcodebuild test"</code></pre>
+      <p class="expect">→ Kết quả mong đợi: <code>jq</code> in <code>ios-001 not_started</code> (JSON hợp lệ); commit chứa đúng 5 file. Commit này là mốc State cho phiên agent ở bước sau.</p>
+    </li>
+    <li>
+      <h3>Cho một phiên agent làm đúng 1 feature</h3>
+      <p>Mở phiên mới ở gốc repo (<code>claude</code> hoặc <code>codex</code>). Không kể thêm gì ngoài prompt dưới: harness phải tự đủ.</p>
+      <div class="prompt" data-agent="Claude Code hoặc Codex · ở gốc repo iOS">
+<pre>Đọc AGENTS.md, claude-progress.md và feature_list.json. Chạy ./init.sh và báo kết quả baseline trước khi sửa gì.
+Sau đó làm đúng MỘT feature: ios-001.
+- Chuyển ios-001 sang "in_progress" trước khi code.
+- Viết test cho hành vi trong "user_visible_behavior" trước, chạy focused test thấy fail, rồi mới implement.
+- Chỉ chuyển sang "passing" khi focused test pass VÀ ./init.sh exit 0.
+- Ghi vào "evidence": lệnh đã chạy, dòng kết quả (vd ** TEST SUCCEEDED **), số test, ngày.
+- Cập nhật claude-progress.md (Current Verified State và Session 001), rồi commit.
+Không đổi signing, không thêm dependency, không đụng feature khác.</pre>
+      </div>
+      <pre><code>./init.sh; echo "exit: $?"
+jq '.features[] | select(.id=="ios-001") | {status, evidence}' feature_list.json
+git log --oneline -3</code></pre>
+      <p class="expect">→ Kết quả mong đợi: agent chạy <code>./init.sh</code> trước khi sửa; có ít nhất một test mới; <code>ios-001</code> là <code>passing</code> và <code>evidence</code> có lệnh, dòng <code>** TEST SUCCEEDED **</code>, số test; có commit mới. Rồi bạn tự chạy 3 lệnh trên: <code>exit: 0</code> mới tính là xong. Feature không xong trong phiên thì <code>blocked</code> kèm ghi chú cũng là kết quả hợp lệ.</p>
+    </li>
+    <li>
+      <h3>Chạy 2 script chấm của repo gốc, chỉ để tham khảo</h3>
+      <p>Cả hai chỉ đọc file. Mục đích: tự phân loại từng FAIL là "lệch quy ước" hay "thiếu thật", không đổi tên file để chiều script.</p>
+      <pre><code>node ~/HarnessLab/lhe/skills/harness-creator/scripts/validate-harness.mjs --target "$PWD"; echo "exit: $?"
+bash ~/HarnessLab/lhe/tools/audit-harness.sh "$PWD"; echo "exit: $?"</code></pre>
+      <p class="expect">→ Kết quả mong đợi (tôi chạy trên thư mục mẫu dựng đúng 5 file của bài; repo thật có thể lệch vài điểm): <code>validate</code> ra khoảng <code>Overall: 72/100</code>, <code>Bottleneck: state</code>; <code>audit</code> ra <code>Critical: 4 / 7</code> và <code>exit: 1</code>.</p>
+      <details class="exercise"><summary>🔑 Vì sao từng mục FAIL</summary>
+        <div class="table-wrap"><table>
+          <tr><th>Script · mục FAIL</th><th>Lý do thật</th><th>Loại</th></tr>
+          <tr><td>validate · Feature tracker is valid and has feature fields</td><td>Script đòi <code>name</code> và <code>description</code>; template dùng <code>title</code>, <code>user_visible_behavior</code></td><td>Lệch quy ước</td></tr>
+          <tr><td>validate · Progress log exists / supports restart</td><td>Script chỉ đọc <code>progress.md</code>; khoá dùng <code>claude-progress.md</code></td><td>Lệch quy ước</td></tr>
+          <tr><td>validate · Session handoff template exists</td><td>Chưa có <code>session-handoff.md</code></td><td>Thiếu thật nhưng chưa cần; thêm khi phiên dài</td></tr>
+          <tr><td>validate · Feature dependencies are tracked</td><td>Template không có trường <code>dependencies</code></td><td>Lệch quy ước</td></tr>
+          <tr><td>audit · PROGRESS.md exists / has Current State (CRITICAL)</td><td>Đòi đúng tên <code>PROGRESS.md</code></td><td>Lệch quy ước</td></tr>
+          <tr><td>audit · Dependency lockfile present (CRITICAL)</td><td>Danh sách không có <code>Package.resolved</code> (Xcode để nó trong <code>.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/</code>) hay <code>Podfile.lock</code>; chỉ <code>Gemfile.lock</code> ở gốc là được tính</td><td>Lệch iOS</td></tr>
+          <tr><td>audit · Makefile, <code>make check</code>, <code>make test</code>… (RECOMMENDED)</td><td>Repo iOS thường không dùng Makefile; khoá dùng <code>./init.sh</code></td><td>Lệch quy ước</td></tr>
+        </table></div>
+        <p>Mục <em>Runtime version pinned</em> của audit đáng nghĩ: repo iOS không có <code>.nvmrc</code>, nhưng bạn có thể ghi phiên bản Xcode cần dùng vào <code>AGENTS.md</code>. Đó mới là "thiếu thật" đáng vá.</p>
+      </details>
+    </li>
+  </ol>
+
+  <h2>✅ Kết quả mong đợi</h2>
+  <figure class="shot" data-todo="Terminal ở gốc repo iOS sau ./init.sh; echo exit: thấy ** TEST SUCCEEDED ** và exit: 0">
+    <img src="../assets/screenshots/12-init-ios.png" alt="init.sh của repo iOS chạy xcodebuild test thành công">
+    <figcaption>Đây là "cái cân" của repo iOS: mọi phiên agent sau đều bắt đầu và kết thúc bằng lệnh này.</figcaption>
+  </figure>
+  <details class="exercise"><summary>🔑 Một mục evidence mẫu sau phiên agent</summary>
+    <pre><code>"status": "passing",
+"evidence": [
+  "2026-11-15 xcodebuild test -scheme &lt;Scheme&gt; -destination 'platform=iOS Simulator,name=&lt;tên simulator&gt;' -only-testing:&lt;TestTarget&gt;/&lt;TestClass&gt; → ** TEST SUCCEEDED **, 3 tests",
+  "2026-11-15 ./init.sh → exit 0",
+  "commit &lt;hash&gt;"
+]</code></pre>
+  </details>
+  <div class="callout ok">✅ Xong bài khi: branch <code>harness-minimal</code> có commit 5 file harness; <code>./init.sh</code> exit 0 và đã thử thấy đỏ; một phiên agent đưa <code>ios-001</code> sang <code>passing</code> với evidence và commit; bạn tự chạy lại <code>./init.sh</code> thấy exit 0; bạn giải thích được các FAIL của 2 script.</div>
+
+  <h2>🧯 Lỗi hay gặp</h2>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Triệu chứng</th><th>Nguyên nhân</th><th>Cách sửa</th></tr>
+      <tr><td><code>Unable to find a destination matching the provided destination specifier</code></td><td>Sai tên simulator hoặc chưa có runtime đó</td><td>Lấy tên từ <code>xcrun simctl list devices available</code> hoặc <code>-showdestinations</code></td></tr>
+      <tr><td><code>Scheme &lt;X&gt; is not currently configured for the test action</code></td><td>Scheme không có test target trong Test action</td><td>Chọn scheme khác, hoặc thêm test target vào Test action của scheme</td></tr>
+      <tr><td><code>xcodebuild</code> không thấy scheme của Pods</td><td>Repo dùng CocoaPods nhưng lệnh trỏ vào <code>.xcodeproj</code></td><td>Dùng <code>-workspace &lt;YourApp&gt;.xcworkspace</code></td></tr>
+      <tr><td>Thêm <code>-resultBundlePath</code> vào VERIFY, lần chạy thứ hai lỗi ngay</td><td>Man page: path đã tồn tại thì xcodebuild exit với lỗi</td><td>Bỏ cờ này khỏi <code>init.sh</code>, hoặc đặt tên theo thời gian</td></tr>
+      <tr><td><code>init.sh</code> do <code>harness-creator</code> tạo có dòng lạ <code>name=iPhone…'</code></td><td>Script tách <code>--commands</code> theo dấu phẩy, mà destination có dấu phẩy</td><td>Dùng <code>-destination 'id=&lt;UDID&gt;'</code> (không phẩy), hoặc tự viết <code>init.sh</code> từ template</td></tr>
+      <tr><td><code>--commands=xcodebuild … -destination id=…</code> bị cắt ở dấu <code>=</code></td><td><code>parseArgs</code> chỉ giữ 2 phần đầu khi tách theo <code>=</code></td><td>Viết dạng có dấu cách: <code>--commands "…"</code></td></tr>
+      <tr><td>Agent chuyển <code>passing</code> mà evidence chỉ ghi "tests pass"</td><td>Definition of Done chưa nói evidence gồm gì</td><td>Giữ dòng evidence (lệnh + dòng kết quả + số test) trong <code>AGENTS.md</code>; bạn tự chạy lại <code>./init.sh</code></td></tr>
+      <tr><td>Agent sửa <code>project.pbxproj</code> hay signing lung tung</td><td>Chưa có hard constraint cho phần đó</td><td>Thêm 1 dòng constraint kèm lý do; review diff của <code>.pbxproj</code> trước khi merge</td></tr>
+    </table>
+  </div>
+
+  <h2>🧠 Tự kiểm tra <span class="quiz-score"></span></h2>
+  <div class="quiz" data-qid="12-q1">
+    <p class="q">Bạn chạy <code>create-harness.mjs --commands "xcodebuild test -scheme App -destination 'platform=iOS Simulator,name=iPhone 16e'"</code>. <code>init.sh</code> sinh ra có hai lệnh và chạy là lỗi. Vì sao?</p>
+    <button class="opt">Node không chạy được lệnh có dấu nháy đơn</button>
+    <button class="opt">harness-creator chỉ hỗ trợ npm nên bỏ qua lệnh xcodebuild</button>
+    <button class="opt" data-correct="true">Script tách <code>--commands</code> theo dấu phẩy, nên destination bị cắt làm đôi</button>
+    <div class="explain">Trong <code>create-harness.mjs</code>, <code>--commands</code> được <code>split(',')</code> để cho phép nhiều lệnh. Destination của xcodebuild lại là các cặp key=value ngăn bằng dấu phẩy. Cách tránh: <code>-destination 'id=&lt;UDID&gt;'</code> hoặc gọi một script. Lựa chọn "chỉ hỗ trợ npm" dễ tin vì script đúng là không nhận dạng Swift, nhưng khi có <code>--commands</code> nó dùng đúng lệnh bạn đưa.</div>
+  </div>
+  <div class="quiz" data-qid="12-q2">
+    <p class="q"><code>validate-harness.mjs</code> chấm repo iOS của bạn 72/100, bottleneck là <code>state</code>, dù bạn đã có <code>feature_list.json</code> và <code>claude-progress.md</code> đúng template. Nên làm gì?</p>
+    <button class="opt" data-correct="true">Đọc từng FAIL: phần lớn do script đòi <code>progress.md</code> và trường <code>name</code>/<code>description</code>; giữ quy ước của khoá, bằng chứng thật là phiên agent có evidence</button>
+    <button class="opt">Đổi tên thành <code>progress.md</code> và đổi schema cho tới khi đạt 100/100</button>
+    <button class="opt">Kết luận State là nút thắt, thêm thật nhiều file state</button>
+    <div class="explain">Điểm của script là structural: nó grep tên file và từ khoá. SKILL.md của harness-creator cũng dặn coi điểm thấp nhất là ứng viên nút thắt, phải đối chiếu với lỗi thật trước khi kết luận. Đổi tên để đạt 100 nghe gọn, nhưng làm repo lệch khỏi template mà Claude Code, Codex và các bài trước đang dùng; và bạn đã thấy harness chứa placeholder vẫn được 100/100.</div>
+  </div>
+  <div class="quiz" data-qid="12-q3">
+    <p class="q">Repo dùng CocoaPods. <code>./init.sh</code> báo không tìm thấy module của một pod khi build test. Lỗi nằm ở đâu?</p>
+    <button class="opt">Simulator chưa boot, phải chạy <code>xcrun simctl boot</code> trước</button>
+    <button class="opt">Phải thêm <code>-resultBundlePath</code> để xcodebuild nạp pod</button>
+    <button class="opt">Template <code>init.sh</code> không hỗ trợ CocoaPods</button>
+    <button class="opt" data-correct="true"><code>VERIFY_CMD</code> trỏ vào project thay vì <code>-workspace &lt;YourApp&gt;.xcworkspace</code>, và <code>INSTALL_CMD</code> chưa là <code>pod install</code></button>
+    <div class="explain">Với CocoaPods, pod được nối vào workspace chứ không vào project, nên phải build qua <code>-workspace</code> sau khi <code>pod install</code>. Template không gắn với tool nào, chỉ là 3 mảng lệnh bạn tự điền. Simulator không boot sẵn cũng không sao, <code>xcodebuild test</code> tự boot.</div>
+  </div>
+  <div class="quiz" data-qid="12-q4">
+    <p class="q">Chọn feature đầu tiên cho phiên agent chạy trên harness mới. Cái nào hợp nhất?</p>
+    <button class="opt">Refactor toàn bộ networking layer sang async/await</button>
+    <button class="opt" data-correct="true">Một hàm logic thuần nhỏ, chứng minh được bằng unit test qua <code>-only-testing</code></button>
+    <button class="opt">Một màn hình mới kèm UI test và ảnh chụp</button>
+    <div class="explain">Lần đầu bạn đang thử chính harness, nên feature phải xong trong một phiên và có lệnh verify nhanh, rõ đúng sai. Refactor lớn chạm nhiều file, dễ overreach (bài 05). UI test hợp lệ nhưng chậm và dễ chập chờn, khiến bạn không biết lỗi do harness hay do test.</div>
+  </div>
+
+  <h2>🔁 Ôn lại</h2>
+  <div class="quiz" data-qid="12-r1">
+    <span class="tag">Ôn bài 11</span>
+    <p class="q">Repo iOS đã có <code>CLAUDE.md</code> cũ 150 dòng. Bạn thêm <code>AGENTS.md</code> mới với Definition of Done, nhưng Claude Code vẫn làm như chưa đọc. Sửa thế nào?</p>
+    <button class="opt">Không cần sửa, Claude Code 2.1.323 tự đọc cả hai</button>
+    <button class="opt" data-correct="true">Thêm <code>@AGENTS.md</code> lên đầu <code>CLAUDE.md</code> (chuyển dần nội dung cũ sang <code>AGENTS.md</code>), rồi kiểm bằng <code>/context all</code></button>
+    <button class="opt">Xoá <code>AGENTS.md</code>, chép hết vào <code>CLAUDE.md</code> vì Codex cũng đọc <code>CLAUDE.md</code></button>
+    <div class="explain">Bài 11: có <code>CLAUDE.md</code> thì Claude Code mặc định chỉ đọc <code>CLAUDE.md</code>, nên phải import. "Tự đọc cả hai" chỉ đúng khi bạn đổi setting Project instructions. Codex không đọc <code>CLAUDE.md</code>, nên dồn hết vào đó là mất hướng dẫn cho Codex.</div>
+  </div>
+  <div class="quiz" data-qid="12-r2">
+    <span class="tag">Ôn bài 09</span>
+    <p class="q">Bạn muốn agent làm cho toàn bộ test của <code>&lt;Scheme&gt;</code> xanh lại sau khi nâng Xcode, rồi tự dừng. Dùng loại loop nào?</p>
+    <button class="opt">Time-based loop <code>/loop</code> mỗi 10 phút, chạy mãi cho chắc</button>
+    <button class="opt">Không cần loop, cứ prompt từng lỗi một</button>
+    <button class="opt" data-correct="true">Goal loop <code>/goal</code>: việc có điểm kết thúc rõ (<code>./init.sh</code> exit 0), kèm cách verify và điều kiện dừng</button>
+    <div class="explain">Bài 09: hỏi "việc này có điểm kết thúc không?". Có, nên dùng goal loop với goal, verification và stop condition. <code>/loop</code> hợp với việc định kỳ không có điểm kết thúc. Prompt từng lỗi là bạn vẫn đứng trong vòng lặp. Bài 11 còn cho biết <code>/goal</code> của Claude Code chính là một Stop hook dạng prompt.</div>
+  </div>
+
+  <h2>📝 Nhớ 3 ý</h2>
+  <ol class="recap">
+    <li>Harness tối thiểu cho repo iOS gồm <code>AGENTS.md</code> làm bản đồ, <code>CLAUDE.md</code> chỉ <code>@AGENTS.md</code>, <code>init.sh</code>, <code>feature_list.json</code> theo template và <code>claude-progress.md</code>.</li>
+    <li><code>VERIFY_CMD</code> là <code>xcodebuild test</code> với scheme và destination lấy từ <code>xcodebuild -list</code> và <code>simctl</code>, đã chạy xanh bằng tay và đã thử thấy đỏ.</li>
+    <li>Hai script chấm của repo gốc chỉ kiểm cấu trúc theo quy ước riêng; bằng chứng thật là phiên agent xong feature có evidence và bạn tự chạy lại thấy exit 0.</li>
+  </ol>
+
+  <h2>🏋️ Bài tập mở rộng <span class="optional-tag">tuỳ chọn · ~10' + phiên agent</span></h2>
+  <p><strong>Nhiệm vụ:</strong> thêm <code>ios-002</code>, mở phiên <em>mới</em> chỉ với câu "Tiếp tục công việc theo AGENTS.md". <strong>Xong khi:</strong> agent tự chọn <code>ios-002</code>, có Session 002, và bạn đếm được agent hỏi mấy câu.</p>
+  <details class="hint"><summary>💡 Gợi ý 1</summary><p>Đây là bài test State: nếu agent hỏi "làm feature nào?" hay "chạy test bằng gì?", câu trả lời đáng lẽ phải nằm trong repo. Mỗi câu hỏi là một lỗ của harness.</p></details>
+  <details class="hint"><summary>💡 Gợi ý 2</summary><p>Đặt <code>priority</code> của <code>ios-002</code> là 2 và cập nhật dòng "Current highest-priority unfinished feature" trong <code>claude-progress.md</code> trước khi mở phiên, rồi commit.</p></details>
+  <details class="exercise"><summary>🔑 Lời giải</summary>
+    <p>Kết quả tốt: agent đọc <code>claude-progress.md</code>, chạy <code>./init.sh</code>, thấy <code>ios-001</code> đã <code>passing</code>, chọn <code>ios-002</code>, không hỏi bạn câu nào. Mỗi câu agent hỏi thì quy vào một subsystem như bài 01 rồi vá đúng chỗ, ví dụ:</p>
+    <div class="table-wrap"><table>
+      <tr><th>Agent hỏi</th><th>Subsystem</th><th>Vá ở đâu</th></tr>
+      <tr><td>"Simulator nào?"</td><td>Instructions</td><td>Ghi tên simulator vào mục Verification Commands của <code>AGENTS.md</code></td></tr>
+      <tr><td>"ios-001 xong chưa?"</td><td>State</td><td>Agent trước chưa cập nhật <code>claude-progress.md</code>; thêm bước End of Session rõ hơn</td></tr>
+      <tr><td>"Dùng Xcode bản nào?"</td><td>Environment</td><td>Ghi phiên bản Xcode (<code>xcodebuild -version</code>) vào <code>AGENTS.md</code></td></tr>
+    </table></div>
+  </details>
+
+  <h2>📚 Nguồn</h2>
+  <ul>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/docs/en/resources/templates">Resources: templates</a>: <code>AGENTS.md</code>, <code>init.sh</code>, <code>feature_list.json</code>, <code>claude-progress.md</code>, <code>session-handoff.md</code>, <code>clean-state-checklist.md</code> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/blob/main/docs/en/resources/reference/method-map.md">Reference: Method Map</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/skills/harness-creator">skills/harness-creator</a>: đọc source <code>create-harness.mjs</code>, <code>validate-harness.mjs</code>, <code>lib/harness-utils.mjs</code> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/blob/main/tools/audit-harness.sh">tools/audit-harness.sh</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://code.claude.com/docs/en/memory">Claude Code: How Claude remembers your project</a>: <code>@AGENTS.md</code> trong <code>CLAUDE.md</code> (kiểm tra 2026-11-15)</li>
+    <li><code>man xcodebuild</code>, <code>xcodebuild -help</code> (Xcode 26.3), <code>xcrun simctl help list</code> trên máy bạn (kiểm tra 2026-11-15)</li>
+  </ul>
+</main>
+
+<footer class="page-foot">
+  <nav class="lesson-nav">
+    <a href="11-harness-claude-code-codex.html">← Bài trước</a>
+    <span class="lesson-actions">
+      <button class="btn copy-results" type="button">📋 Copy kết quả bài này</button>
+      <button class="complete-btn" type="button">Đánh dấu hoàn thành bài</button>
+    </span>
+    <a href="13-tong-ket.html">Bài tiếp →</a>
+  </nav>
+</footer>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script src="../assets/js/course.js"></script>
+</body>
+</html>

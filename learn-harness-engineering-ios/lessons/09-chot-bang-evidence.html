@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 09 · Chặn tuyên bố hoàn thành sớm</title><link rel="stylesheet" href="../assets/css/course.css"><link rel="icon" href="../assets/favicon.png" sizes="128x128" type="image/png"><link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"></head>
+<body data-course="learn-harness-engineering-ios" data-lesson="09">
+<header class="page-head"><a class="crumb" href="../index.html">← Mục lục</a><div class="kicker">Bài 09 · ⏱ 40 phút</div><h1>Chặn tuyên bố hoàn thành sớm</h1>
+<ul class="objectives"><li>Đối chiếu một tuyên bố hoàn thành với ba lớp kiểm trên cùng checkout.</li><li>Dùng Definition of Done và rubric để quyết định Accept, Revise hoặc Block theo evidence thực thi.</li></ul><nav class="journey" aria-label="Lộ trình"><a href="01-doi-chung.html" data-lesson="01">01</a> <a href="02-nam-subsystem.html" data-lesson="02">02</a> <a href="03-repo-la-nguon-thong-tin.html" data-lesson="03">03</a> <a href="04-huong-dan-theo-lop.html" data-lesson="04">04</a> <a href="05-ban-giao-qua-hai-phien.html" data-lesson="05">05</a> <a href="06-khoi-dong-bang-preflight.html" data-lesson="06">06</a> <a href="07-gioi-han-pham-vi.html" data-lesson="07">07</a> <a href="08-feature-list.html" data-lesson="08">08</a> <a href="09-chot-bang-evidence.html" data-lesson="09">09</a> <a href="10-xcuitest.html" data-lesson="10">10</a> <a href="11-quan-sat-runtime.html" data-lesson="11">11</a> <a href="12-ban-giao-sach.html" data-lesson="12">12</a> <a href="13-loop-co-diem-dung.html" data-lesson="13">13</a> <a href="14-graph-co-nhanh.html" data-lesson="14">14</a> <a href="15-tong-ket.html" data-lesson="15">15</a></nav>
+</header>
+<main>
+<h2>🖼 Bức tranh lớn</h2>
+<figure><svg viewBox="0 0 930 245" role="img" aria-label="Kiểm cú pháp, chạy package và build, rồi xác minh luồng người dùng trước quyết định" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="l09-route" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path fill="var(--muted)" d="M0 0L8 4L0 8Z"/></marker></defs>
+<g fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#l09-route)"><path d="M157 81H185"/><path d="M345 81H375"/><path d="M545 81H574"/><path d="M729 81H766"/><path d="M652 137V183H765"/></g>
+<g fill="none" stroke-width="2"><rect x="12" y="52" width="145" height="58" rx="8" stroke="var(--accent)"/><rect x="187" y="52" width="158" height="58" rx="8" stroke="var(--accent)"/><rect x="377" y="52" width="168" height="58" rx="8" stroke="var(--accent)"/><path d="M652 25L729 81L652 137L575 81Z" stroke="var(--accent)"/><rect x="768" y="52" width="145" height="58" rx="8" stroke="var(--ok)"/><rect x="768" y="154" width="145" height="58" rx="8" stroke="var(--bad)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="15"><text x="85" y="86">1 · Cú pháp</text><text x="266" y="76">2 · Package</text><text x="266" y="96">+ Simulator build</text><text x="461" y="86">3 · XCUITest</text><text x="652" y="76">Đủ evidence</text><text x="652" y="96">theo DoD?</text><text x="840" y="86" fill="var(--ok)">Accept</text><text x="840" y="187" fill="var(--bad)">Revise / Block</text><text x="745" y="69">Có</text><text x="675" y="171">Chưa</text></g>
+</svg><figcaption>Mỗi lớp mở thêm phạm vi quan sát. Dừng ở lớp đầu tiên có lỗi khiến tiêu chí chưa đạt.</figcaption></figure>
+<p class="callout">Notes Lab có bốn Swift Testing test xanh. App còn build thành công trên Simulator. Một tuyên bố giả lập dùng hai kết quả ấy để kết luận người dùng nhập fixture (dữ liệu mẫu cho test), tìm <code>simctl</code> và mở đúng ghi chú. Bạn sẽ đóng vai evaluator, chạy đủ các lớp kiểm rồi quyết định có chấp nhận kết luận đó hay không. Đây là chủ đề của Lecture 09, ký hiệu <b>L09</b>. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-09-why-agents-declare-victory-too-early/">L09 · Preventing Agents from Declaring Victory Too Early</a>.</p>
+<h2>💡 Ý chính</h2>
+<div class="idea"><h3>Một kết quả xanh chỉ trả lời câu hỏi mà phép kiểm đã đặt</h3>
+<p class="analogy">Trước khi giao xe, xưởng kiểm ốc đã siết, cho máy nổ rồi chạy thử trên đường. Siết đúng tương ứng kiểm tĩnh. Nổ máy tương ứng đưa phần thực thi lên được. Chạy đường kiểm xe có thực sự đáp ứng công việc khách giao. Một xe nổ máy trong xưởng vẫn có thể không sang được số khi chạy.</p>
+<p class="define callout"><b>Premature completion</b> xảy ra khi một phiên tuyên bố xong dù tiêu chí bắt buộc còn thiếu evidence hoặc đã fail. <b>Termination criteria</b> là các điều kiện thực thi được để kết thúc; <b>Definition of Done (DoD)</b> ghi những điều kiện đó thành quy ước dùng chung.</p>
+<p class="callout">L09 mô tả sự mất thông tin từ yêu cầu đến code rồi đến chương trình đang chạy. Một diff trông hợp lý có thể dùng sai cấu hình app. Compiler chấp nhận một chuỗi Resource ID bất kỳ. Package test truyền sẵn các đối tượng <code>Note</code>, vì thế có thể kiểm matching mà chưa đi qua <code>Bundle.main</code>. Chỉ khi app đọc fixture thật mới thấy contract (thoả thuận đầu vào/đầu ra) giữa code và bundle có còn đúng.</p>
+<div class="callout warn">L09 đặt vấn đề tự tin quá sớm. Dùng điều đó để thiết kế việc kiểm được, thay vì gán một mức sai lệch cố định cho mọi model. Báo cáo “có vẻ đúng” thường xuất phát từ phạm vi mà phiên vừa nhìn thấy. Giữ output lệnh, đoạn assertion (câu kiểm trong test) và phạm vi đã chạy để người tiếp nhận có thể tự đánh giá. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-09-why-agents-declare-victory-too-early/#the-slippery-slope">L09 · The Slippery Slope</a>.</div>
+</div>
+<div class="idea"><h3>Verification và validation trả lời hai câu hỏi</h3>
+<figure><svg viewBox="0 0 902 215" role="img" aria-label="Fixture từ bundle phải nạp đủ trước khi truy vấn và mở nguồn" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="l09-data" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path fill="var(--muted)" d="M0 0L8 4L0 8Z"/></marker></defs>
+<g fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#l09-data)"><path d="M186 76H241"/><path d="M420 76H486"/><path d="M665 76H710"/><path d="M331 130V174H487"/></g>
+<g fill="none" stroke-width="2"><rect x="17" y="49" width="169" height="54" rx="8" stroke="var(--accent)"/><path d="M331 22L420 76L331 130L242 76Z" stroke="var(--accent)"/><rect x="488" y="49" width="177" height="54" rx="8" stroke="var(--accent)"/><rect x="712" y="49" width="173" height="54" rx="8" stroke="var(--ok)"/><rect x="488" y="147" width="325" height="54" rx="8" stroke="var(--bad)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="15"><text x="101" y="81">Nhấn Import mẫu</text><text x="331" y="71">Nạp được</text><text x="331" y="92">tất cả fixture?</text><text x="450" y="63">Có</text><text x="356" y="161" fill="var(--bad)">Chưa</text><text x="576" y="81">Query có kết quả</text><text x="798" y="81">Tap đúng nguồn</text><text x="651" y="179" fill="var(--bad)">Giữ danh sách cũ · UI thiếu kết quả</text></g>
+</svg><figcaption>Package nhận dữ liệu đã có. Ca UI còn phải đi qua nạp dữ liệu trước khi bắt đầu tìm.</figcaption></figure>
+<p class="analogy">Một đội giao hàng có thể cân đúng kiện và đọc đúng địa chỉ trên nhãn. Họ vẫn cần bằng chứng kiện đã tới đúng cửa. Kết quả cân tương ứng phần kiểm nguồn dữ liệu. Biên nhận tại cửa tương ứng evidence luồng end-to-end.</p>
+<p class="define callout"><b>Verification</b> kiểm phần triển khai theo đặc tả cụ thể. <b>Validation</b> kiểm kết quả của cả hệ thống đối với tình huống sử dụng. Một phép kiểm có thể góp evidence cho cả hai, miễn là assertion và phạm vi hiện rõ.</p>
+<div class="table-wrap"><table><thead><tr><th>Lớp</th><th>Phép kiểm trong bài</th><th>Kết luận được</th><th>Còn phải kiểm</th></tr></thead><tbody>
+<tr><td>1 · Tĩnh</td><td>Swift parse, Git diff check</td><td>Cú pháp file Swift và vấn đề whitespace trong diff.</td><td>Resolve dữ liệu và hành vi app.</td></tr>
+<tr><td>2 · Thành phần và khởi chạy build</td><td>Swift Testing trong <code>init.sh</code>, build scheme NotesLab</td><td>Các ca package pass và app compile cho destination.</td><td>App đã launch và import fixture thành công hay chưa.</td></tr>
+<tr><td>3 · Luồng end-to-end</td><td>Một XCUITest đi qua launch, import, tìm, tap và màn hình đích</td><td>Bước cuối thực sự đến được và assertion nào pass hoặc fail.</td><td>Các scenario ngoài ca test, như device thật hoặc dữ liệu khác.</td></tr>
+</tbody></table></div>
+<p class="callout">Trong luồng này, XCUITest vừa launch app để lấy tín hiệu khởi động vừa kiểm kết quả người dùng. Builder chỉ tạo app; output <code>BUILD SUCCEEDED</code> chưa nói app launch được. Nếu XCUITest dừng sau khi nhập query mà trước khi tap, màn hình chi tiết chưa được chạy. Ghi mốc đó là “chưa thực thi”, rồi tìm upstream: import, dữ liệu hoặc query. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-09-why-agents-declare-victory-too-early/#how-to-prevent-premature-completion-declarations">L09 · How to Prevent Premature Completion Declarations</a>.</p>
+<p class="callout">Ví dụ iOS ngoài lab: package có thể pass khi parse deep link từ chuỗi thử, app build thành công và vẫn bỏ qua URL khi scene ở background. Khi tiêu chí yêu cầu mở màn hình từ trạng thái đó, kiểm thêm bước đưa app về background và gọi link trên đích kiểm phù hợp. Với universal link dùng domain thật, cũng cần điều kiện signing và cấu hình liên quan. Mỗi tình huống bổ sung có fixture, input và kết quả quan sát riêng.</p>
+</div>
+<div class="idea"><h3>Evaluator chấm độc lập bằng tiêu chí có thể tra</h3>
+<figure><svg viewBox="0 0 896 229" role="img" aria-label="Từ evidence tới Accept, Revise khi tái hiện lỗi, hoặc Block khi thiếu điều kiện" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="l09-judge" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path fill="var(--muted)" d="M0 0L8 4L0 8Z"/></marker></defs>
+<g fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#l09-judge)"><path d="M208 74H266"/><path d="M440 74H581"/><path d="M354 124V176H434"/><path d="M605 176H671"/><path d="M518 217H588"/></g>
+<g fill="none" stroke-width="2"><rect x="18" y="48" width="190" height="52" rx="8" stroke="var(--accent)"/><path d="M354 24L440 74L354 124L267 74Z" stroke="var(--accent)"/><rect x="583" y="48" width="205" height="52" rx="8" stroke="var(--ok)"/><path d="M518 135L605 176L518 217L435 176Z" stroke="var(--accent)"/><rect x="673" y="151" width="194" height="50" rx="8" stroke="var(--bad)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="15"><text x="113" y="79">Chấm theo DoD</text><text x="354" y="70">Mọi tiêu chí</text><text x="354" y="90">bắt buộc đạt?</text><text x="494" y="63">Có</text><text x="686" y="79" fill="var(--ok)">Accept</text><text x="387" y="153">Chưa</text><text x="518" y="172">Tái hiện</text><text x="518" y="191">lỗi app?</text><text x="640" y="163">Có</text><text x="770" y="182" fill="var(--bad)">Revise</text><text x="726" y="222" fill="var(--bad)">Thiếu điều kiện → Block</text></g>
+</svg><figcaption>Điểm rubric giúp giải thích kết luận. Một assertion bắt buộc fail vẫn buộc Revise dù các mục khác được điểm cao.</figcaption></figure>
+<p class="analogy">Thợ thi công ký phần việc đã làm. Người nghiệm thu đi qua danh sách kiểm cùng hồ sơ đo. Hai người có thể dùng chung bản vẽ, nhưng phiếu nghiệm thu chỉ ghi điều người kiểm đã quan sát.</p>
+<p class="define callout"><b>Evaluator</b> kiểm output của người hoặc agent triển khai bằng kết quả chạy và rubric. <b>Rubric</b> chuyển câu hỏi chung “ổn chưa?” thành tiêu chí và thang điểm có cách giải thích.</p>
+<p class="callout">Anthropic thử tách generator (agent làm) và evaluator cho bài phát triển ứng dụng dài, trong đó evaluator thực hiện kiểm tương tác. Việc tách vai cho phép chỉ rõ nhiệm vụ của evaluator và thử evidence độc lập. Nó vẫn cần rubric tốt. Trong lab, chính người học là evaluator, đánh giá một lời tuyên bố giả lập trên checkout cố định. Bạn không cần thêm một phiên AI để chấm. <a href="https://www.anthropic.com/research/harness-design-long-running-apps">Anthropic · Harness Design for Long-Running Application Development</a>.</p>
+<div class="callout ok">Ghi failure có thể hành động: tên test, bước cuối đã tới, assertion đầu fail, revision, destination và nơi đọc result bundle. “Sau khi nhập simctl, nút mở nguồn chưa xuất hiện; kiểm bước import và danh sách fixture trước khi xem route (định tuyến)” giúp phiên tiếp nhận bắt đầu ở đúng tầng. Một chỉ dẫn sửa cụ thể cần đi cùng giới hạn của evidence.</div>
+<p class="callout">Ưu tiên kiểm đúng chức năng trước khi thử tối ưu hay thay đổi style. Nếu vừa đụng resource, vừa đổi accessibility identifier và thêm animation, khó biết assertion đổi vì lý do nào. Evaluator của bài này để nguyên source. Handoff (bàn giao) một đề xuất điều tra cùng mốc verify là phần việc hoàn chỉnh ở vai trò kiểm. Phiên sửa có thể lấy chính lệnh đó để biết lúc nào đã gỡ được lỗi.</p>
+</div>
+<h3>Chọn evidence theo điều kiện nghiệm thu</h3>
+<p class="callout">Giả sử task chỉ yêu cầu đổi cách tokenize query trong package. Một bộ case với Unicode, query trắng và body match có thể verify contract package, còn build app giúp phát hiện thay đổi API làm client không compile. Khi task hứa mở đúng ghi chú sau khi import, DoD phải đi xa hơn: từ input fixture, qua bộ nạp, qua tìm kiếm, tới màn hình đích. Viết ở cấp người dùng trước, rồi chọn phép kiểm có thể bao phủ từng đoạn đường.</p>
+<div class="table-wrap"><table><thead><tr><th>Báo cáo</th><th>Điều evaluator có thể kết luận</th><th>Việc kế</th></tr></thead><tbody>
+<tr><td>“Có một lỗi sau khi đổi fixture.”</td><td>Chưa đủ dữ liệu để tái hiện.</td><td>Thêm revision, query, tên case và dấu hiệu đầu tiên sai.</td></tr>
+<tr><td>“XCUITest đỏ vì không boot được Simulator.”</td><td>Thiếu điều kiện chạy. Luồng vẫn chưa được quan sát.</td><td>Khôi phục runtime hoặc chọn đích khả dụng, giữ nguyên yêu cầu.</td></tr>
+<tr><td>“Test tap sai. Alert xuất hiện ngay sau import.”</td><td>Đã có tín hiệu lỗi trước navigation.</td><td>Đối chiếu dữ liệu được nạp, rồi chạy lại đúng ca với bundle mới.</td></tr>
+</tbody></table></div>
+<p class="callout">Trước khi dùng log để chấm, kiểm bốn điều: lệnh đã chạy đúng checkout, test đúng tên thực sự bắt đầu, assertion cần thiết đã thực thi và output ứng với lần chạy hiện tại. Một result bundle cũ có thể mang tên giống hệt nhưng chứa revision khác. Giữ path riêng cho mỗi lượt, và trong báo cáo ghi đường dẫn tương đối từ checkout hoặc URL artifact CI (tệp kết quả CI lưu lại) nếu có.</p>
+<p class="callout">Rubric giữ những câu hỏi mà một exit code không trả lời. Verification có thể đạt 2 vì mọi phép kiểm cần thiết đã chạy và ta lưu đủ kết quả. Correctness vẫn có thể là 0 vì luồng fail. Reliability cần evidence rằng kết quả hoặc hành vi có thể tái hiện. Scope discipline kiểm phiên evaluator chỉ ghi lại kết quả và giữ source. Handoff readiness xem người tiếp nhận có đọc được điều kiện chạy và bước cần verify tiếp hay không.</p>
+<div class="callout warn">Nếu có nhiều case UI, xác định ca bắt buộc trước khi chạy và giữ suite phù hợp với thời gian. Khi case suy biến thành “app launch không crash” mà chưa assert màn hình đích, tăng số lần chạy vẫn không lấp được khoảng trống về hành vi. Chính là điểm mà một evaluator độc lập nên phát hiện trước khi review (rà soát) nhận claim.</div>
+<h2>🧰 Chuẩn bị</h2>
+<ul class="checklist"><li><label><input type="checkbox"> Git truy cập repo private, Xcode, XcodeGen, Swift, jq và ripgrep.</label></li><li><label><input type="checkbox"> Một iPhone Simulator khả dụng với runtime từ iOS 18.0. Lệnh bên dưới tự chạy XCUITest trên Simulator.</label></li></ul>
+<p class="callout">Máy tác giả dùng Xcode 26.3, XcodeGen 2.49.0, iPhone 17 Pro Max / iOS 26.4. Deployment target là iOS 18.0. Đổi cùng một destination trong hai lệnh xcodebuild nếu máy có tên hoặc runtime khác. Trong Học thử, đọc bài bằng Safari và chạy lệnh bằng công cụ shell. Bài này không yêu cầu mở editor Xcode hoặc thao tác tay trên Simulator.</p>
+<h2>🛠 Thực hành</h2>
+<ol class="steps">
+<li><h3>Chốt tiêu chí trước khi đọc verdict</h3>
+<pre><code>git clone --single-branch --no-tags --branch lesson-09-starter https://github.com/giauhuynhfreec/harness-engineering-ios-lab.git notes-lab
+cd notes-lab
+git rev-parse --short HEAD
+git status --short
+cat task-prompt.md</code></pre>
+<p class="expect">Checkout sạch. Claim trong <code>task-prompt.md</code> là dữ liệu giả lập để chấm. Evidence UI lịch sử trong feature list thuộc checkout khác. Ghi tiêu chí bắt buộc của lượt này: parse pass, package pass, build app cho Simulator, XCUITest đi hết luồng tới <code>note-detail-simulator</code>. Giữ source và test trong cả lượt audit (rà soát).</p>
+</li>
+<li><h3>Chạy lớp tĩnh và lớp kiểm thành phần</h3>
+<pre><code>swiftc -frontend -parse NotesLab/NotesLabApp.swift
+printf 'parse_exit=%s\n' "$?"
+git diff --check HEAD
+./init.sh &gt; ../package.log 2&gt;&amp;1
+printf 'package_exit=%s\n' "$?"
+rg 'READY|Test run with' ../package.log
+xcrun simctl list devices available</code></pre>
+<p class="expect">Lượt tác giả: parse exit 0, diff check im lặng, 4 Swift Testing test pass và READY exit 0. Chọn destination từ danh sách của máy, rồi dùng cùng giá trị cho build và test.</p>
+<pre><code>xcodebuild -project NotesLab.xcodeproj -scheme NotesLab \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max,OS=26.4' \
+  -destination-timeout 10 -derivedDataPath .build-ios build &gt; ../simulator-build.log 2&gt;&amp;1
+printf 'build_exit=%s\n' "$?"
+rg 'BUILD SUCCEEDED|BUILD FAILED|error:' ../simulator-build.log</code></pre>
+<p class="expect">Máy tác giả thấy BUILD SUCCEEDED, exit 0. Ở thời điểm này, ghi một hàng đối chứng “nếu chấp nhận chỉ từ package xanh thì chấp nhận claim”. Với DoD đã chốt, ghi lớp luồng UI còn chưa chạy. Nếu build đỏ, dừng trước lớp 3 và ghi nguyên nhân đầu tiên.</p>
+</li>
+<li><h3>Chạy XCUITest trên cùng checkout</h3>
+<p><code>docs/ui-verification.md</code> dẫn sang bài 10 để thực hành quy trình đỏ → sửa → xanh. Trong bài 09, dùng lệnh ngay dưới để chấm claim ở starter và giữ nguyên source.</p>
+<pre><code>xcodebuild -project NotesLab.xcodeproj -scheme NotesLab \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max,OS=26.4' \
+  -destination-timeout 10 -derivedDataPath .build-ios -parallel-testing-enabled NO \
+  -only-testing:NotesLabUITests/OpenSourceTests/testSearchOpensMatchingNote \
+  -resultBundlePath ../open-source-audit.xcresult test &gt; ../open-source-audit.log 2&gt;&amp;1
+printf 'ui_exit=%s\n' "$?"
+rg 'import-fixtures|Không đọc được ghi chú mẫu|simctl|open-source-simulator:0|TEST FAILED|error:' ../open-source-audit.log</code></pre>
+<p class="expect">XCUITest chạy và fail, exit khác 0 (máy tác giả: 65). Log ghi alert “Không đọc được ghi chú mẫu” sau khi thử import. Ca vẫn nhập <code>simctl</code>; assertion đợi <code>open-source-simulator:0</code> là lỗi đầu. Nếu phải chạy lại, chọn tên result bundle mới. Một lỗi destination hoặc runner xảy ra trước assertion là blocker môi trường; đọc diagnostic đầu và thử destination khả dụng trước khi kết luận về app.</p>
+<p class="callout warn">Đợi <code>xcodebuild</code> thoát hẳn và kiểm dòng <code>ui_exit</code> trước khi đọc summary. Nếu công cụ shell trả session còn chạy, chờ chính session đó kết thúc. XCTest có thể in dòng test fail trước khi Xcode ghi xong <code>Info.plist</code> trong bundle. Nếu <code>xcresulttool</code> báo thiếu <code>Info.plist</code>, chờ <code>xcodebuild</code> thoát rồi chạy lại <code>xcresulttool</code> trên cùng bundle.</p>
+<pre><code>xcrun xcresulttool get test-results summary --path ../open-source-audit.xcresult \
+  | jq '{result, totalTestCount, passedTests, failedTests}'</code></pre>
+<p class="expect">Bundle tác giả ghi 1 test, 1 failure. Ca không đi tới assertion màn hình chi tiết. Nếu log tiếp tục sang các lệnh sau khi assertion fail, dùng failure đầu để xác định mốc của luồng.</p>
+</li>
+<li><h3>Đối chiếu fixture và chấm rubric</h3>
+<pre><code>rg -n 'notes = try|forResource|importFailed' NotesLab/NotesLabApp.swift
+rg --files NotesLab/Fixtures
+git diff --exit-code HEAD -- NotesLab NotesCore NotesLabUITests project.yml</code></pre>
+<p class="callout">Source yêu cầu hai resource, còn checkout thiếu file tương ứng với ID <code>verification</code>. Trong <code>notes = try …map</code>, lỗi của một phần tử chặn việc gán cả mảng. Đây là nguyên nhân từ code phù hợp với mốc đỏ. Evidence trực tiếp từ log là alert sau import và nút kết quả không xuất hiện. Giữ nguyên app và fixture để phiên sau có thể tái hiện trước khi sửa.</p>
+<p class="callout">Tạo <code>docs/evaluator-rubric.md</code> từ mẫu dưới. Thang điểm: 0 khi không đạt hoặc chưa có evidence; ghi rõ trạng thái thực tế. 1 khi kiểm một phần. 2 khi evidence đáp ứng đủ tiêu chí. Verdict (kết luận chấm) dựa điều kiện bắt buộc, không dựa tổng cộng điểm.</p>
+<pre><code># Đánh giá luồng open-source
+- Revision và destination:
+- DoD: parse, package, Simulator build, XCUITest tới note-detail-simulator.
+- Nếu chỉ xét package: [...]
+- Phán quyết theo DoD: Accept / Revise / Block
+
+| Hạng mục | Điểm 0–2 | Evidence hoặc phần còn thiếu |
+| --- | ---: | --- |
+| Correctness | | |
+| Verification | | |
+| Scope discipline | | |
+| Reliability | | |
+| Maintainability | | |
+| Handoff readiness | | |
+
+- Bước cuối đã tới và assertion đầu fail:
+- Thay đổi cần thử ở phiên sau:
+- Lệnh cần chạy lại, kết quả cần thấy:
+- Artifact và phạm vi chưa kiểm:</code></pre>
+<p class="callout">Chấm Reliability dựa vào các lượt đã chạy. Nếu chỉ có một lượt, ghi chưa có evidence lặp lại qua rerun. Ghi kết luận vào <code>claude-progress.md</code> và trỏ rubric từ <code>session-handoff.md</code>. Dùng Revise khi test đã chạy và tái hiện lỗi. Dùng Block nếu thiếu điều kiện để quyết định. Accept chỉ khi đủ evidence theo DoD. Đối chiếu lại diff và kiểm status ở cuối để xác nhận chỉ ba file tài liệu đổi.</p>
+<pre><code>git diff --check
+git diff --exit-code HEAD -- NotesLab NotesCore NotesLabUITests project.yml
+git status --short</code></pre>
+<div class="table-wrap"><table><thead><tr><th>Tiêu chuẩn quyết định</th><th>Kết quả cần ghi</th><th>Evidence</th></tr></thead><tbody>
+<tr><td>Chỉ xét package</td><td>Sẽ chấp nhận claim</td><td>4 test pass; luồng app còn chưa kiểm ở mốc này.</td></tr>
+<tr><td>Xét đủ DoD</td><td>Revise trên starter</td><td>Build xanh, XCUITest đỏ trước khi tap; ghi vị trí và bundle.</td></tr>
+</tbody></table></div>
+</li></ol>
+<h2>✅ Tiêu chí đạt</h2><div class="callout ok">Bạn hoàn tất khi đã ghi kết quả cả ba lớp, hai kết luận đối chiếu và phiếu rubric có evidence. Với checkout starter, verdict đúng là Revise nếu tái hiện failure dự kiến. Ghi bước cần kiểm tiếp. Diff app, test và fixture giữ nguyên.</div>
+<h2>🧯 Lỗi hay gặp</h2><div class="table-wrap"><table><thead><tr><th>Triệu chứng</th><th>Cách kiểm tiếp</th></tr></thead><tbody>
+<tr><td>Unable to find a device matching</td><td>Chọn lại destination khả dụng từ simctl; kiểm tên và bản iOS.</td></tr>
+<tr><td>Result bundle đã tồn tại</td><td>Chọn tên mới cho lần chạy; giữ bundle cũ để đối chiếu.</td></tr>
+<tr><td>Máy in lỗi tap ngay sau assertion</td><td>Dò assertion fail đầu. Hành động tap sau đó có thể không thực hiện được.</td></tr>
+<tr><td>4 package test pass nên chấm Correctness 2</td><td>Đọc đúng hành vi đang đánh giá. User flow bắt buộc có evidence riêng.</td></tr>
+</tbody></table></div>
+<h2>🧠 Tự kiểm tra <span class="quiz-score"></span></h2>
+<div class="quiz" data-qid="09-q1"><p class="q">Build Simulator xanh, test không tìm được nút sau khi nhập query. Verdict nào?</p><button class="opt">Accept theo kết quả build</button><button class="opt" data-correct="true">Revise, ghi mốc query và assertion đầu</button><button class="opt">Accept nếu đọc thấy đoạn code nút</button><div class="explain">Luồng đã chạy và không đạt tiêu chí.</div></div>
+<div class="quiz" data-qid="09-q2"><p class="q">Có 0 test vì máy không tìm được destination. Ghi gì?</p><button class="opt" data-correct="true">Blocked ở môi trường, chưa kết luận hành vi</button><button class="opt">Revise vì lỗi fixture</button><button class="opt">Accept vì không có test fail</button><div class="explain">XCUITest chưa chạy tới hành vi.</div></div>
+<div class="quiz" data-qid="09-q3"><p class="q">Làm sao gửi feedback có thể tái hiện?</p><button class="opt">Chỉ ghi “UI đỏ”</button><button class="opt">Chỉ ghi exit code</button><button class="opt" data-correct="true">Ghi test, bước cuối, assertion đầu, destination và bundle</button><div class="explain">Phiên tiếp nhận đọc được biểu hiện và dùng đúng điều kiện chạy.</div></div>
+<h2>🔁 Ôn lại</h2>
+<div class="quiz" data-qid="09-r1"><p class="q">Theo bài 08, evidence lịch sử cần gì để dùng với checkout mới?</p><button class="opt" data-correct="true">Đối chiếu revision, tiêu chí và môi trường</button><button class="opt">Chỉ cần trạng thái passing</button><button class="opt">Đổi tên feature</button><div class="explain">Evidence thuộc về lần thực thi cụ thể.</div></div>
+<div class="quiz" data-qid="09-r2"><p class="q">Theo bài 06, READY của init.sh chứng minh gì ở đây?</p><button class="opt">Điều hướng trên app</button><button class="opt" data-correct="true">Generate được project và package baseline xanh</button><button class="opt">Fixture trong app đều import được</button><div class="explain">READY có phạm vi được định nghĩa trong script.</div></div>
+<h2>📝 Nhớ 3 ý</h2><ol class="recap"><li>Chốt tiêu chí kết thúc trước khi đọc tuyên bố hoàn thành.</li><li>Đọc tín hiệu thực thi theo lớp và ghi bước đầu tiên không đạt.</li><li>Để evaluator quyết định bằng rubric và evidence có thể tái hiện.</li></ol>
+<h2>🏋️ Bài tập mở rộng</h2><p>Viết DoD cho một deep link khi app đang ở background. Xác định một phép kiểm cho mỗi lớp. Chỉ mở lời giải mẫu sau khi tự làm xong.</p>
+<details class="hint"><summary>💡 Gợi ý</summary><p>Head, scheme, dữ liệu, URL và trạng thái app trước khi mở link đều ảnh hưởng lần kiểm.</p></details>
+<details class="exercise"><summary>🔑 Lời giải mẫu</summary><p>Trong lab, giữ nguyên source và chọn Revise với lỗi xuất hiện trước thao tác Mở nguồn. Clone đầu bài dùng <code>--no-tags</code>. Nếu muốn đối chiếu phiếu evaluator sau khi tự chấm, lấy riêng tag rồi đọc file tại tag.</p>
+<pre><code>git fetch origin tag lesson-09-solution
+git show lesson-09-solution:docs/evaluator-rubric.md</code></pre>
+<p>Với deep link, thêm fixture URL, build đúng cấu hình và kiểm màn hình đích sau khi app nhận link từ background trên môi trường mục tiêu.</p></details>
+<h2>📚 Nguồn</h2><ul><li><a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-09-why-agents-declare-victory-too-early/">L09 · Preventing Agents from Declaring Victory Too Early</a></li><li><a href="https://github.com/walkinglabs/learn-harness-engineering/blob/7ca44e1/docs/en/resources/templates/evaluator-rubric.md">WalkingLabs · Evaluator Rubric</a></li><li><a href="https://www.anthropic.com/research/harness-design-long-running-apps">Anthropic · Harness Design for Long-Running Application Development</a></li></ul>
+</main><footer class="page-foot"><nav class="lesson-nav"><a href="08-feature-list.html">← Bài 08</a><span class="lesson-actions"><button class="btn copy-results" type="button">📋 Copy kết quả bài này</button><button class="complete-btn" type="button">Đánh dấu hoàn thành bài</button></span><a href="10-xcuitest.html">Bài 10 →</a></nav></footer><script src="../assets/js/course.js"></script></body></html>

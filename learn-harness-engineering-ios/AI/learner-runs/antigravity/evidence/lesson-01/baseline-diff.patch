@@ -1,0 +1,33 @@
+diff --git a/NotesCore/Package.swift b/NotesCore/Package.swift
+index d33abd2..84fba0c 100644
+--- a/NotesCore/Package.swift
++++ b/NotesCore/Package.swift
+@@ -6,6 +6,7 @@ let package = Package(
+     platforms: [.iOS(.v18), .macOS(.v15)],
+     products: [.library(name: "NotesCore", targets: ["NotesCore"])],
+     targets: [
+-        .target(name: "NotesCore")
++        .target(name: "NotesCore"),
++        .testTarget(name: "NotesCoreTests", dependencies: ["NotesCore"])
+     ]
+ )
+diff --git a/NotesCore/Sources/NotesCore/Note.swift b/NotesCore/Sources/NotesCore/Note.swift
+index 0c7eda9..77294f5 100644
+--- a/NotesCore/Sources/NotesCore/Note.swift
++++ b/NotesCore/Sources/NotesCore/Note.swift
+@@ -24,10 +24,14 @@ public enum NotesSearch {
+         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+         guard !term.isEmpty else { return [] }
+         return notes.flatMap { note in
+-            note.markdown.components(separatedBy: "\n\n").enumerated().compactMap { index, passage in
++            let titleMatch = note.title.localizedCaseInsensitiveContains(term)
++                ? [SearchMatch(noteID: note.id, paragraph: -1, passage: note.title)]
++                : []
++            let paragraphMatches = note.markdown.components(separatedBy: "\n\n").enumerated().compactMap { index, passage in
+                 guard passage.localizedCaseInsensitiveContains(term) else { return nil }
+                 return SearchMatch(noteID: note.id, paragraph: index, passage: passage)
+             }
++            return titleMatch + paragraphMatches
+         }
+     }
+ }

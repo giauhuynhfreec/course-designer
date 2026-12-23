@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 11 · Quan sát lỗi runtime bằng bằng chứng</title><link rel="stylesheet" href="../assets/css/course.css"><link rel="icon" href="../assets/favicon.png" sizes="128x128" type="image/png"><link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"></head>
+<body data-course="learn-harness-engineering-ios" data-lesson="11">
+<header class="page-head"><a class="crumb" href="../index.html">← Mục lục</a><div class="kicker">Bài 11 · ⏱ 45–60 phút</div><h1>Quan sát lỗi runtime bằng bằng chứng</h1>
+<ul class="objectives"><li>Đặt log ở ranh giới dữ liệu để tìm nơi ghi chú mất đoạn cuối.</li><li>Giữ cùng fixture (dữ liệu mẫu cho test) và XCUITest qua ba lượt, rồi ghi evidence, phạm vi và kiến trúc trong bản handoff (bàn giao).</li></ul><nav class="journey" aria-label="Lộ trình"><a href="01-doi-chung.html" data-lesson="01">01</a> <a href="02-nam-subsystem.html" data-lesson="02">02</a> <a href="03-repo-la-nguon-thong-tin.html" data-lesson="03">03</a> <a href="04-huong-dan-theo-lop.html" data-lesson="04">04</a> <a href="05-ban-giao-qua-hai-phien.html" data-lesson="05">05</a> <a href="06-khoi-dong-bang-preflight.html" data-lesson="06">06</a> <a href="07-gioi-han-pham-vi.html" data-lesson="07">07</a> <a href="08-feature-list.html" data-lesson="08">08</a> <a href="09-chot-bang-evidence.html" data-lesson="09">09</a> <a href="10-xcuitest.html" data-lesson="10">10</a> <a href="11-quan-sat-runtime.html" data-lesson="11">11</a> <a href="12-ban-giao-sach.html" data-lesson="12">12</a> <a href="13-loop-co-diem-dung.html" data-lesson="13">13</a> <a href="14-graph-co-nhanh.html" data-lesson="14">14</a> <a href="15-tong-ket.html" data-lesson="15">15</a></nav>
+</header>
+<main>
+<h2>🖼 Bức tranh lớn</h2>
+<figure><svg viewBox="0 0 930 217" role="img" aria-label="So số đoạn ở đầu vào với số đoạn được lưu trước khi kiểm tìm kiếm" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="l11-flow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path fill="var(--muted)" d="M0 0L8 4L0 8Z"/></marker></defs>
+<g fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#l11-flow)"><path d="M185 81H239"/><path d="M414 81H475"/><path d="M666 81H719"/><path d="M326 136V171H477"/></g>
+<g fill="none" stroke-width="2"><rect x="14" y="53" width="171" height="56" rx="8" stroke="var(--accent)"/><path d="M326 26L414 81L326 136L240 81Z" stroke="var(--accent)"/><rect x="477" y="53" width="189" height="56" rx="8" stroke="var(--accent)"/><rect x="721" y="53" width="181" height="56" rx="8" stroke="var(--ok)"/><rect x="478" y="143" width="276" height="56" rx="8" stroke="var(--bad)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="15"><text x="100" y="86">Đọc fixture dài</text><text x="326" y="76">Giữ đủ</text><text x="326" y="96">số đoạn?</text><text x="444" y="67">Có</text><text x="355" y="161" fill="var(--bad)">Chưa</text><text x="572" y="86">Submit query</text><text x="811" y="86">Kiểm kết quả UI</text><text x="615" y="176" fill="var(--bad)">Khoanh vùng tại import</text></g>
+</svg><figcaption>Đếm ở hai đầu của bước import để biết có cần điều tra search hay đã mất dữ liệu trước đó.</figcaption></figure>
+<p class="callout">Bài 09 có alert import rõ. Bài 11 dùng starter riêng: import trông bình thường, search vẫn tìm được các đoạn đầu, nhưng thiếu một kết quả ở đoạn cuối. Bạn chạy cùng một XCUITest trước khi thêm log, sau khi thêm log, rồi sau khi sửa. Lecture 11, ký hiệu <b>L11</b>, hướng dẫn thiết kế tín hiệu để phiên kế có thể kiểm lý do của một quyết định. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-11-why-observability-belongs-inside-the-harness/">L11 · Making the Agent’s Runtime Observable</a>.</p>
+<h2>💡 Ý chính</h2>
+<div class="idea"><h3>Mở được hai trạng thái mà một assertion đang gộp chung</h3>
+<p class="analogy">Ở bưu cục, người nhận báo thiếu kiện. Biên nhận cho biết kho đã nhận ba kiện, kho giao cho tài xế hai. Nếu chỉ nghe người nhận báo thiếu, ta có thể kiểm nhầm tuyến đường. Biên nhận ở ranh giới kho tương ứng với các dòng log đầu vào và đầu ra.</p>
+<p class="define callout"><b>Runtime observability</b> là khả năng suy ra hệ thống đã làm gì từ tín hiệu lúc chạy như log, event, metric và trace. Một test đỏ mô tả điều không đạt. Tín hiệu runtime giúp tìm bước đầu tiên mà dữ liệu rời xa kỳ vọng.</p>
+<p class="callout">Trong Notes Lab, cùng một nút không xuất hiện có thể do loader không đọc được resource, parser làm mất đoạn, search không match hoặc view loại hàng. Muốn phân biệt, so số đoạn đầu vào với số đoạn chuẩn bị trả về ở từng fixture, rồi ghi số kết quả khi người dùng submit. Nếu log đã cho thấy 3 đoạn vào và 2 đoạn trả về, còn search ra 0, hãy kiểm biên import trước. Nếu số đoạn vẫn đủ nhưng search ra 0, giả thiết cần đổi.</p>
+<div class="callout warn">Tín hiệu tốt trả lời được một câu hỏi điều tra. Không in query, tiêu đề hoặc markdown thật chỉ để tìm marker; log có thể tồn tại lâu hơn phiên. Lab dùng ID của hai fixture tổng hợp và số lượng. Trong app thật, chọn thuộc tính phù hợp với chính sách dữ liệu của nhóm. <a href="https://developer.apple.com/documentation/os/logger">Apple Developer Documentation · Logger</a>.</div>
+</div>
+<div class="idea"><h3>Tách tín hiệu hệ thống khỏi quyết định của phiên</h3>
+<figure><svg viewBox="0 0 919 223" role="img" aria-label="Kết quả runtime và hợp đồng của phiên cùng đi vào phán quyết" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="l11-join" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path fill="var(--muted)" d="M0 0L8 4L0 8Z"/></marker></defs>
+<g fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#l11-join)"><path d="M220 50H273V87H322"/><path d="M220 142H273V87H322"/><path d="M499 87H570"/><path d="M410 139V176H571"/></g>
+<g fill="none" stroke-width="2"><rect x="16" y="25" width="204" height="50" rx="8" stroke="var(--accent)"/><rect x="16" y="117" width="204" height="50" rx="8" stroke="var(--accent)"/><path d="M410 35L499 87L410 139L323 87Z" stroke="var(--accent)"/><rect x="572" y="60" width="315" height="54" rx="8" stroke="var(--ok)"/><rect x="572" y="150" width="315" height="54" rx="8" stroke="var(--bad)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="15"><text x="118" y="55">Log và test runtime</text><text x="118" y="148">Contract và rubric</text><text x="410" y="82">Đủ để</text><text x="410" y="103">quyết định?</text><text x="729" y="92">Ghi nguyên nhân, evidence và bước kế</text><text x="729" y="181">Bổ sung mốc hoặc thu hẹp giả thiết</text></g>
+</svg><figcaption>Log cho biết điều đã xảy ra. Contract và rubric (bảng tiêu chí chấm) cho biết điều gì cần kiểm tiếp hoặc đủ để chốt.</figcaption></figure>
+<p class="analogy">Bản in đồng hồ máy cho biết ca vừa rồi có quá nhiệt. Phiếu công việc cho biết phép đo nào thuộc phạm vi bảo dưỡng và lúc nào được bàn giao. Người vào ca cần cả hai để biết nên dừng máy hay tiếp tục.</p>
+<p class="define callout"><b>Process observability</b> là khả năng lần theo cách một phiên chọn phạm vi, chạy kiểm và ra quyết định. <b>Sprint contract</b> là thoả thuận ngắn về phạm vi, tiêu chí và phần loại trừ cho đợt làm. <b>Task trace</b> ghi lại những mốc và quyết định để phiên sau có thể theo dõi lại.</p>
+<div class="table-wrap"><table><thead><tr><th>Lớp quan sát</th><th>Nguồn</th><th>Ví dụ câu hỏi</th></tr></thead><tbody>
+<tr><td>Runtime</td><td>Log app, XCUITest, xcresult</td><td>Bước nào làm mất đoạn? Ca UI đã chạy tới đâu?</td></tr>
+<tr><td>Process</td><td>Contract, rubric, diff và handoff</td><td>Phiên có giữ fixture và test không? Vì sao kết luận này đủ?</td></tr>
+<tr><td>Liên kết</td><td>Revision, destination, tên lượt, mốc bắt đầu</td><td>Hai dòng log có thuộc đúng lần test vừa đo?</td></tr>
+</tbody></table></div>
+<p class="callout">L11 mô tả vì sao một evaluator (agent chấm) mơ hồ dẫn đến những vòng sửa đoán. Trong iOS, “dark mode chưa chuẩn” có thể chỉ màu ở focused state, một asset không có variant hoặc màu text cạnh label. Nếu contract chọn một màn hình và hai appearance, evaluator chụp đúng hai trạng thái và mô tả vùng sai. Generator (agent làm) có một phép kiểm để tái chạy. Lab hôm nay dùng mẫu tương tự với fixture dài, log có trường đếm và ca UI cố định. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-11-why-observability-belongs-inside-the-harness/#layered-observability">L11 · Layered Observability</a>.</p>
+<p class="callout">Các mốc độc lập có thể ghép theo mốc giờ và ID của lượt chạy cục bộ. Với nhiều request hoặc tác vụ chạy đồng thời, thời gian có thể trùng. Khi đó một trace ID hoặc correlation ID nối đúng chuỗi sự kiện. OpenTelemetry gọi mỗi thao tác có thời lượng trong trace là <i>span</i>. Bài này giữ một Simulator và một ca để quan sát log đơn giản, rồi dùng mốc bắt đầu tách từng lần chạy. <a href="https://opentelemetry.io/docs/concepts/signals/traces/">OpenTelemetry · Traces</a>.</p>
+</div>
+<div class="idea"><h3>Đặt phép kiểm ở biên sửa đổi</h3>
+<figure><svg viewBox="0 0 917 234" role="img" aria-label="App đọc bundle, NotesCore parse rồi app đưa kết quả vào luồng tìm kiếm" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="l11-module" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path fill="var(--muted)" d="M0 0L8 4L0 8Z"/></marker></defs>
+<g fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#l11-module)"><path d="M202 91H258"/><path d="M440 91H495"/><path d="M662 91H716"/><path d="M580 146V182H716"/></g>
+<g fill="none" stroke-width="2"><rect x="16" y="61" width="186" height="60" rx="8" stroke="var(--accent)"/><rect x="260" y="61" width="180" height="60" rx="8" stroke="var(--accent)"/><path d="M580 36L662 91L580 146L495 91Z" stroke="var(--accent)"/><rect x="718" y="61" width="183" height="60" rx="8" stroke="var(--ok)"/><rect x="718" y="157" width="183" height="49" rx="8" stroke="var(--bad)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="15"><text x="109" y="87">NotesLab</text><text x="109" y="108">Đọc từ bundle</text><text x="350" y="87">NotesCore</text><text x="350" y="108">Parse text thành Note</text><text x="580" y="87">Giữ đủ</text><text x="580" y="107">body?</text><text x="809" y="96">Test search và UI</text><text x="809" y="187">Kiểm logic parse</text></g>
+</svg><figcaption>Package nhận nội dung đã đọc, nên test parser không cần Simulator. XCUITest giữ evidence ở đường app.</figcaption></figure>
+<p class="define callout"><b>Ranh giới module</b> cho biết lớp nào sở hữu một quyết định. Ở đây, <code>NotesLab</code> đọc <code>Bundle</code>, log và hiển thị. <code>NotesCore</code> chuyển text thành <code>Note</code> rồi áp dụng matching. Giữ API từ dữ liệu vào dữ liệu ra để test lần tái hiện tự chạy bằng SwiftPM.</p>
+<p class="callout">Bước thêm log giữ nguyên phép cắt và ca UI. Bước sửa chỉ mở đúng đường parse đã thấy sai. Sau đó test package khóa kết quả với nhiều đoạn, architecture check kiểm import framework UI trong package, còn XCUITest đi qua bundle và view. Ba kiểm này không trùng nhau. Một lệnh ripgrep cho audit (rà soát định kỳ) đơn giản theo quy ước file của lab; với repo lớn có thể kiểm dependency graph và lint được áp trong CI.</p>
+<p class="callout">Khi refactor, lưu cả evidence trước và sau. Với fixture cố định, số đoạn đầu vào không được giảm khi sửa. XCUITest phải giữ expected element của đoạn cuối. Nếu log đã báo lưu đủ đoạn nhưng UI vẫn đỏ, dừng ở câu hỏi mới về search hoặc wiring. Không sửa tiếp các lớp khác để ép ca xanh.</p>
+</div>
+<h3>Giữ log có thể so sánh qua phiên</h3>
+<p class="callout">Tên event cần đủ ổn định để grep trong nhiều lần chạy. Một dòng “đã tới đây” mất giá trị khi nơi gọi chuyển từ view cũ sang view mới. Dùng tên theo bước thật như <code>import_parse</code>, giữ thứ tự các trường và ghi số lượng theo cùng quy ước. Ở đây “đoạn” là phần văn bản phân tách bởi hai ký tự xuống dòng. Với input khác quy ước, cần thống nhất cách đếm trước khi dùng các số để so.</p>
+<div class="table-wrap"><table><thead><tr><th>Quan sát</th><th>Cách xử lý</th></tr></thead><tbody>
+<tr><td>Log đầu ra ít hơn đầu vào, test UI đỏ</td><td>Kiểm parser, giới hạn và bước ghi trạng thái trước khi mở thêm việc ở search.</td></tr>
+<tr><td>Số đoạn giữ nguyên, kết quả search bằng 0</td><td>Đối chiếu fixture và kỳ vọng matching ở test package. Kiểm lúc submit đã dùng đúng trạng thái.</td></tr>
+<tr><td>Search ra 1, test không thấy hàng</td><td>Đọc wiring từ SearchMatch tới danh sách SwiftUI và accessibility identifier.</td></tr>
+<tr><td>Không có log và test không chạy</td><td>Ghi điều kiện môi trường thiếu. Chưa kết luận dữ liệu qua biên nào.</td></tr>
+</tbody></table></div>
+<p class="callout">Một snapshot log có phần hệ thống lẫn phần app. Dùng ràng buộc thời gian và category để giảm các sự kiện không liên quan, rồi giữ nguyên file gốc để phiên sau kiểm lại. Ghi giờ nguồn cùng múi giờ khi ghép log từ nhiều máy. Nếu không thấy dòng mình dự kiến, kiểm đã vào đúng nhánh và mức log có được lưu trước khi kết luận code không chạy.</p>
+<div class="callout ok">Feedback tốt cho phiên kế tiếp gồm bốn ý: biểu hiện, mốc lỗi, evidence và bước tiếp. Ví dụ “ca tìm đoạn cuối đỏ, import nhận ba phần nhưng trả hai, search trả 0 trên cùng fixture; kiểm phép giới hạn ở biên parse”. Khi sửa xong, bổ sung số đo mới và phạm vi đã kiểm. Cùng dữ liệu này giúp evaluator kiểm lại quyết định mà không phải đọc transcript.</div>
+<h2>🧰 Chuẩn bị</h2>
+<ul class="checklist"><li><label><input type="checkbox"> Có quyền clone repo private, Xcode, Swift, XcodeGen và ripgrep.</label></li><li><label><input type="checkbox"> Một iPhone Simulator từ iOS 18.0 có thể boot. Có editor hoặc công cụ sửa file.</label></li></ul>
+<p class="callout">Máy tác giả dùng Xcode 26.3, XcodeGen 2.49.0 và iPhone 17 Pro Max / iOS 26.4. Deployment target là iOS 18.0. Các lượt bên dưới chạy XCUITest qua CLI. Bạn có thể chỉnh file bằng editor hoặc công cụ sửa file; không cần thao tác tay trong Xcode hay Simulator.</p>
+<h2>🛠 Thực hành</h2>
+<ol class="steps">
+<li><h3>Chốt contract và tái hiện trên starter</h3>
+<pre><code>git clone --single-branch --no-tags --branch lesson-11-starter https://github.com/giauhuynhfreec/harness-engineering-ios-lab.git notes-lab
+cd notes-lab
+git status --short
+git rev-parse --short HEAD
+./init.sh
+xcrun simctl list devices available</code></pre>
+<p class="expect">Checkout sạch, READY và 4 package test pass. Sao chép UUID của một iPhone có runtime phù hợp. Khai báo và boot bằng <code>xcrun simctl bootstatus</code>. UUID bên dưới là ví dụ trên máy tác giả. Dùng cùng UUID trong cả ba lượt.</p>
+<pre><code>SIM_ID='F945DC36-159E-457A-8E93-DC0D4C826563'
+xcrun simctl bootstatus "$SIM_ID" -b</code></pre>
+<p>Ghi bốn mục trong <code>docs/sprint-contract.md</code> theo khung bên dưới, gồm phạm vi, điều kiện đạt, phần loại trừ và evidence cần lưu. Giữ fixture, ca UI và môi trường giống nhau qua ba lượt. Chỉ thêm một test package sau khi có evidence.</p>
+<pre><code># Sprint contract · Đoạn cuối bị mất
+- Phạm vi: log biên import và search; parsing từ text sang Note trong NotesCore.
+- Đạt khi: thấy mốc mất dữ liệu trước sửa; sau sửa tailmarker xuất hiện,
+  package pass và ca UI ban đầu pass.
+- Loại trừ: giữ fixture, test UI, route và project configuration.
+- Evidence: mốc bắt đầu, UUID, log runtime, test log, xcresult và diff.</code></pre>
+<p class="callout">Dùng nguyên khối dưới cho cả ba lượt. Trước mỗi lượt, điền lại UUID thật và đổi <code>stage</code> thành <code>before</code>, <code>observed</code> hoặc <code>fixed</code>. Nếu chạy lại, chọn tên chưa dùng. Chờ lệnh xcodebuild kết thúc, kể cả khi công cụ shell trả phiên còn chạy. Log, bundle và mốc giờ nằm ngoài checkout. Giữ nguyên định dạng ngày giờ trong lệnh để <code>log show --start</code> đọc trực tiếp; ghi múi giờ riêng trong report.</p>
+<pre><code>SIM_ID='F945DC36-159E-457A-8E93-DC0D4C826563'
+stage=before
+date '+%Y-%m-%d %H:%M:%S' &gt; "../$stage-start.txt"
+ui_exit=0
+xcodebuild -project NotesLab.xcodeproj -scheme NotesLab \
+  -destination "platform=iOS Simulator,id=$SIM_ID" \
+  -derivedDataPath .build-ios -parallel-testing-enabled NO \
+  -only-testing:NotesLabUITests/ImportTailTests/testSearchFindsImportedTail \
+  -resultBundlePath "../$stage.xcresult" test &gt; "../$stage-test.log" 2&gt;&amp;1 || ui_exit=$?
+printf 'ui_exit=%s\n' "$ui_exit"
+rg 'Đoạn cuối|TEST SUCCEEDED|TEST FAILED' "../$stage-test.log"
+xcrun simctl spawn "$SIM_ID" log show --start "$(cat "../$stage-start.txt")" \
+  --style compact --predicate 'subsystem == "com.harnesslab.notes" AND category == "NotePipeline"' \
+  &gt; "../$stage-runtime.log"
+rg 'event=' "../$stage-runtime.log" || true</code></pre>
+<p class="expect">Lượt <code>before</code> fail ở assertion (câu kiểm trong test) “Đoạn cuối đã import phải có kết quả tìm”, máy tác giả exit 65. Chưa có dòng <code>event=</code> do starter chưa gắn log. Ghi những nguyên nhân còn có thể xảy ra. Nếu lỗi đến từ build hoặc runner, xem diagnostic đầu trong test log trước khi coi đó là lỗi hành vi.</p>
+</li>
+<li><h3>Thêm mốc đo, giữ nguyên hành vi để khoanh vùng</h3>
+<p class="callout">Mở <code>NotesLab/NotesLabApp.swift</code> bằng editor hoặc công cụ sửa file. Thêm <code>import OSLog</code> vào đầu file. Ngay bên trong <code>NotesView</code>, khai báo Logger có subsystem và category khớp predicate của lệnh thu log.</p>
+<pre><code>private static let pipelineLog = Logger(subsystem: "com.harnesslab.notes", category: "NotePipeline")</code></pre>
+<p class="callout">Trong <code>importFixtures</code>, giữ dòng <code>let parts</code>. Thay dòng <code>return Note(…)</code> hiện có bằng ba dòng dưới. Giữ nguyên <code>prefix(2)</code> để lượt này đo đúng hành vi cũ.</p>
+<pre><code>let stored = parts.dropFirst().prefix(2)
+Self.pipelineLog.notice("event=import_parse fixture=\(id, privacy: .public) inputParagraphs=\(parts.count - 1, privacy: .public) outputParagraphs=\(stored.count, privacy: .public)")
+return Note(id: id, title: parts[0], markdown: stored.joined(separator: "\n\n"))</code></pre>
+<p class="callout">Ngay sau modifier <code>.accessibilityIdentifier("search-query")</code> của <code>TextField</code>, thêm <code>.onSubmit</code> để lấy số kết quả đúng lúc test gửi Return. Giữ nguyên <code>ForEach</code> và logic cập nhật giao diện.</p>
+<pre><code>.onSubmit {
+    let count = NotesSearch.matches(query, in: notes).count
+    Self.pipelineLog.notice("event=search_submit resultCount=\(count, privacy: .public)")
+}</code></pre>
+<p class="expect">Lặp lại khối lệnh với <code>stage=observed</code>. Cùng ca UI vẫn đỏ. Đối chiếu <code>import_parse</code> của fixture <code>simulator</code> và <code>search_submit</code>. Số đoạn của fixture <code>testing</code> là một dòng khác. Mốc <code>import_parse</code> chạy trước khi gán toàn bộ mảng <code>notes</code>. Nó cho biết output của từng lần parse; lượt tìm sau đó và ca UI cho biết app có sử dụng được dữ liệu đã nạp. Ghi mốc dữ liệu đổi từ 3 xuống 2 trước khi search trả 0.</p>
+</li>
+<li><h3>Đưa parse vào NotesCore và giữ toàn bộ body</h3>
+<p class="callout">Tạo <code>NotesCore/Sources/NotesCore/NoteFixture.swift</code>. Hàm nhận text đã đọc sẵn và trả <code>Note</code>. Đưa phép tách và ghép đoạn vào đây. App giữ phần lấy tài nguyên và log. Dùng khung sau, điền hai biểu thức. Giữ separator hai ký tự xuống dòng như starter.</p>
+<pre><code>import Foundation
+
+public enum NoteFixture {
+    public static func parse(id: String, text: String) -&gt; Note {
+        let parts = text.components(separatedBy: "\n\n")
+        return Note(
+            id: id,
+            title: /* phần đầu của parts */,
+            markdown: /* nối mọi phần sau title, không giới hạn số đoạn */
+        )
+    }
+}</code></pre>
+<p class="callout">Trong <code>importFixtures</code>, sau dòng đọc <code>text</code>, thay các dòng từ <code>let parts</code> đến <code>return Note</code> bằng đoạn dưới. Phép đếm ở app chỉ để quan sát, còn quyết định nội dung nào được giữ thuộc parser. Biến <code>storedCount</code> đo số phần trong body của Note vừa parse.</p>
+<pre><code>let note = NoteFixture.parse(id: id, text: text)
+let inputCount = text.components(separatedBy: "\n\n").count - 1
+let storedCount = note.markdown.isEmpty ? 0 : note.markdown.components(separatedBy: "\n\n").count
+Self.pipelineLog.notice("event=import_parse fixture=\(id, privacy: .public) inputParagraphs=\(inputCount, privacy: .public) outputParagraphs=\(storedCount, privacy: .public)")
+return note</code></pre>
+<p class="callout">Thêm một test ở cuối <code>NotesCore/Tests/NotesCoreTests/NotesSearchTests.swift</code>. Test tái hiện biên mất đoạn mà không cần chạy app.</p>
+<pre><code>@Test func fixtureParserPreservesTailParagraph() {
+    let note = NoteFixture.parse(
+        id: "simulator",
+        text: "Simulator\n\nFirst\n\nSecond\n\ntailmarker"
+    )
+    #expect(note.title == "Simulator")
+    #expect(note.markdown == "First\n\nSecond\n\ntailmarker")
+    let matches = NotesSearch.matches("tailmarker", in: [note])
+    #expect(matches.map(\.noteID) == ["simulator"])
+    #expect(matches.map(\.paragraph) == [2])
+}</code></pre>
+</li>
+<li><h3>Kiểm hành vi, biên module và bản handoff</h3>
+<pre><code>swift test --package-path NotesCore &gt; ../package-final.log 2&gt;&amp;1
+printf 'package_exit=%s\n' "$?"
+rg 'fixtureParserPreservesTailParagraph|Test run with' ../package-final.log
+rg_exit=0
+rg -n '^import (SwiftUI|UIKit|OSLog)' NotesCore/Sources || rg_exit=$?
+printf 'rg_exit=%s\n' "$rg_exit"</code></pre>
+<p class="expect">Máy tác giả thấy 5 package test pass. Với lệnh audit import, <code>rg_exit=1</code> nghĩa là không tìm thấy import các module đã nêu. Giữ cách lưu exit code như trên để vẫn in được kết quả khi không có match. Exit 0 nghĩa là có import khớp, exit 2 báo lỗi lệnh hoặc đường dẫn. Kiểm thêm trong diff rằng app đọc resource, còn <code>NotesCore</code> chỉ nhận dữ liệu text. Thêm một dòng trong <code>ARCHITECTURE.md</code> trỏ tới <code>NoteFixture.swift</code> và mô tả ranh giới mới.</p>
+<p class="callout">Chạy khối XCUITest một lần cuối với <code>stage=fixed</code> và cùng UUID. Kết quả mong đợi: <code>inputParagraphs=3 outputParagraphs=3</code> với fixture <code>simulator</code>, <code>resultCount=1</code> khi submit và <code>TEST SUCCEEDED</code>. Giữ log của cả lượt đỏ và lượt xanh để phân biệt độ quan sát với bản sửa.</p>
+<pre><code>git diff --check
+git diff --exit-code HEAD -- NotesLab/Fixtures NotesLabUITests project.yml
+git status --short</code></pre>
+<div class="table-wrap"><table><thead><tr><th>Lượt</th><th>XCUITest</th><th>Số đoạn vào → ra</th><th>Số kết quả</th></tr></thead><tbody>
+<tr><td>before</td><td>Đỏ</td><td>Chưa quan sát</td><td>Chưa quan sát</td></tr>
+<tr><td>observed</td><td>Đỏ ở cùng assertion</td><td>3 → 2</td><td>0</td></tr>
+<tr><td>fixed</td><td>Xanh</td><td>3 → 3</td><td>1</td></tr>
+</tbody></table></div>
+<p class="callout">Ghi số thực đo vào <code>claude-progress.md</code>, kèm revision, UUID và các tên log. Dùng ba tiêu chí chấm trước khi handoff: hành vi đã chạy xanh, ranh giới app/package đã kiểm, log không chứa nội dung ghi chú hoặc query. Khi đủ evidence, cập nhật mục <code>long-fixture-tail</code> trong <code>feature_list.json</code> kèm kết quả thực tế. Trỏ contract và progress từ <code>session-handoff.md</code>.</p>
+</li></ol>
+<h2>✅ Tiêu chí đạt</h2><div class="callout ok">Có ba lượt cùng test và cùng fixture, hai lượt đầu đỏ đúng assertion, lượt cuối xanh. Evidence định vị mất dữ liệu trước search và xác nhận hai biên đã đúng sau sửa. Test package pass. Diff fixture, test UI và project rỗng; contract và handoff ghi phạm vi.</div>
+<h2>🧯 Lỗi hay gặp</h2><div class="table-wrap"><table><thead><tr><th>Triệu chứng</th><th>Cách kiểm tiếp</th></tr></thead><tbody>
+<tr><td>Ca đỏ vì Simulator hoặc compile</td><td>Kiểm UUID hoặc diagnostic compiler. Chỉ so ba lượt khi đã đến đúng assertion.</td></tr>
+<tr><td>Đã thêm log nhưng chỉ thấy header</td><td>Kiểm subsystem, category, cùng device và timestamp vừa ghi. Chờ tiến trình xcodebuild kết thúc.</td></tr>
+<tr><td>Có import log nhưng thiếu search_submit</td><td>Kiểm ca đã gửi Return và modifier gắn đúng TextField.</td></tr>
+<tr><td>Log đếm 3 → 3 nhưng XCUITest vẫn đỏ</td><td>Đọc số kết quả và bước đầu fail. Khoanh vùng search hoặc view tiếp theo evidence.</td></tr>
+</tbody></table></div>
+<h2>🧠 Tự kiểm tra <span class="quiz-score"></span></h2>
+<div class="quiz" data-qid="11-q1"><p class="q">Assertion query đỏ. Log cho thấy 3 đoạn vào import, 2 đoạn trả về. Kiểm ở đâu trước?</p><button class="opt">Đổi accessibility identifier của nút</button><button class="opt" data-correct="true">Kiểm phép biến đổi trong import</button><button class="opt">Thay toàn bộ search</button><div class="explain">Evidence cho thấy một đoạn đã mất trước khi truy vấn.</div></div>
+<div class="quiz" data-qid="11-q2"><p class="q">Bản thu log cần mang thêm thông tin nào để phiên sau dùng được?</p><button class="opt" data-correct="true">Revision, destination, mốc bắt đầu và tên lượt</button><button class="opt">Toàn bộ nội dung ghi chú</button><button class="opt">Chỉ tên category</button><div class="explain">Ghép đúng output với test và source đã chạy.</div></div>
+<div class="quiz" data-qid="11-q3"><p class="q">Bước nào cho biết phiên sửa giữ đúng phạm vi?</p><button class="opt">XCUITest xanh là đủ</button><button class="opt">Chỉ đếm số log</button><button class="opt" data-correct="true">Đối chiếu diff và architecture check với contract</button><div class="explain">Phép kiểm hành vi và đường phụ thuộc trả lời hai câu khác nhau.</div></div>
+<h2>🔁 Ôn lại</h2>
+<div class="quiz" data-qid="11-r1"><p class="q">Bài 10 giữ gì để so lần đỏ và xanh?</p><button class="opt" data-correct="true">Cùng test, query và fixture</button><button class="opt">Cùng tên bundle</button><button class="opt">Chỉ cùng tên project</button><div class="explain">Giữ điều kiện quan sát để quy kết thay đổi.</div></div>
+<div class="quiz" data-qid="11-r2"><p class="q">Bài 08 yêu cầu gì khi đặt passing?</p><button class="opt">Có lời hứa chạy test</button><button class="opt" data-correct="true">Verification pass và evidence có phạm vi</button><button class="opt">Repo có file JSON</button><div class="explain">Trạng thái cần gắn kết quả thực thi với feature.</div></div>
+<h2>📝 Nhớ 3 ý</h2><ol class="recap"><li>Đo tại ranh giới dữ liệu để tìm bước sai đầu tiên.</li><li>Tách lượt thêm log khỏi lượt sửa hành vi để giữ đối chứng.</li><li>Ghép evidence runtime với contract, kiểm kiến trúc và bản handoff.</li></ol>
+<h2>🏋️ Bài tập mở rộng</h2><p>Chọn một luồng iOS có dữ liệu đi qua ba lớp, rồi viết hai event và hai tiêu chí đánh giá. Chỉ mở lời giải sau khi tự hoàn tất lab.</p>
+<details class="hint"><summary>💡 Gợi ý</summary><p>Chọn hai mốc đủ phân biệt dữ liệu rơi trước hay sau một phép biến đổi.</p></details>
+<details class="exercise"><summary>🔑 Lời giải mẫu</summary><p>Tag <code>lesson-11-solution</code> lưu ranh giới parse, log theo mốc, unit test và contract. Với luồng ảnh, đo số ảnh đọc được và số ảnh được lưu, kèm mã kết quả ở ranh giới decoder. Giữ phép đo theo số lượng, không log ảnh người dùng.</p></details>
+<h2>📚 Nguồn</h2><ul><li><a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-11-why-observability-belongs-inside-the-harness/">L11 · Making the Agent’s Runtime Observable</a></li><li><a href="https://developer.apple.com/documentation/os/logger">Apple · Logger</a></li><li><a href="https://opentelemetry.io/docs/concepts/signals/traces/">OpenTelemetry · Traces</a></li></ul>
+</main><footer class="page-foot"><nav class="lesson-nav"><a href="10-xcuitest.html">← Bài 10</a><span class="lesson-actions"><button class="btn copy-results" type="button">📋 Copy kết quả bài này</button><button class="complete-btn" type="button">Đánh dấu hoàn thành bài</button></span><a href="12-ban-giao-sach.html">Bài 12 →</a></nav></footer><script src="../assets/js/course.js"></script></body></html>

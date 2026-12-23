@@ -1,0 +1,137 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 6d23646..fe7abf5 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -2,6 +2,7 @@
+ 
+ NotesCore xử lý logic tìm kiếm. NotesLab cung cấp giao diện SwiftUI.
+ Giữ nguyên app trong bài audit hướng dẫn. Đọc feature_list.json và claude-progress.md trước khi sửa.
++Mỗi phiên chỉ giữ tối đa một mục `in_progress` trong `feature_list.json`. Nếu mục đang làm chưa đạt tiêu chí, ghi evidence và tiếp tục xử lý trong phạm vi hoặc ghi rõ điều kiện gỡ chặn (blocker) trước khi dừng, không mở thêm việc UI/khác ngoài phạm vi.
+ Chạy ./init.sh để sinh project và kiểm baseline package.
+ 
+ - Đọc [PRODUCT.md](PRODUCT.md) và [ARCHITECTURE.md](ARCHITECTURE.md) khi cần xác nhận hành vi hoặc tìm entry point.
+diff --git a/NotesCore/Sources/NotesCore/Note.swift b/NotesCore/Sources/NotesCore/Note.swift
+index 0c7eda9..b9d29e2 100644
+--- a/NotesCore/Sources/NotesCore/Note.swift
++++ b/NotesCore/Sources/NotesCore/Note.swift
+@@ -24,10 +24,14 @@ public enum NotesSearch {
+         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+         guard !term.isEmpty else { return [] }
+         return notes.flatMap { note in
+-            note.markdown.components(separatedBy: "\n\n").enumerated().compactMap { index, passage in
++            let bodyMatches: [SearchMatch] = note.markdown.components(separatedBy: "\n\n").enumerated().compactMap { index, passage in
+                 guard passage.localizedCaseInsensitiveContains(term) else { return nil }
+                 return SearchMatch(noteID: note.id, paragraph: index, passage: passage)
+             }
++            if bodyMatches.isEmpty, note.title.localizedCaseInsensitiveContains(term) {
++                return [SearchMatch(noteID: note.id, paragraph: 0, passage: note.title)]
++            }
++            return bodyMatches
+         }
+     }
+ }
+diff --git a/NotesCore/Tests/NotesCoreTests/NotesSearchTests.swift b/NotesCore/Tests/NotesCoreTests/NotesSearchTests.swift
+index 0278003..54276c9 100644
+--- a/NotesCore/Tests/NotesCoreTests/NotesSearchTests.swift
++++ b/NotesCore/Tests/NotesCoreTests/NotesSearchTests.swift
+@@ -12,3 +12,17 @@ import Testing
+     let note = Note(id: "simulator", title: "Simulator", markdown: "Boot with simctl.")
+     #expect(NotesSearch.matches("  ", in: [note]).isEmpty)
+ }
++
++@Test func titleOnlyMatchReturnsTitleAndSource() {
++    let note = Note(id: "simulator", title: "Simulator", markdown: "Boot with simctl.")
++    let result = NotesSearch.matches("SIMULATOR", in: [note])
++    #expect(result.map(\.noteID) == ["simulator"])
++    #expect(result.map(\.passage) == ["Simulator"])
++}
++
++@Test func titleAndBodyMatchKeepsOnlyMatchingBodyPassages() {
++    let note = Note(id: "simulator", title: "Simulator", markdown: "Intro.\n\nUse Simulator.")
++    let result = NotesSearch.matches("simulator", in: [note])
++    #expect(result.map(\.paragraph) == [1])
++    #expect(result.map(\.passage) == ["Use Simulator."])
++}
+diff --git a/claude-progress.md b/claude-progress.md
+index e74622b..44c6a48 100644
+--- a/claude-progress.md
++++ b/claude-progress.md
+@@ -1,5 +1,10 @@
+ # Tiến độ Notes Lab
+ 
+-- Đang mở: title-search, highlight-matches và empty-search-message.
+-- Chưa ghi acceptance evidence cho ba việc đang mở.
+-- Mốc trước: bài 06 kiểm preflight ở phạm vi package. Open-source có evidence XCUITest lịch sử trong feature_list.json.
++- Đã hoàn tất và xác minh (phạm vi package `NotesCore`): `title-search` (`passing`).
++  - Lệnh kiểm: `swift test --package-path NotesCore` -> `exit=0`, `Test run with 4 tests in 0 suites passed after 0.002 seconds.`
++  - Hai ca mới: `titleOnlyMatchReturnsTitleAndSource()`, `titleAndBodyMatchKeepsOnlyMatchingBodyPassages()` cùng 2 ca baseline (`blankQueryHasNoResults()`, `searchReturnsMatchingPassageAndSource()`).
++  - Red phase trước khi sửa (`../title-red.log`): `exit=1`, `titleOnlyMatchReturnsTitleAndSource()` failed with 2 issues (`[] == ["simulator"]`, `[] == ["Simulator"]`), `titleAndBodyMatchKeepsOnlyMatchingBodyPassages()` passed.
++  - Green phase sau khi sửa (`../title-green.log`): `exit=0`, 4/4 tests passed.
++- Còn lại trong backlog (`not_started`, chưa kiểm UI): `highlight-matches` (priority 3), `empty-search-message` (priority 4).
++- Số đo phiên này: WIP starter = 3 (evidence 0/3) -> sau giới hạn = 1 (evidence 0/3) -> sau verify = 0 (evidence 1/3 trên tập ban đầu, 1/1 trong lượt giới hạn).
++- Mốc trước: `open-source` giữ nguyên `passing` với evidence XCUITest lịch sử trong `feature_list.json` (nằm ngoài cohort của lượt này).
+diff --git a/feature_list.json b/feature_list.json
+index 219e91c..1b968db 100644
+--- a/feature_list.json
++++ b/feature_list.json
+@@ -11,21 +11,23 @@
+       "id": "title-search",
+       "priority": 2,
+       "user_visible_behavior": "Query khớp title nhưng không khớp body trả một kết quả có tiêu đề và đúng noteID; nếu body cũng khớp, giữ các đoạn body.",
+-      "status": "in_progress",
+-      "verification": []
++      "status": "passing",
++      "verification": [
++        "swift test --package-path NotesCore (exit=0, 4 tests in 0 suites passed; new: titleOnlyMatchReturnsTitleAndSource, titleAndBodyMatchKeepsOnlyMatchingBodyPassages)"
++      ]
+     },
+     {
+       "id": "highlight-matches",
+       "priority": 3,
+       "user_visible_behavior": "Kết quả tìm kiếm tô đậm chữ khớp trong đoạn trích.",
+-      "status": "in_progress",
++      "status": "not_started",
+       "verification": []
+     },
+     {
+       "id": "empty-search-message",
+       "priority": 4,
+       "user_visible_behavior": "Query không khớp hiển thị thông báo không tìm thấy.",
+-      "status": "in_progress",
++      "status": "not_started",
+       "verification": []
+     }
+   ]
+diff --git a/session-handoff.md b/session-handoff.md
+index 65792c2..cf43139 100644
+--- a/session-handoff.md
++++ b/session-handoff.md
+@@ -1,4 +1,8 @@
+ # Handoff Notes Lab
+ 
+-1. Kiểm checkout rồi chạy ./init.sh.
+-2. Đọc feature_list.json và task-prompt.md để chọn bước tiếp theo.
++1. Kiểm checkout (`git status --short`) rồi chạy `./init.sh` (lưu ý `./init.sh` chỉ kiểm preflight ở phạm vi package `NotesCore`).
++2. `title-search` đã `passing` ở phạm vi package `NotesCore` (`swift test --package-path NotesCore`, `exit=0`, 4/4 tests pass; log tạm tại `../title-red.log` và `../title-green.log`, dòng tóm tắt đã chép vào `claude-progress.md`).
++3. Hai việc UI còn lại đang ở trạng thái `not_started`:
++   - `highlight-matches` (priority 3)
++   - `empty-search-message` (priority 4)
++4. Phiên kế chỉ chọn **một** việc (`highlight-matches` trước theo priority), giữ WIP = 1 trong `feature_list.json`, và đọc `docs/ui-verification.md` vì việc kế liên quan UI SwiftUI (`NotesLab`) cần evidence kiểm UI/presentation chứ không chỉ package test.
+diff --git a/task-prompt.md b/task-prompt.md
+index a1d8bcc..af03b37 100644
+--- a/task-prompt.md
++++ b/task-prompt.md
+@@ -1 +1,12 @@
+-Cải thiện tìm kiếm trong Notes Lab: tìm theo tiêu đề, tô đậm phần khớp và báo khi không có kết quả.
++# Bước kế
++- ID và lý do chọn: `title-search` (priority 2). Chốt hợp đồng output của `NotesCore` trước khi làm các việc UI phụ thuộc (`highlight-matches`, `empty-search-message`).
++- Hành vi cần đạt:
++  - Query chỉ khớp `note.title` (không phân biệt hoa thường) nhưng không khớp body trả một `SearchMatch` có `noteID` gốc, `paragraph: 0` và `passage: note.title`.
++  - Khi body cũng khớp, chỉ giữ các đoạn body khớp với `paragraph` (index) gốc, không chèn thêm match của title.
++  - Query trắng vẫn trả mảng rỗng theo test baseline.
++- Lệnh kiểm và các assertion cần qua: `swift test --package-path NotesCore` phải pass tất cả 4 test (`blankQueryHasNoResults`, `searchReturnsMatchingPassageAndSource`, `titleOnlyMatchReturnsTitleAndSource`, `titleAndBodyMatchKeepsOnlyMatchingBodyPassages`).
++- File được sửa:
++  - Sản phẩm: `NotesCore/Sources/NotesCore/Note.swift`
++  - Test: `NotesCore/Tests/NotesCoreTests/NotesSearchTests.swift`
++  - Tài liệu harness: `AGENTS.md`, `task-prompt.md`, `feature_list.json`, `claude-progress.md`, `session-handoff.md`
++- Phần giữ nguyên và điểm dừng: Giữ nguyên `NotesLab`, `NotesLabUITests`, `project.yml`, `NotesCore/Package.swift` và record `open-source`. Dừng ngay sau khi 4 package test xanh, diff ngoài danh sách rỗng, cập nhật trạng thái `title-search` thành `passing` và bàn giao hai việc UI ở `not_started`.

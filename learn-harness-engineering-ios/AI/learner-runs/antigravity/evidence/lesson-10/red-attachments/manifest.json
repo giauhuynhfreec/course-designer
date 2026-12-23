@@ -1,0 +1,125 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "F945DC36-159E-457A-8E93-DC0D4C826563",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "8A3B5C82-861D-4751-8C78-85FFADD6C965.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "App UI hierarchy for com.harnesslab_0_11DC250B-2981-4F00-9F7D-1BBBF8C85F8D.notes",
+        "timestamp" : 1796181415.055
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "F945DC36-159E-457A-8E93-DC0D4C826563",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "B0D0ABEA-4881-443C-ADB1-7B3E8B2B9CAE",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "UI Snapshot 2026-12-02 at 10.16.55 AM",
+        "timestamp" : 1796181415.055
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "F945DC36-159E-457A-8E93-DC0D4C826563",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "CAC2BB4D-335B-4915-AFCA-B0DA94CCC05C.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"note-detail-simulator\" StaticText`_0_BF6BA00E-94E0-4575-9B0E-9FF0A6B9DBDE.txt",
+        "timestamp" : 1796181414.994
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "F945DC36-159E-457A-8E93-DC0D4C826563",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "59BD8C2C-B8FD-421E-810F-9AF89E87AAE2.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"note-detail-simulator\" StaticText`_0_ABBCD007-A7B0-41CD-8FCC-3DA340617A4C.txt",
+        "timestamp" : 1796181413.988
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "F945DC36-159E-457A-8E93-DC0D4C826563",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "ACDE977F-B67E-43F8-9BBC-6EFB21427C80.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"note-detail-simulator\" StaticText`_0_C643B0D9-252D-473D-910B-FDBBF10245D9.txt",
+        "timestamp" : 1796181413.035
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "F945DC36-159E-457A-8E93-DC0D4C826563",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "0A1C5614-2A43-49DB-B6EE-149901C43602.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"note-detail-simulator\" StaticText`_0_AC7878DA-4A59-41AB-A0F8-B6016191DD7B.txt",
+        "timestamp" : 1796181412.084
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "F945DC36-159E-457A-8E93-DC0D4C826563",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "CAC4713F-7D71-44D2-8606-9DB6A80C8A7D.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"note-detail-simulator\" StaticText`_0_491D03DE-0A00-43E1-807D-ACA75B0D4F52.txt",
+        "timestamp" : 1796181411.011
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "F945DC36-159E-457A-8E93-DC0D4C826563",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "6A4A40FD-6E93-4E1F-9E6D-D93637C5A2CB",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Synthesized Event 2026-12-02 at 10.16.49 AM",
+        "timestamp" : 1796181409.078
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "F945DC36-159E-457A-8E93-DC0D4C826563",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "AD2B9D88-FC46-40E7-8016-1C117B7E86A5",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Synthesized Event 2026-12-02 at 10.16.47 AM",
+        "timestamp" : 1796181407.081
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "F945DC36-159E-457A-8E93-DC0D4C826563",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "32C11176-A63E-4A78-B478-059AF62EFB62",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Synthesized Event 2026-12-02 at 10.16.45 AM",
+        "timestamp" : 1796181405.936
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "F945DC36-159E-457A-8E93-DC0D4C826563",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "B4943ED4-0249-4363-B513-F80E1F18DA1B",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Synthesized Event 2026-12-02 at 10.16.42 AM",
+        "timestamp" : 1796181402.883
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "F945DC36-159E-457A-8E93-DC0D4C826563",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "6AE9E7CD-6BE3-4CB3-ADC9-CC73E3D833E1",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Synthesized Event 2026-12-02 at 10.16.42 AM",
+        "timestamp" : 1796181402.249
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "F945DC36-159E-457A-8E93-DC0D4C826563",
+        "deviceName" : "iPhone 17 Pro Max",
+        "exportedFileName" : "80884B28-51D1-4C2A-9834-B1E59F08A9BA.mp4",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Screen Recording 2026-12-02 at 10.16.38 AM.mp4",
+        "timestamp" : 1796181398.755
+      }
+    ],
+    "testIdentifier" : "OpenSourceTests/testSearchOpensMatchingNote()",
+    "testIdentifierURL" : "test://com.apple.xcode/NotesLab/NotesLabUITests/OpenSourceTests/testSearchOpensMatchingNote"
+  }
+]

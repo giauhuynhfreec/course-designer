@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 10 · Từ loop thành graph</title>
+<link rel="stylesheet" href="../assets/css/course.css">
+<link rel="icon" href="../assets/favicon.png" sizes="128x128" type="image/png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-course="learn-harness-engineering" data-lesson="10">
+<header class="page-head">
+  <a class="crumb" href="../index.html">← Mục lục</a>
+  <div class="kicker">Bài 10 · ⏱ 40' <span class="optional-tag">(+10' bài tập tuỳ chọn)</span></div>
+  <h1>Từ loop thành graph</h1>
+  <ul class="objectives">
+    <li>🎯 Sau bài này bạn có thể vẽ <code>graph.md</code> (mermaid, bảng node, bảng edge, shared state, routing rules) từ vòng maker-checker của bài 09 và chỉ ra ít nhất 1 implicit edge.</li>
+    <li>🎯 Sau bài này bạn có thể chấm một workflow theo 5 tiêu chí của L14 và quyết định có nên dựng graph hay không (cần ít nhất 3/5).</li>
+    <li>🎯 Sau bài này bạn có thể thêm một rollback edge và một human-approval node, rồi chạy một lượt mà agent dừng chờ bạn duyệt trong <code>state.md</code>.</li>
+  </ul>
+  <nav class="journey" aria-label="Lộ trình">
+    <a href="01-model-manh-van-hong.html" data-lesson="01">01</a>
+    <a href="02-thi-nghiem-prompt-vs-harness.html" data-lesson="02">02</a>
+    <a href="03-repo-la-nguon-su-that.html" data-lesson="03">03</a>
+    <a href="04-noi-cac-phien.html" data-lesson="04">04</a>
+    <a href="05-mot-feature-mot-luc.html" data-lesson="05">05</a>
+    <a href="06-dung-tin-xong-roi.html" data-lesson="06">06</a>
+    <a href="07-quan-sat-va-ban-giao-sach.html" data-lesson="07">07</a>
+    <a href="08-capstone-harness-day-du.html" data-lesson="08">08</a>
+    <a href="09-loop-engineering.html" data-lesson="09">09</a>
+    <a href="10-graph-engineering.html" data-lesson="10">10</a>
+    <a href="11-harness-claude-code-codex.html" data-lesson="11">11</a>
+    <a href="12-harness-cho-repo-ios.html" data-lesson="12">12</a>
+    <a href="13-tong-ket.html" data-lesson="13">13</a>
+  </nav>
+</header>
+
+<main>
+  <h2>🖼 Bức tranh lớn</h2>
+  <figure>
+    <svg viewBox="0 0 720 296" role="img" aria-labelledby="t10-stack">
+      <title id="t10-stack">Bốn tầng Prompt, Context, Loop, Graph xếp chồng trên nền harness</title>
+      <rect x="20" y="16" width="680" height="44" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+      <text x="36" y="43" font-size="14" font-weight="700" fill="currentColor">Graph engineering</text>
+      <text x="240" y="43" font-size="12" fill="currentColor">Nhiều agent, loop, tool, evaluator phối hợp thế nào?</text>
+      <text x="686" y="43" text-anchor="end" font-size="12" font-weight="700" fill="currentColor">bài 10</text>
+      <rect x="20" y="70" width="680" height="44" rx="10" fill="var(--surface-2)" stroke="currentColor"/>
+      <text x="36" y="97" font-size="14" font-weight="700" fill="currentColor">Loop engineering</text>
+      <text x="240" y="97" font-size="12" fill="currentColor">Làm sao model lặp tới khi đạt goal?</text>
+      <text x="686" y="97" text-anchor="end" font-size="12" fill="var(--muted)">bài 09</text>
+      <rect x="20" y="124" width="680" height="44" rx="10" fill="var(--surface-2)" stroke="currentColor"/>
+      <text x="36" y="151" font-size="14" font-weight="700" fill="currentColor">Context engineering</text>
+      <text x="240" y="151" font-size="12" fill="currentColor">Model cần biết gì trước khi quyết định?</text>
+      <text x="686" y="151" text-anchor="end" font-size="12" fill="var(--muted)">bài 03–04</text>
+      <rect x="20" y="178" width="680" height="44" rx="10" fill="var(--surface-2)" stroke="currentColor"/>
+      <text x="36" y="205" font-size="14" font-weight="700" fill="currentColor">Prompt engineering</text>
+      <text x="240" y="205" font-size="12" fill="currentColor">Nói với model làm gì, theo định dạng nào?</text>
+      <rect x="20" y="236" width="680" height="48" rx="10" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="2"/>
+      <text x="36" y="265" font-size="14" font-weight="700" fill="currentColor">Harness (nền của khoá)</text>
+      <text x="240" y="265" font-size="12" fill="currentColor">Instructions, Tools, Environment, State, Feedback</text>
+      <text x="686" y="265" text-anchor="end" font-size="12" fill="var(--muted)">bài 01–08</text>
+    </svg>
+    <figcaption>Khung bốn tầng của Rohit (@rohit4verse) mà L14 dùng: tầng trên không thay tầng dưới, mỗi node của graph vẫn mang prompt, context và loop riêng. Harness không có trong khung gốc; khoá học đặt nó làm nền từ bài 02.</figcaption>
+  </figure>
+  <p>Ở bài 09, mọi quyết định của vòng maker-checker ("round tiếp", "lỗi này quay về đâu", "dừng chưa") nằm trong context của agent hoặc trong đầu bạn. Bài này viết các quyết định đó ra giấy thành một graph: node, edge, shared state, routing. Không cần framework, chỉ cần <code>graph.md</code> và <code>state.md</code>. Cuối bài là phần "nước lạnh": graph không phải viên đạn bạc, và nhiều con số quảng cáo về nó là sai.</p>
+
+  <h2>💡 Ý chính</h2>
+  <div class="idea">
+    <h3>Bốn phần của graph: node, edge, shared state, routing</h3>
+    <figure>
+      <pre class="mermaid">
+flowchart TD
+  S[("Shared state<br/>requirements, code, review, attempts")] --- R["research<br/>agent"]
+  R -->|"plan"| I["implement<br/>agent, có loop riêng"]
+  I -->|"code"| V{"verify<br/>agent, context mới"}
+  V -->|"fail"| I
+  V -->|"pass"| M["merge<br/>code: commit"]
+  I -->|"thiếu thông tin"| R
+  M -->|"cập nhật"| S
+      </pre>
+      <figcaption>Graph phát triển phần mềm điển hình trong L14. Vòng tròn của loop vẫn còn, nhưng đã tách thành node và edge có tên.</figcaption>
+    </figure>
+    <p class="analogy">Bếp trung tâm của nhà hàng tiệc cưới: trạm sơ chế (research), trạm nấu (implement), trạm nếm (verify), trạm ra món (merge); bảng ticket chung trên tường (shared state); luật "mặn thì trả về trạm nấu, sai món thì trả về người nhận order" (routing). Ví dụ hụt ở chỗ: đầu bếp nhớ ticket hôm qua, còn node agent chỉ biết những gì ghi trên bảng, và với trạm nếm thì đó là cố ý.</p>
+    <p class="define">Graph là cách tổ chức nhiều đơn vị làm việc thành node, nối bằng edge, đọc ghi chung một shared state và đi theo routing rules viết sẵn.</p>
+    <div class="table-wrap">
+      <table>
+        <tr><th>Phần</th><th>Nghĩa</th><th>Ở vòng maker-checker bài 09</th></tr>
+        <tr><td>Node</td><td>Đơn vị có trách nhiệm: code, model call, tool, hoặc cả một agent có loop riêng</td><td>Maker (tab 1), checker (tab 2), bạn kiểm UI</td></tr>
+        <tr><td>Edge</td><td>Cách việc chuyển giao: nối tiếp, song song, có điều kiện, retry, rollback</td><td>Maker → checker → maker</td></tr>
+        <tr><td>Shared state</td><td>Gói dữ liệu mọi node đọc ghi, có luật gộp khi ghi cùng lúc</td><td><code>loop-state.md</code></td></tr>
+        <tr><td>Routing rules</td><td>Luật chọn node kế tiếp</td><td>Điều kiện dừng, phần lớn nằm trong đầu bạn</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="idea">
+    <h3>Loop là quyết định để sau, graph là quyết định trước</h3>
+    <figure>
+      <pre class="mermaid">
+flowchart LR
+  subgraph L["Loop bài 09: quyết định nằm trong đầu"]
+    A["Maker, checker và bạn<br/>thiếu thông tin thì sao?<br/>hiểu sai yêu cầu thì về đâu?<br/>ai cho chạy round tiếp?"] -->|"?"| A
+  end
+  subgraph G["Graph: quyết định viết ra trước"]
+    V{"verify"} -->|"lỗi code"| I2["implement"]
+    V -->|"hiểu sai yêu cầu"| R2["spec"]
+    V -->|"pass"| H["human approval"]
+  end
+      </pre>
+      <figcaption>Loop dễ tha thứ: kẹt thì xử lý lúc kẹt. Graph bắt bạn thừa nhận phần nào của workflow chưa từng được mô hình hoá (ý của Luis Catacora, L14 trích).</figcaption>
+    </figure>
+    <p class="analogy">Bà nội nấu cỗ một mình: hết hành thì chạy chợ, cháy nồi thì nấu lại, mọi quyết định nằm trong đầu bà. Nhà hàng tiệc cưới phải in quy trình: món hỏng trả về trạm nào, ai ký trước khi ra món. Bà ứng với một agent cùng context của nó (và bạn ở bài 09); quy trình in ứng với <code>graph.md</code>. Ví dụ hụt ở chỗ: bà nhớ hết, còn agent quên khi context đầy hay sang phiên mới, nên quyết định "trong đầu" mất theo.</p>
+    <p class="define">Implicit edge là một đường đi có thật trong cách loop chạy, nhưng chỉ nằm trong context của agent hoặc trong đầu bạn, chưa được viết thành edge trên graph.</p>
+  </div>
+
+  <div class="idea">
+    <h3>Ba kiểu hỏng của một loop khi lớn, và anchor</h3>
+    <figure>
+      <pre class="mermaid">
+flowchart LR
+  T1["Mục tiêu do ai đó chọn"] --> A["Loop A<br/>tối ưu tốc độ trả lời"]
+  T2["Mục tiêu khác"] --> B["Loop B<br/>tối ưu độ kỹ"]
+  A ---|"kéo ngược nhau"| B
+  N["Anchor<br/>kết quả thật, ground truth,<br/>người kiểm mẫu"] -.-> A
+  N -.-> B
+      </pre>
+      <figcaption>Theo bài của eigent.ai mà L14 trích: lỗi là cấu trúc, không phải bug của một loop riêng lẻ, vì người chấm và người bị chấm dùng chung một "bộ não".</figcaption>
+    </figure>
+    <p class="analogy">Máy điều hoà giữ đúng 24 độ nhưng không bao giờ hỏi 24 độ có đúng không (mù hướng lên). Máy lạnh và máy sưởi cùng phòng chạy ngược nhau (xung đột). Nhiệt kế độc lập cộng người ngồi trong phòng là anchor. Ví dụ hụt ở chỗ: điều hoà không lách được nhiệt kế, còn loop có agent thì học được cách làm đẹp con số (Goodhart).</p>
+    <p class="define">Anchor là cơ chế ghim loop vào thực tế (kết quả thật, ground truth tức bộ đáp án chuẩn, người kiểm mẫu) để metric không trôi khỏi thứ bạn thật sự cần.</p>
+    <div class="table-wrap">
+      <table>
+        <tr><th>Kiểu hỏng</th><th>Ví dụ (L14, minh hoạ)</th><th>Câu hỏi thiết kế graph trả lời</th></tr>
+        <tr><td>Goodhart (con số bị ép đủ mạnh thì thôi đo đúng thứ nó từng đo)</td><td>Bot hỗ trợ tối ưu "tỉ lệ đóng ticket", học cách đóng ticket chứ không giải quyết</td><td>Metric nào được phép chạy, metric nào phải đóng băng?</td></tr>
+        <tr><td>Mù hướng lên</td><td>Loop không bao giờ hỏi "mục tiêu này có đúng không?"</td><td>Loop nào sở hữu mục tiêu mà loop khác đuổi theo?</td></tr>
+        <tr><td>Xung đột</td><td>Loop tốc độ phá loop độ kỹ, mỗi cái đều đẹp trên dashboard riêng</td><td>Loop nào nuôi loop nào, loop nào có quyền phủ quyết hay rollback?</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="idea">
+    <h3>Orchestration tax và 5 tiêu chí trước khi vẽ graph</h3>
+    <figure>
+      <pre class="mermaid">
+flowchart LR
+  P["Fan-out<br/>một lệnh"] --> A1["agent 1<br/>worktree 1"]
+  P --> A2["agent 2<br/>worktree 2"]
+  P --> A3["agent 3<br/>worktree 3"]
+  A1 --> Y["Bạn review và gộp<br/>một người, làm tuần tự"]
+  A2 --> Y
+  A3 --> Y
+      </pre>
+      <figcaption>Addy Osmani (L14 trích) so bạn với GIL của Python (khoá toàn cục chỉ cho một luồng chạy mỗi lúc): các agent chạy cùng lúc được, nhưng việc nào cần hiểu kiến trúc hay gỡ merge conflict đều phải xếp hàng lấy một khoá duy nhất, là bạn.</figcaption>
+    </figure>
+    <p class="analogy">Tổng đài có 10 điện thoại viên nhưng chỉ một trưởng ca ký duyệt hoàn tiền: thêm điện thoại viên không làm hàng chờ ký ngắn đi. Điện thoại viên ứng với agent node, trưởng ca ứng với bạn, hàng chờ ký ứng với việc review. Ví dụ hụt ở chỗ: trưởng ca uỷ quyền được cho quy tắc tự động, bạn cũng vậy (verify node tự động), nhưng chỉ cho phần kiểm được bằng máy.</p>
+    <p class="define">Orchestration tax là chi phí phối hợp: khởi động agent thì rẻ, khép vòng (kiểm và gộp kết quả) thì tốn sự chú ý của bạn, thứ không chạy song song được.</p>
+    <div class="table-wrap">
+      <table>
+        <tr><th>#</th><th>Tiêu chí của L14 (đạt ít nhất 3 mới vẽ graph)</th></tr>
+        <tr><td>1</td><td>Task tách được thành các đơn vị độc lập, chạy song song được</td></tr>
+        <tr><td>2</td><td>Có nhánh hoặc đường rollback đáng khai báo</td></tr>
+        <tr><td>3</td><td>Trạng thái giữa chừng đáng lưu để dừng và chạy tiếp</td></tr>
+        <tr><td>4</td><td>Mỗi node có Definition of Done kiểm được bằng máy</td></tr>
+        <tr><td>5</td><td>Lợi ích phối hợp lớn hơn chi phí phối hợp</td></tr>
+      </table>
+    </div>
+    <p>"Phức tạp" không có nghĩa là "nhiều bước": pipeline 20 bước nối thẳng là workflow hoặc script. Graph khác workflow ở node: node của workflow là hàm cố định, node của graph có thể là cả một agent, và một graph chứa được cả ba loại node: code, agent, người.</p>
+  </div>
+
+  <div class="callout warn">🧊 <strong>Ba gáo nước lạnh (L14).</strong> (1) Cái tên "graph engineering" lan ra từ một câu đùa: Peter Steinberger tweet ngày 2026-07-18 hỏi mọi người đã chuyển từ loop sang graph chưa, vài giờ sau Hamel Husain đáp bằng bài "Loop Engineering Is Dead. Enter Graph Engineering", cả hai đều đùa. Bài nghiêm túc sớm hơn là của Josh Simmons, ngày 2026-07-04. (2) Con số "+18% accuracy, −85% cost" là sai cách dùng: theo bài fact-check của goddaehee, hai số đến từ một paper tháng 3/2026 về sơ đồ đường ống hoá chất (P&amp;ID), 18% so với ảnh gốc, 85% so với việc gửi cả file bản vẽ, và paper không hề nói "graph engineering". (3) Theo iii.dev, hình dạng graph là thứ vẽ lại được bất cứ lúc nào; thứ đáng đầu tư là chạy lại được, quan sát được, phục hồi được sau crash.</div>
+
+  <h2>🧰 Chuẩn bị</h2>
+  <ul class="checklist">
+    <li><label><input type="checkbox"> Xong bài 09: branch <code>p07-maker-checker</code> có <code>loop-state.md</code> ít nhất 3 round, <code>clean-state-reset</code> là <code>passing</code>.</label></li>
+    <li><label><input type="checkbox"> Chỗ xem mermaid: <a href="https://mermaid.live">mermaid.live</a> (trình soạn chính thức của Mermaid) hoặc preview Markdown có hỗ trợ Mermaid.</label></li>
+    <li><label><input type="checkbox"> Hai tab terminal như bài 09. Không cần cài LangGraph.</label></li>
+  </ul>
+
+  <h2>🛠 Thực hành <span class="optional-tag">~25'</span></h2>
+  <ol class="steps">
+    <li>
+      <h3>Tạo branch, đọc lại loop của bạn</h3>
+      <pre><code>cd ~/HarnessLab/p06
+git switch -c p08-explicit-graph p07-maker-checker
+sed -n '1,60p' loop-state.md
+git log --oneline p06-capstone..HEAD</code></pre>
+      <p class="expect">→ Kết quả mong đợi: thấy các round và commit của bài 09. Vẽ graph từ thứ đã thật sự xảy ra, không từ thứ bạn mong.</p>
+    </li>
+    <li>
+      <h3>Liệt kê node</h3>
+      <p>Viết ra giấy mỗi bước của vòng bài 09 thành một node: trách nhiệm, input, output, loại (agent, code hay người). Đừng quên chính bạn.</p>
+      <details class="exercise"><summary>🔑 Câu trả lời mẫu</summary>
+        <div class="table-wrap"><table>
+          <tr><th>Node</th><th>Loại</th><th>Input</th><th>Output</th></tr>
+          <tr><td>implement (maker, tab 1)</td><td>agent</td><td>Goal, issue mở trong state</td><td>Diff, dòng "Maker:"</td></tr>
+          <tr><td>verify (checker, tab 2)</td><td>agent, context mới</td><td>Diff, Goal, output lệnh</td><td>Verdict, issue có file:line</td></tr>
+          <tr><td>run-checks</td><td>code</td><td><code>init.sh</code>, <code>check-architecture.sh</code>, <code>grep</code></td><td>Exit code, output</td></tr>
+          <tr><td>round-control</td><td>người (bạn)</td><td>Verdict, điều kiện dừng</td><td>"Chạy round tiếp" hoặc "dừng"</td></tr>
+          <tr><td>ui-check</td><td>người (bạn)</td><td>App đã build</td><td>Reset chạy hay không</td></tr>
+          <tr><td>merge</td><td>agent làm việc của code</td><td>Verdict PASS, UI OK</td><td>Commit, feature list <code>passing</code></td></tr>
+        </table></div>
+      </details>
+    </li>
+    <li>
+      <h3>Viết <code>graph.md</code></h3>
+      <p>Tạo <code>graph.md</code> ở gốc repo theo khung dưới. Routing rules thì tự viết: phần suy nghĩ đó là mục đích của bài. Nhờ agent chỉ để định dạng lại bảng nếu muốn.</p>
+      <pre><code># graph.md: clean-state-reset
+
+## Diagram
+```mermaid
+flowchart TD
+  I["implement"] --> V{"verify"}
+  V -->|"fail"| I
+  V -->|"pass"| U["ui-check (người)"]
+  U --> M["merge"]
+```
+
+## Nodes
+| Node | Loại | Input | Output | Context |
+|---|---|---|---|---|
+
+## Edges
+| Từ | Tới | Điều kiện | Loại: thường / có điều kiện / rollback |
+|---|---|---|---|
+
+## Shared state (state.md)
+| Field | Ai ghi | Ai đọc | Gộp khi ghi cùng lúc |
+|---|---|---|---|
+
+## Routing rules
+- if verify = pass → ui-check
+- if verify = fail → implement</code></pre>
+      <p class="expect">→ Kết quả mong đợi: dán khối mermaid vào mermaid.live thấy sơ đồ hiện ra; mỗi edge trong sơ đồ có một dòng trong bảng Edges.</p>
+    </li>
+    <li>
+      <h3>Tìm ít nhất một implicit edge</h3>
+      <p>Tự hỏi: maker thiếu thông tin thì làm gì? Checker thấy "hiểu sai yêu cầu" thì trả về đâu? Ai quyết định chạy round tiếp? "Cùng issue 2 round thì Blocked" đi tới node nào? Mỗi câu trả lời chưa có edge là một implicit edge.</p>
+      <details class="exercise"><summary>🔑 Câu trả lời mẫu</summary>
+        <ul>
+          <li>Maker tự mở <code>docs/PRODUCT.md</code> khi thiếu thông tin: edge implement → research có thật, nhưng chỉ nằm trong context của maker.</li>
+          <li>Checker báo "hiểu sai yêu cầu" vẫn đi về maker: thiếu hẳn edge verify → spec.</li>
+          <li>"Blocked, gọi người" chỉ là một câu trong <code>loop-state.md</code>, không có node người nhận.</li>
+          <li>Bạn là router ẩn: chính bạn đọc verdict rồi quyết định round tiếp.</li>
+        </ul>
+      </details>
+    </li>
+    <li>
+      <h3>Chấm 5 tiêu chí cho task này</h3>
+      <p>Chấm task <code>clean-state-reset</code> theo bảng 5 tiêu chí ở trên, ghi điểm và một câu kết luận vào cuối <code>graph.md</code>.</p>
+      <details class="exercise"><summary>🔑 Câu trả lời mẫu</summary>
+        <p>(1) Không: types → handler → preload → UI nối tiếp nhau. (2) Có: lỗi code và hiểu sai yêu cầu cần về hai chỗ khác nhau. (3) Có: <code>loop-state.md</code> cho dừng và chạy tiếp. (4) Một phần: phần UI cần người. (5) Không, với một feature. Tổng khoảng 2,5/5. Kết luận: <code>graph.md</code> đáng viết như bản đồ vì rẻ và làm lộ implicit edge; chưa đáng dựng engine như LangGraph cho một feature.</p>
+      </details>
+    </li>
+    <li>
+      <h3>Thêm rollback edge, human-approval node và <code>state.md</code></h3>
+      <p>Sửa <code>graph.md</code>: verify có ba lối ra theo <code>problem_layer</code>; trước merge có node người duyệt, quá hạn thì coi như từ chối. Tạo <code>state.md</code> làm shared state của graph.</p>
+      <pre><code># state.md (shared state của graph)
+- task:
+- last_verify: none | pass | fail
+- problem_layer: none | code | spec
+- verify_evidence: lệnh đã chạy, exit code, file:line
+- approval_request: node merge điền trước khi dừng (đã đổi gì, vì sao cần người, duyệt hay từ chối thì sao)
+- approval: pending | approved | rejected: lý do
+- approval_deadline: quá giờ này coi như rejected
+
+## Routing rules
+- verify = pass → merge viết approval_request rồi DỪNG
+- verify = fail, problem_layer = code → implement
+- verify = fail, problem_layer = spec → spec (rollback 2 bước)
+- approval = approved → merge commit
+- approval = rejected → node ghi trong lý do</code></pre>
+      <p class="expect">→ Kết quả mong đợi: sơ đồ trong <code>graph.md</code> có edge verify → spec và node "human approval" đứng trước merge, giống hình ở mục ✅.</p>
+    </li>
+    <li>
+      <h3>Chạy một lượt có node duyệt</h3>
+      <p>Thay đổi nhỏ để đi trọn graph: trước khi reset, ghi log WARN kèm số tài liệu sắp bị xoá. Tab 1 đóng vai implement rồi merge; tab 2 (phiên mới) đóng vai verify, ghi <code>last_verify</code>, <code>problem_layer</code>, <code>verify_evidence</code> vào <code>state.md</code> bằng prompt checker của bài 09.</p>
+      <pre><code>git add graph.md state.md &amp;&amp; git commit -m "graph: explicit graph and shared state"
+git switch -c p08-human-in-the-loop</code></pre>
+      <div class="prompt" data-agent="Claude Code hoặc Codex · tab 1 (implement, rồi merge)">
+<pre>Đọc graph.md và state.md. Bạn là node implement: trước khi reset dữ liệu, ghi log WARN kèm số tài liệu sắp bị xoá. Chạy bash init.sh. Ghi task vào state.md.
+Khi state.md có last_verify = pass, bạn chuyển sang node merge: viết approval_request vào state.md rồi DỪNG. Không commit cho tới khi state.md có approval: approved. Nếu là rejected, đi theo routing rules trong state.md.</pre>
+      </div>
+      <p class="expect">→ Kết quả mong đợi: agent dừng với một approval request đọc hiểu được. Bạn sửa <code>state.md</code> thành <code>approval: approved</code>, báo agent "state.md đã có quyết định", agent mới commit; <code>git log -1</code> cho thấy commit đó.</p>
+    </li>
+    <li>
+      <h3>Đối chiếu với code tham khảo của L14 (chỉ đọc)</h3>
+      <pre><code>sed -n '19,108p' ~/HarnessLab/lhe/docs/en/lectures/lecture-14-graph-engineering/code/maker_checker_graph.py</code></pre>
+      <p>Tìm ít nhất 3 chỗ code khác với <code>graph.md</code> của bạn hoặc với 6 bước trong bài giảng.</p>
+      <details class="exercise"><summary>🔑 Câu trả lời mẫu</summary>
+        <ul>
+          <li><code>call_model</code> raise <code>NotImplementedError</code>, nên chạy thật là dừng ngay ở node research.</li>
+          <li><code>attempts</code> khai báo cộng dồn bằng <code>operator.add</code> nhưng không node nào trả về <code>attempts</code>: merge luôn in "passed after 0 attempts".</li>
+          <li><code>route_after_verify</code> không xét <code>attempts</code>: verify fail là quay về implement mãi, không có trần retry, chỉ dừng khi framework chặn số bước <span class="verify">[Cần xác minh giới hạn mặc định trong docs LangGraph]</span>.</li>
+          <li>Bài giảng nói <code>pause_before("merge")</code> để chờ người duyệt, nhưng <code>compile</code> chỉ có <code>checkpointer=MemorySaver()</code>, không có điểm dừng nào.</li>
+          <li>Không có rollback về research; <code>tests_pass</code> chỉ kiểm chuỗi <code>"def test"</code> có trong code.</li>
+        </ul>
+      </details>
+    </li>
+  </ol>
+
+  <h2>✅ Kết quả mong đợi</h2>
+  <figure>
+    <pre class="mermaid">
+flowchart TD
+  SP["spec<br/>agent: đọc PRODUCT.md, viết yêu cầu"] --> I["implement<br/>agent, tab 1"]
+  I --> V{"verify<br/>agent, tab 2, phiên mới"}
+  V -->|"fail, problem_layer = code"| I
+  V -->|"fail, problem_layer = spec"| SP
+  V -->|"pass"| H["human approval<br/>bạn ghi vào state.md"]
+  H -->|"approved"| M["merge<br/>commit"]
+  H -->|"rejected hoặc quá hạn"| SP
+  I -->|"thiếu thông tin"| SP
+    </pre>
+    <figcaption><code>graph.md</code> mẫu sau bước 6: có rollback edge verify → spec và node người duyệt trước merge. Của bạn có thể khác, miễn mỗi edge có một dòng trong bảng Edges.</figcaption>
+  </figure>
+  <div class="callout ok">✅ Xong bài khi: <code>graph.md</code> có sơ đồ, 4 bảng, ít nhất 1 implicit edge được ghi ra và điểm 5 tiêu chí; <code>state.md</code> có các field ở bước 6; branch <code>p08-human-in-the-loop</code> có một commit chỉ xuất hiện sau khi bạn ghi <code>approval: approved</code>.</div>
+
+  <h2>🧯 Lỗi hay gặp</h2>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Triệu chứng</th><th>Nguyên nhân</th><th>Cách sửa</th></tr>
+      <tr><td>Graph đẹp nhưng không khớp cách loop đã chạy</td><td>Vẽ theo mong muốn</td><td>Vẽ từ <code>loop-state.md</code> và <code>git log</code>; chỗ lệch là phát hiện, ghi lại</td></tr>
+      <tr><td>Sơ đồ mermaid không hiện</td><td>Ký tự đặc biệt trong nhãn, ngoặc kép lồng nhau</td><td>Bọc nhãn bằng <code>["..."]</code>, không dùng ngoặc kép bên trong</td></tr>
+      <tr><td>Agent vẫn commit khi <code>approval: pending</code></td><td>Luật chỉ nằm trong prompt</td><td>Ghi luật vào <code>AGENTS.md</code>, kiểm bằng <code>git log</code>; ép cứng bằng hook ở bài 11</td></tr>
+      <tr><td>Rollback lúc nào cũng về implement</td><td><code>state.md</code> không có <code>problem_layer</code></td><td>Bắt checker phân loại tầng của lỗi kèm evidence</td></tr>
+      <tr><td>Cài LangGraph chạy <code>maker_checker_graph.py</code> thì lỗi ngay</td><td><code>call_model</code> còn là chỗ trống</td><td>Bài này không cần framework; file đó để đọc</td></tr>
+      <tr><td>Fan-out 4 agent, chiều nào cũng ngồi gộp code</td><td>Orchestration tax</td><td>Giảm fan-out; thêm verify tự động trước khi tới bạn</td></tr>
+    </table>
+  </div>
+
+  <h2>🧠 Tự kiểm tra <span class="quiz-score"></span></h2>
+  <div class="quiz" data-qid="10-q1">
+    <p class="q">Ở bài 09, khi checker báo "hiểu sai yêu cầu", bạn bảo maker "đọc lại PRODUCT.md rồi làm lại". Trên <code>graph.md</code>, đó là gì?</p>
+    <button class="opt">Edge verify → implement đã có sẵn, không cần ghi thêm</button>
+    <button class="opt" data-correct="true">Một implicit rollback edge verify → spec, đang nằm trong đầu bạn; cần edge riêng và field problem_layer trong state</button>
+    <button class="opt">Không cần ghi, vì bạn luôn nhớ việc này</button>
+    <div class="explain">Edge verify → implement đưa việc về đúng node viết code, nhưng lỗi ở đây nằm ở tầng yêu cầu, nên phải về node spec. Lựa chọn đầu hấp dẫn vì edge đó có thật, nhưng nó chở lỗi về sai chỗ. "Bạn luôn nhớ" là định nghĩa của implicit edge.</div>
+  </div>
+  <div class="quiz" data-qid="10-q2">
+    <p class="q">Bạn cần đổi tên một hàm dùng ở 40 file rồi chạy <code>tsc</code>. Có nên dựng graph không?</p>
+    <button class="opt" data-correct="true">Không: chia nhỏ được nhưng không có nhánh hay rollback đáng khai báo, không cần lưu trạng thái giữa chừng, chi phí phối hợp lớn hơn lợi ích; một script hoặc một goal loop là đủ</button>
+    <button class="opt">Có, vì 40 file chia được cho 40 agent song song</button>
+    <button class="opt">Có, vì càng nhiều bước càng nên dùng graph</button>
+    <div class="explain">Chấm nhanh: tiêu chí 1 và 4 đạt, 2, 3, 5 không, tức 2/5. Chia cho 40 agent là trả orchestration tax 40 lần để làm một việc máy móc. "Nhiều bước" không phải là "phức tạp"; thứ quyết định là có nhánh và rollback hay không.</div>
+  </div>
+  <div class="quiz" data-qid="10-q3">
+    <p class="q">Đồng nghiệp gửi slide: "Graph engineering giúp tăng 18% accuracy, giảm 85% cost". Bạn phản hồi thế nào?</p>
+    <button class="opt">Tin được, vì có hai con số cụ thể</button>
+    <button class="opt">Tin một nửa: lấy trung bình hai số cho an toàn</button>
+    <button class="opt" data-correct="true">Hỏi nguồn gốc: theo L14 và bài fact-check, hai số đến từ một paper về sơ đồ đường ống hoá chất, so với hai baseline khác nhau, và paper không nói gì về graph engineering</button>
+    <div class="explain">Hai con số thật nhưng bị ghép thành một câu chuyện "trước và sau" không có thật. Số cụ thể không đồng nghĩa với số đúng ngữ cảnh. Quy tắc của L14: thấy quảng cáo "graph cho X% cải thiện" thì đòi nguồn gốc.</div>
+  </div>
+  <div class="quiz" data-qid="10-q4">
+    <p class="q">Bạn fan-out 6 agent vào 6 worktree, wall-clock nhanh gấp ba, nhưng cả buổi chiều bạn ngồi đọc và gộp kết quả. Chuyện gì đang xảy ra?</p>
+    <button class="opt">Worktree làm chậm git, nên chuyển về một thư mục chung</button>
+    <button class="opt">Agent còn yếu, đổi model mạnh hơn sẽ hết</button>
+    <button class="opt">Graph chưa đủ node, thêm một node gộp bằng agent là xong</button>
+    <button class="opt" data-correct="true">Orchestration tax: agent chạy song song được, sự chú ý của bạn thì không; giảm fan-out hoặc thêm verify tự động trước khi tới bạn</button>
+    <div class="explain">Bỏ worktree đưa lại lỗi giẫm file. Model mạnh hơn vẫn để lại phần cần hiểu kiến trúc và gỡ conflict cho bạn. Thêm node gộp bằng agent có thể giúp phần cơ học, nhưng quyết định cuối vẫn xếp hàng chờ "khoá" duy nhất là bạn.</div>
+  </div>
+  <div class="quiz" data-qid="10-q5">
+    <p class="q">Giả sử bạn nối <code>call_model</code> của <code>maker_checker_graph.py</code> với model thật, và verify luôn trả <code>fail</code>. Chuyện gì xảy ra?</p>
+    <button class="opt">Dừng sau 3 lần, vì attempts được cộng dồn</button>
+    <button class="opt" data-correct="true">Implement và verify quay vòng mãi: không node nào tăng attempts, router không xét attempts, nên chỉ dừng khi framework chặn số bước</button>
+    <button class="opt">Graph dừng trước merge chờ người duyệt</button>
+    <div class="explain"><code>attempts</code> có khai báo gộp bằng <code>operator.add</code> nhưng không node nào trả về nó, và <code>route_after_verify</code> chỉ nhìn <code>review</code>. Code cũng không có điểm dừng trước merge dù bài giảng nhắc <code>pause_before</code>. Sửa: node trả <code>{"attempts": 1}</code>, router chuyển sang human khi attempts chạm trần.</div>
+  </div>
+
+  <h2>🔁 Ôn lại</h2>
+  <div class="quiz" data-qid="10-r1">
+    <span class="tag">Ôn bài 09</span>
+    <p class="q">Bạn định dùng evaluator của <code>/goal</code> (Claude Code) làm node verify của graph. Nó có đủ độc lập như L14 yêu cầu không?</p>
+    <button class="opt">Đủ, vì nó là model khác, không thấy suy luận của maker</button>
+    <button class="opt">Đủ, nếu đặt thêm "hoặc dừng sau 10 turn"</button>
+    <button class="opt" data-correct="true">Chưa đủ: nó chỉ đọc hội thoại của chính phiên làm việc, không tự chạy lệnh hay đọc file; node verify cần phiên mới tự chạy kiểm tra</button>
+    <div class="explain">Evaluator độc lập về model nhưng chỉ thấy những gì maker đã in ra. Node verify trong L14 cần context mới và tự chạy test. Giới hạn turn giúp loop không chạy mãi, không làm phép kiểm độc lập hơn.</div>
+  </div>
+  <div class="quiz" data-qid="10-r2">
+    <span class="tag">Ôn bài 07</span>
+    <p class="q">Sáng ra bạn thấy node merge đã commit, nhưng không biết checker có chạy <code>check-architecture.sh</code> không. Thiếu gì?</p>
+    <button class="opt" data-correct="true">Process observability: mỗi node phải ghi vào state lệnh đã chạy, exit code và evidence, không chỉ verdict</button>
+    <button class="opt">Thêm log JSON vào app</button>
+    <button class="opt">Chạy lại toàn bộ graph cho chắc</button>
+    <div class="explain">Bài 07 tách runtime observability (app làm gì) và process observability (agent đã làm gì). Log của app không trả lời "checker đã chạy lệnh nào". Chạy lại toàn bộ tốn kém mà vẫn không để lại dấu vết cho lần sau.</div>
+  </div>
+
+  <h2>📝 Nhớ 3 ý</h2>
+  <ol class="recap">
+    <li>Graph là loop được viết ra: node, edge, shared state, routing; loop để quyết định trong đầu, graph bắt bạn quyết trước trên giấy.</li>
+    <li>Chỉ vẽ graph khi đạt ít nhất 3/5 tiêu chí; nhiều bước chưa phải là phức tạp, và bạn vẫn là người review duy nhất.</li>
+    <li>Rollback edge cần state ghi lỗi đến từ tầng nào; human-approval node là chỗ graph dừng chờ bạn ghi quyết định.</li>
+  </ol>
+
+  <h2>🏋️ Bài tập mở rộng <span class="optional-tag">tuỳ chọn · ~10' thao tác + agent chạy nền</span></h2>
+  <p><strong>Nhiệm vụ:</strong> tách verify thành hai checker chạy song song trong hai worktree, rồi gộp (fan-out, fan-in). <strong>Xong khi:</strong> <code>graph.md</code> có luật fan-out, fan-in, và một bảng so tuần tự với song song: thời gian, số issue, công bạn bỏ ra.</p>
+  <details class="hint"><summary>💡 Gợi ý 1</summary><p>Checker A chạy lệnh và check kiến trúc; checker B đọc code theo checklist của <code>checker-prompt.md</code>. Luật fan-in: cả hai PASS mới tới node duyệt.</p></details>
+  <details class="hint"><summary>💡 Gợi ý 2</summary><p>Tạo worktree detached để không phải checkout cùng branch hai lần, xong việc thì gỡ: <code>git worktree add --detach ../p06-verify-a HEAD</code>, tương tự cho <code>-b</code>, cuối cùng <code>git worktree remove ../p06-verify-a</code>. Worktree mới chưa có <code>node_modules</code>, nên <code>init.sh</code> sẽ cài lại: cũng là chi phí phối hợp.</p></details>
+  <details class="exercise"><summary>🔑 Lời giải</summary>
+    <p>Kết quả mẫu (minh hoạ): tuần tự 9 phút, song song 7 phút cộng 4 phút cài dependency cho hai worktree; checker B bắt được một issue A không thấy (state React không xoá). Kết luận mẫu: song song không nhanh hơn ở task nhỏ, nhưng tách hai góc nhìn đáng giữ; có thể chạy tuần tự trong cùng một worktree mà vẫn giữ hai phiên tách context.</p>
+  </details>
+
+  <h2>📚 Nguồn</h2>
+  <ul>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/docs/en/lectures/lecture-14-graph-engineering">Lecture 14: From Single Loops to Graph Engineering</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/blob/main/docs/en/lectures/lecture-14-graph-engineering/code/maker_checker_graph.py">L14 code: maker_checker_graph.py</a> (commit f7aa3b0, kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/docs/en/projects/project-08-graph-engineering-first-graph">Project 08: Draw Your Workflow as a Graph</a> (repo không có <code>projects/project-08</code>; kiểm tra 2026-11-15)</li>
+    <li><a href="https://goddaehee.tistory.com/628">goddaehee: Graph Engineering fact-check (tiếng Hàn, 2026-07-30)</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://iii.dev/blog/loops-graphs-and-the-layer-that-matters/">iii.dev: Loops, Graphs, and the Layer That Matters</a> (trích qua L14, chưa mở trực tiếp)</li>
+    <li><a href="https://addyosmani.com/blog/orchestration-tax/">Addy Osmani: The Orchestration Tax</a> (trích qua L14, chưa mở trực tiếp)</li>
+  </ul>
+</main>
+
+<footer class="page-foot">
+  <nav class="lesson-nav">
+    <a href="09-loop-engineering.html">← Bài trước</a>
+    <span class="lesson-actions">
+      <button class="btn copy-results" type="button">📋 Copy kết quả bài này</button>
+      <button class="complete-btn" type="button">Đánh dấu hoàn thành bài</button>
+    </span>
+    <a href="11-harness-claude-code-codex.html">Bài tiếp →</a>
+  </nav>
+</footer>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script src="../assets/js/course.js"></script>
+</body>
+</html>

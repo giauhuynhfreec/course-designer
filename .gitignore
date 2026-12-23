@@ -1,0 +1,5 @@
+.DS_Store
+.review/
+__pycache__/
+# Ảnh chụp cả màn hình lúc học thử: lộ tin nhắn và cửa sổ khác, chỉ giữ trên máy
+**/AI/**/*.png

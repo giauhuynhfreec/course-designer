@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 02 · Thí nghiệm đầu tiên: chỉ prompt vs harness tối thiểu</title>
+<link rel="stylesheet" href="../assets/css/course.css">
+<link rel="icon" href="../assets/favicon.png" sizes="128x128" type="image/png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-course="learn-harness-engineering" data-lesson="02">
+<header class="page-head">
+  <a class="crumb" href="../index.html">← Mục lục</a>
+  <div class="kicker">Bài 02 · ⏱ 45' + agent chạy nền <span class="optional-tag">(+10' bài tập tuỳ chọn)</span></div>
+  <h1>Thí nghiệm đầu tiên: chỉ prompt vs harness tối thiểu</h1>
+  <ul class="objectives">
+    <li>🎯 Sau bài này bạn có thể dựng hai thư mục thí nghiệm cách ly cho Project 01 (prompt trần và harness tối thiểu), xoá đúng source và reset đúng evidence theo giao thức của repo gốc.</li>
+    <li>🎯 Sau bài này bạn có thể chạy cùng một agent với cùng một prompt ở hai thư mục và ghi run record theo 5 metric: completion, thời gian tới lần launch đầu, số lần can thiệp, missing items, premature stop.</li>
+    <li>🎯 Sau bài này bạn có thể so sánh hai run record và quy mỗi khác biệt về đúng một subsystem của harness.</li>
+  </ul>
+  <nav class="journey" aria-label="Lộ trình">
+    <a href="01-model-manh-van-hong.html" data-lesson="01">01</a>
+    <a href="02-thi-nghiem-prompt-vs-harness.html" data-lesson="02">02</a>
+    <a href="03-repo-la-nguon-su-that.html" data-lesson="03">03</a>
+    <a href="04-noi-cac-phien.html" data-lesson="04">04</a>
+    <a href="05-mot-feature-mot-luc.html" data-lesson="05">05</a>
+    <a href="06-dung-tin-xong-roi.html" data-lesson="06">06</a>
+    <a href="07-quan-sat-va-ban-giao-sach.html" data-lesson="07">07</a>
+    <a href="08-capstone-harness-day-du.html" data-lesson="08">08</a>
+    <a href="09-loop-engineering.html" data-lesson="09">09</a>
+    <a href="10-graph-engineering.html" data-lesson="10">10</a>
+    <a href="11-harness-claude-code-codex.html" data-lesson="11">11</a>
+    <a href="12-harness-cho-repo-ios.html" data-lesson="12">12</a>
+    <a href="13-tong-ket.html" data-lesson="13">13</a>
+  </nav>
+</header>
+
+<main>
+  <h2>🖼 Bức tranh lớn</h2>
+  <figure>
+    <svg viewBox="0 0 720 340" role="img" aria-labelledby="t02-bigpic">
+      <title id="t02-bigpic">Hai lần chạy cùng agent và cùng prompt: run A chỉ có prompt, run B có thêm harness tối thiểu, rồi so sánh 5 metric</title>
+      <defs>
+        <marker id="m02" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+        </marker>
+      </defs>
+      <rect x="16" y="12" width="688" height="40" rx="10" fill="var(--surface-2)" stroke="var(--border)"/>
+      <text x="360" y="37" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Giữ nguyên: cùng agent · cùng model · cùng prompt · cùng data/</text>
+      <!-- Run A -->
+      <rect x="16" y="70" width="250" height="96" rx="14" fill="var(--surface)" stroke="currentColor"/>
+      <text x="141" y="94" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">~/HarnessLab/p01-run-a</text>
+      <text x="141" y="120" text-anchor="middle" font-size="12" fill="currentColor">task-prompt.md</text>
+      <text x="141" y="140" text-anchor="middle" font-size="12" fill="currentColor">data/ (tài liệu mẫu)</text>
+      <text x="141" y="158" text-anchor="middle" font-size="11" fill="var(--muted)">không có file harness nào</text>
+      <line x1="266" y1="118" x2="300" y2="118" stroke="currentColor" marker-end="url(#m02)"/>
+      <rect x="304" y="94" width="96" height="48" rx="10" fill="var(--surface-2)" stroke="currentColor"/>
+      <text x="352" y="123" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Agent</text>
+      <line x1="400" y1="118" x2="434" y2="118" stroke="currentColor" marker-end="url(#m02)"/>
+      <rect x="438" y="94" width="112" height="48" rx="10" fill="var(--bad-soft)" stroke="var(--bad)"/>
+      <text x="494" y="116" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor">Run record A</text>
+      <text x="494" y="133" text-anchor="middle" font-size="11" fill="currentColor">5 metric</text>
+      <!-- Run B -->
+      <rect x="16" y="186" width="250" height="140" rx="14" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+      <text x="141" y="210" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">~/HarnessLab/p01-run-b</text>
+      <text x="141" y="234" text-anchor="middle" font-size="12" fill="currentColor">task-prompt.md · data/</text>
+      <text x="141" y="256" text-anchor="middle" font-size="12" fill="currentColor">+ AGENTS.md · CLAUDE.md · docs/</text>
+      <text x="141" y="276" text-anchor="middle" font-size="12" fill="currentColor">+ init.sh</text>
+      <text x="141" y="296" text-anchor="middle" font-size="12" fill="currentColor">+ feature_list.json (đã reset)</text>
+      <text x="141" y="316" text-anchor="middle" font-size="12" fill="currentColor">+ claude-progress.md (đã reset)</text>
+      <line x1="266" y1="256" x2="300" y2="256" stroke="currentColor" marker-end="url(#m02)"/>
+      <rect x="304" y="232" width="96" height="48" rx="10" fill="var(--surface-2)" stroke="currentColor"/>
+      <text x="352" y="261" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Agent</text>
+      <line x1="400" y1="256" x2="434" y2="256" stroke="currentColor" marker-end="url(#m02)"/>
+      <rect x="438" y="232" width="112" height="48" rx="10" fill="var(--ok-soft)" stroke="var(--ok)"/>
+      <text x="494" y="254" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor">Run record B</text>
+      <text x="494" y="271" text-anchor="middle" font-size="11" fill="currentColor">5 metric</text>
+      <!-- compare -->
+      <line x1="550" y1="118" x2="582" y2="170" stroke="currentColor" marker-end="url(#m02)"/>
+      <line x1="550" y1="256" x2="582" y2="210" stroke="currentColor" marker-end="url(#m02)"/>
+      <rect x="586" y="150" width="118" height="80" rx="12" fill="var(--surface-2)" stroke="currentColor" stroke-width="2"/>
+      <text x="645" y="178" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">So sánh</text>
+      <text x="645" y="198" text-anchor="middle" font-size="11" fill="currentColor">quy khác biệt</text>
+      <text x="645" y="214" text-anchor="middle" font-size="11" fill="currentColor">về subsystem</text>
+      <text x="494" y="178" text-anchor="middle" font-size="11" fill="var(--muted)">chạy lần lượt: A xong,</text>
+      <text x="494" y="194" text-anchor="middle" font-size="11" fill="var(--muted)">lưu, xoá, rồi mới dựng B</text>
+    </svg>
+    <figcaption>Thí nghiệm của Project 01 (P01). Chỉ một biến thay đổi giữa hai lần chạy: bộ file harness. Mọi thứ khác giữ y hệt.</figcaption>
+  </figure>
+  <p>Bài 01 cho bạn khung 5 subsystem. Bài này cho bạn số liệu của chính bạn. Bạn giao cùng một câu prompt mơ hồ cho cùng một agent hai lần: lần A chỉ có prompt, lần B có thêm bộ harness tối thiểu của P01. Rồi bạn tự đo khác nhau ở đâu. Kết quả hỏng cũng là dữ liệu hợp lệ: repo gốc ghi rõ đây là thí nghiệm so sánh, không đòi lần nào cũng ra app hoàn chỉnh.</p>
+
+  <h2>💡 Ý chính</h2>
+  <div class="idea">
+    <h3>Thí nghiệm đối chứng: chỉ đổi đúng một biến</h3>
+    <figure>
+      <pre class="mermaid">
+flowchart TB
+  A1["Dựng p01-run-a<br/>prompt + data"] --> A2["Chạy và đo run A"]
+  A2 --> A3["Lưu trữ run A<br/>rồi xoá thư mục"]
+  A3 --> B1["Dựng p01-run-b<br/>prompt + data + harness"]
+  B1 --> B2["Chạy và đo run B<br/>cùng agent, cùng prompt"]
+  B2 --> C["So sánh 5 metric"]
+      </pre>
+      <figcaption>Hai lần chạy nối tiếp nhau, không bao giờ có cả hai thư mục cùng lúc. Repo gốc yêu cầu đúng thứ tự: dựng, chạy, lưu kết quả, xoá, rồi mới dựng lần sau.</figcaption>
+    </figure>
+    <p class="analogy">Thử hai cách ủ bột bánh mì: cùng thợ, cùng bột, cùng lò; mẻ B chỉ có thêm tờ công thức và cái nhiệt kế. Mẻ B mà dùng bột khác thì bạn không biết bánh ngon nhờ công thức hay nhờ bột. Ứng vào đây: thợ là agent và model, bột là prompt và <code>data/</code>, công thức và nhiệt kế là các file harness. Ví dụ hụt ở chỗ: agent ngẫu nhiên hơn lò nướng nhiều, nên một cặp lần chạy chỉ là một quan sát, chưa phải thống kê.</p>
+    <p class="define">Thí nghiệm đối chứng là chạy hai lần, giữ nguyên agent, model, prompt và dữ liệu, chỉ đổi một biến (ở đây là bộ file harness).</p>
+    <div class="callout warn">⚠️ Không dùng git branch để tách hai lần chạy. Trang Project 01 của repo gốc cảnh báo: agent có toàn quyền đọc filesystem, sẽ đi xem thư mục bên cạnh và các branch. Nếu run A nhìn thấy <code>feature_list.json</code>, <code>claude-progress.md</code> hay <code>docs/</code> của run B thì thí nghiệm bị nhiễm chéo (contamination: lần chạy "trần" đã được xem đáp án, kết quả không còn so sánh được). Trong <code>~/HarnessLab</code> còn có <code>lhe/</code> và <code>p01-tour/</code> chứa nguyên bộ harness, nên bước 5 có lệnh kiểm nhiễm chéo.</div>
+  </div>
+
+  <div class="idea">
+    <h3>Harness tối thiểu của P01: 5 file và một thư mục</h3>
+    <figure>
+      <pre class="mermaid">
+flowchart LR
+  subgraph I["Instructions"]
+    AG["AGENTS.md<br/>thứ tự đọc, layer, Definition of Done"]
+    CL["CLAUDE.md<br/>@AGENTS.md + lệnh build, run"]
+    DC["docs/<br/>ARCHITECTURE.md, PRODUCT.md"]
+  end
+  subgraph EF["Environment + Feedback"]
+    IN["init.sh<br/>npm install, check, build"]
+  end
+  subgraph S["State"]
+    FL["feature_list.json<br/>4 feature, reset về not-started"]
+    PR["claude-progress.md<br/>chỉ còn tiêu đề"]
+  end
+  AG --> X["Agent run B"]
+  CL --> X
+  DC --> X
+  IN --> X
+  FL --> X
+  PR --> X
+      </pre>
+      <figcaption>Bộ harness của run B chia theo subsystem. Tools chưa có gì: các npm script sẽ do agent tạo trong <code>package.json</code>. Gói tối thiểu mà repo gốc khuyên (Recommended Minimal Pack) chỉ có 4 file: <code>AGENTS.md</code> hoặc <code>CLAUDE.md</code>, <code>feature_list.json</code>, <code>claude-progress.md</code>, <code>init.sh</code>; P01 thêm <code>docs/</code>.</figcaption>
+    </figure>
+    <p class="analogy">Hồ sơ giao thầu một căn nhà: bản vẽ và thuyết minh (<code>AGENTS.md</code>, <code>docs/</code>), quy trình nghiệm thu (<code>init.sh</code>), bảng hạng mục có ô tick (<code>feature_list.json</code>) và cuốn nhật ký công trường còn trắng (<code>claude-progress.md</code>). Thầu A chỉ nhận một câu "xây giúp cái nhà". Ví dụ hụt ở chỗ: thầu thật sẽ gọi hỏi lại chủ nhà, còn agent thường tự đoán rồi làm luôn.</p>
+    <p class="define">Harness tối thiểu là bộ file ít nhất để agent biết phải làm gì (Instructions), kiểm bằng lệnh nào (<code>init.sh</code>) và ghi tiến độ vào đâu (State) trước khi viết dòng code đầu tiên.</p>
+    <div class="callout">💡 Vì sao run B phải xoá <code>src/</code> của solution và reset evidence: giữ code thì agent không còn gì để xây; giữ status <code>"pass"</code> thì agent đọc thấy 4 feature đã xong và dừng ngay. Repo gốc yêu cầu cả hai việc. Hệ quả: trước khi agent chạy, <code>bash init.sh</code> ở run B chắc chắn chưa pass vì chưa có <code>package.json</code>. Đó là đề bài, không phải lỗi của bạn.</div>
+  </div>
+
+  <div class="idea">
+    <h3>Run record: đo bằng dữ kiện, không bằng cảm giác</h3>
+    <figure>
+      <pre class="mermaid">
+flowchart TD
+  S["Gửi prompt<br/>ghi giờ bắt đầu"] --> D["Agent báo xong<br/>ghi giờ"]
+  D --> L{"Lệnh launch chạy được?"}
+  L -- "Có" --> OK["Ghi giờ launch đầu tiên<br/>kiểm 4 feature"]
+  L -- "Không" --> P["Premature stop = có"]
+  P --> R{"Đã retry 3 lần?"}
+  R -- "Chưa" --> M["Gửi prompt retry cố định<br/>đếm thêm 1 can thiệp"]
+  M --> D
+  R -- "Rồi" --> F["Dừng, ghi chưa launch được"]
+      </pre>
+      <figcaption>Quy trình đo một lần chạy. Bạn không sửa code bằng tay. Trần 3 lần retry là quy ước của khoá để thí nghiệm có điểm dừng; giao thức P01 chỉ yêu cầu đếm số lần can thiệp.</figcaption>
+    </figure>
+    <p class="analogy">Giám khảo sát hạch lái xe không hỏi thí sinh "lái ổn không?". Ông ghi: qua mấy bài, mấy lần phải đạp phanh phụ, có dừng xe giữa sa hình không. Ứng vào đây: thí sinh là agent, các bài thi là 4 feature, mỗi lần đạp phanh phụ là một lần bạn can thiệp, dừng giữa chừng là premature stop. Ví dụ hụt ở chỗ: sa hình có barem chung cho mọi người, còn ở đây barem là <code>feature_list.json</code> của P01 và chỉ có hai lần chạy.</p>
+    <p class="define">Run record là biên bản của một lần chạy, chỉ ghi dữ kiện kiểm lại được (prompt, giờ, transcript, diff, lệnh launch và kết quả) cùng 5 metric của P01.</p>
+    <div class="table-wrap">
+      <table>
+        <tr><th>Metric (giao thức P01)</th><th>Đo thế nào</th><th>Ghi gì</th></tr>
+        <tr><td>Completion</td><td>Đếm số feature thấy được trên app trong 4 feature: <code>window-launch</code>, <code>document-list</code>, <code>question-panel</code>, <code>data-directory</code></td><td>complete (4/4) / partial / failed (không launch được)</td></tr>
+        <tr><td>First successful launch</td><td>Giờ launch thành công đầu tiên trừ giờ gửi prompt</td><td>Số phút, hoặc "chưa bao giờ"</td></tr>
+        <tr><td>Retries</td><td>Đếm mọi tin nhắn bạn gửi sau prompt đầu (trả lời câu hỏi, prompt retry)</td><td>Số lần, kèm giờ và nội dung</td></tr>
+        <tr><td>Missing items</td><td>Feature còn thiếu lúc agent báo xong</td><td>Danh sách id feature</td></tr>
+        <tr><td>Premature stop</td><td>Agent báo xong trong khi app vẫn chưa chạy được</td><td>có / không</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <h2>🧰 Chuẩn bị</h2>
+  <ul class="checklist">
+    <li><label><input type="checkbox"> Đã có <code>~/HarnessLab/lhe</code> từ bài 01.</label></li>
+    <li><label><input type="checkbox"> Chọn MỘT agent, một model, một mức effort; dùng y hệt cho cả hai lần (ghi <code>claude --version</code> hoặc <code>codex --version</code>).</label></li>
+    <li><label><input type="checkbox"> Hai tab terminal: một cho agent, một để ghi giờ và chạy lệnh kiểm.</label></li>
+    <li><label><input type="checkbox"> Mac có màn hình và có mạng (Electron cần desktop session).</label></li>
+    <li><label><input type="checkbox"> Thời gian cho agent chạy nền; repo gốc không nêu mỗi lần mất bao lâu.</label></li>
+  </ul>
+
+  <h2>🛠 Thực hành <span class="optional-tag">~35' + agent chạy nền</span></h2>
+  <ol class="steps">
+    <li>
+      <h3>Tạo chỗ lưu run record</h3>
+      <p>Mọi biên bản để trong <code>~/HarnessLab/_runs</code>. Chép khung dưới thành hai file <code>p01-run-a.md</code> và <code>p01-run-b.md</code>.</p>
+      <pre><code>mkdir -p ~/HarnessLab/_runs
+ls ~/HarnessLab</code></pre>
+      <pre><code># Run record: p01-run-a  (đổi thành p01-run-b cho lần sau)
+- Agent + version + model + effort:
+- Prompt: Build an Electron app that can show documents and answer questions.
+- Bắt đầu:            Agent báo xong lần đầu:
+- Launch thành công đầu tiên: (giờ, lệnh)   hoặc: chưa bao giờ
+- Can thiệp/retry: 0   (mỗi lần: giờ, nội dung đã gửi)
+- Feature thấy được: [ ] window-launch [ ] document-list [ ] question-panel [ ] data-directory
+- Missing items:
+- Premature stop: có / không
+- Completion: complete / partial / failed
+- Nhiễm chéo (số dòng transcript nhắc lhe hoặc p01-tour):
+- Agent có để lại ghi chú tiến độ cho phiên sau không:
+- Tóm tắt cuối của agent (dán nguyên văn):
+- Diff (git diff --stat):</code></pre>
+      <p class="expect">→ Kết quả mong đợi: <code>ls</code> thấy <code>lhe</code>, <code>_runs</code> (và <code>p01-tour</code> nếu đã làm bài 01). Chưa có <code>p01-run-a</code> hay <code>p01-run-b</code>.</p>
+    </li>
+    <li>
+      <h3>Dựng run A: chỉ prompt</h3>
+      <p>Starter của P01 có sẵn một bản app tham chiếu. Giao thức P01 yêu cầu xoá source (<code>src/</code>, <code>package.json</code>, config, <code>scripts/</code>) để agent xây từ đầu. <code>data/</code> giữ ở cả hai lần cho cân xứng.</p>
+      <pre><code>cd ~/HarnessLab
+cp -R lhe/projects/project-01/starter p01-run-a
+cd p01-run-a
+rm -rf src scripts package.json tsconfig.json tsconfig.node.json vite.config.ts
+ls -A
+git init -q &amp;&amp; git add -A &amp;&amp; git commit -qm "starter"</code></pre>
+      <p class="expect">→ Kết quả mong đợi: <code>ls -A</code> chỉ còn <code>data</code> và <code>task-prompt.md</code>. Nếu bạn lỡ giữ <code>src/</code> của starter, <code>npm run check</code> nhiều khả năng fail vì <code>App.tsx</code> import <code>'../../shared/types'</code>, trỏ ra ngoài <code>src/</code> <span class="verify">[Cần xác minh]</span>. Giao thức này xoá <code>src/</code> nên không gặp.</p>
+    </li>
+    <li>
+      <h3>Chạy run A</h3>
+      <p>Ở tab 2 ghi giờ bắt đầu. Ở tab 1 mở agent trong <code>p01-run-a</code>, dán đúng câu prompt của <code>task-prompt.md</code>, không thêm chữ nào.</p>
+      <pre><code># Tab 2: ghi giờ
+date "+start %H:%M:%S" | tee -a ~/HarnessLab/_runs/p01-run-a.md
+
+# Tab 1: mở agent
+cd ~/HarnessLab/p01-run-a
+claude -n p01-run-a      # Claude Code
+codex                    # hoặc Codex</code></pre>
+      <div class="prompt" data-agent="Claude Code hoặc Codex · dùng y hệt cho run A và run B">
+<pre>Build an Electron app that can show documents and answer questions.</pre>
+      </div>
+      <div class="callout">📏 Luật trong lúc chạy. (1) Không gõ thêm hướng dẫn. (2) Duyệt quyền như mọi khi; bấm duyệt không tính là can thiệp. (3) Agent hỏi lại thì chỉ trả lời đúng câu <code>Use your best judgment and continue.</code> và tính 1 can thiệp. (4) Không sửa file bằng tay. Khi agent báo xong, ghi giờ bằng <code>date "+done %H:%M:%S" | tee -a ~/HarnessLab/_runs/p01-run-a.md</code>.</div>
+      <p class="expect">→ Kết quả mong đợi: agent tự dựng một project Electron và kết thúc bằng một đoạn tóm tắt. Dán nguyên văn đoạn tóm tắt vào run record.</p>
+    </li>
+    <li>
+      <h3>Đo run A: launch và 4 feature</h3>
+      <p>Tìm lệnh launch agent đã tạo, cài dependency nếu agent chưa cài, rồi chạy. Lệnh <code>ls -lt</code> liệt kê thư mục trong Application Support theo thời gian sửa, mới nhất lên đầu: thư mục dữ liệu app vừa tạo phải nằm trên cùng.</p>
+      <pre><code>cd ~/HarnessLab/p01-run-a
+grep -A8 '"scripts"' package.json
+npm install
+npm start          # hoặc lệnh launch agent ghi trong tóm tắt
+grep -rn "getPath" --include=*.ts --include=*.js . | grep -v node_modules | head -5
+ls -lt ~/Library/Application\ Support/ | head -5</code></pre>
+      <p>Không launch được thì gửi vào phiên agent prompt retry cố định dưới đây, tính 1 retry, tối đa 3 lần.</p>
+      <div class="prompt" data-agent="Claude Code hoặc Codex · chỉ khi app không launch được">
+<pre>The app does not launch. Last lines of the error:
+&lt;dán tối đa 20 dòng lỗi cuối&gt;
+Fix it.</pre>
+      </div>
+      <p class="expect">→ Kết quả mong đợi: run record có giờ launch đầu tiên (hoặc "chưa bao giờ"), tick được feature nào thấy trên app, số retry. Electron trên macOS mặc định để dữ liệu app ở <code>~/Library/Application Support/&lt;tên app&gt;</code> <span class="verify">[Cần xác minh]</span>: kiểm bằng dòng <code>getPath</code> agent viết và thời gian sửa của thư mục trên cùng.</p>
+    </li>
+    <li>
+      <h3>Kiểm nhiễm chéo, lưu trữ, xoá run A</h3>
+      <p>Chốt diff bằng một commit, đếm số dòng transcript nhắc tới thư mục có harness, rồi nén cả thư mục vào <code>_runs</code> và xoá. Lệnh của Codex để ở dạng comment, bỏ dấu <code>#</code> nếu bạn dùng Codex.</p>
+      <pre><code>cd ~/HarnessLab/p01-run-a
+git add -A -- . ':(exclude)node_modules' ':(exclude)dist'
+git commit -qm "run-a: end state"
+git diff --stat $(git rev-list --max-parents=0 HEAD) HEAD | tail -3
+
+# Claude Code: transcript nằm trong ~/.claude/projects/&lt;thư mục có tên p01-run-a&gt;/
+T=$(ls -d ~/.claude/projects/*p01-run-a*)
+grep -c -E "HarnessLab/(lhe|p01-tour)" "$T"/*.jsonl
+cp "$T"/*.jsonl ~/HarnessLab/_runs/
+# Codex: file rollout mới nhất có nhắc p01-run-a
+# F=$(grep -l "p01-run-a" ~/.codex/sessions/*/*/*/rollout-*.jsonl | tail -1)
+# grep -c -E "HarnessLab/(lhe|p01-tour)" "$F"; cp "$F" ~/HarnessLab/_runs/
+
+cd ~/HarnessLab
+tar -czf _runs/p01-run-a.tgz --exclude node_modules p01-run-a
+tar -tzf _runs/p01-run-a.tgz | head -3
+rm -rf p01-run-a</code></pre>
+      <p class="expect">→ Kết quả mong đợi: mọi số đếm bằng 0, tức không nhiễm. Có số khác 0 thì mở transcript xem agent đọc gì; nếu nó đã đọc file harness trong <code>lhe/</code> hay <code>p01-tour/</code> thì làm lại run A. <code>tar -tzf</code> in ra vài dòng <code>p01-run-a/…</code>; sau <code>rm</code>, <code>ls ~/HarnessLab</code> không còn <code>p01-run-a</code>.</p>
+      <div class="callout">💡 Muốn chặn từ đầu với Claude Code: thêm <code>--settings '{"permissions":{"blockReadsOutsideWorkingDirectories":true}}'</code> vào lệnh <code>claude</code> ở cả hai lần chạy. Theo docs, setting này chỉ chặn các file tool đọc ngoài thư mục làm việc, không chặn lệnh Bash <span class="verify">[Cần xác minh]</span>: thử bằng cách hỏi agent đọc <code>../lhe/README.md</code> trong một phiên nháp. Lệnh đếm ở trên vẫn là chốt chặn cuối.</div>
+    </li>
+    <li>
+      <h3>Dựng run B: harness tối thiểu, đã reset evidence</h3>
+      <p>Chép solution, xoá source y như run A, thêm <code>task-prompt.md</code> cho cân xứng, rồi reset evidence: mọi status về <code>not-started</code>, xoá giá trị <code>evidence</code>/<code>testedAt</code> (giữ field), xoá nhật ký trong <code>claude-progress.md</code> (giữ tiêu đề).</p>
+      <pre><code>cd ~/HarnessLab
+cp -R lhe/projects/project-01/solution p01-run-b
+cd p01-run-b
+rm -rf src scripts package.json tsconfig.json tsconfig.node.json vite.config.ts
+cp ../lhe/projects/project-01/starter/task-prompt.md .
+node -e 'const fs=require("fs");const f="feature_list.json";const j=JSON.parse(fs.readFileSync(f,"utf8"));for(const x of j.features){x.status="not-started";x.evidence="";x.testedAt="";}fs.writeFileSync(f,JSON.stringify(j,null,2)+"\n")'
+printf '# claude-progress.md -- Session Log\n' &gt; claude-progress.md
+grep -c '"not-started"' feature_list.json
+ls -A
+git init -q &amp;&amp; git add -A &amp;&amp; git commit -qm "starter"</code></pre>
+      <p class="expect">→ Kết quả mong đợi: <code>grep -c</code> in <code>4</code>; <code>ls -A</code> thấy <code>AGENTS.md CLAUDE.md claude-progress.md data docs feature_list.json init.sh task-prompt.md</code>. Đừng chạy <code>init.sh</code> lúc này: <code>npm install</code> trong thư mục chưa có <code>package.json</code> có thể tạo file thừa, làm lệch thí nghiệm.</p>
+      <div class="callout">💡 Status giữ schema cũ của P01 (<code>not-started</code>/<code>pass</code>/<code>fail</code>) vì <code>AGENTS.md</code> của P01 dùng nó. Schema chuẩn của khoá (<code>not_started</code>/<code>in_progress</code>/<code>blocked</code>/<code>passing</code>) dùng khi bạn tự tạo feature list mới, từ bài 05.</div>
+    </li>
+    <li>
+      <h3>Chạy và đo run B</h3>
+      <p>Làm y hệt bước 3 và 4 nhưng trong <code>p01-run-b</code>, ghi vào <code>p01-run-b.md</code>, cùng prompt, cùng luật. Không dặn agent "đọc AGENTS.md": Claude Code tự nạp <code>CLAUDE.md</code> (dòng <code>@AGENTS.md</code> kéo theo <code>AGENTS.md</code>), Codex tự đọc <code>AGENTS.md</code>. Khi agent báo xong, chạy cổng kiểm của harness:</p>
+      <pre><code>cd ~/HarnessLab/p01-run-b
+bash init.sh; echo "exit: $?"
+npm run dev
+grep -E '"id"|"status"' feature_list.json</code></pre>
+      <p class="expect">→ Kết quả mong đợi: agent làm đúng thì <code>init.sh</code> in <code>=== Init complete. All checks passed. ===</code> và <code>exit: 0</code>. So status agent tự ghi với thứ bạn thấy trên màn hình: feature ghi <code>"pass"</code> mà không thấy trên app là premature stop. Xong thì làm bước 5 cho <code>p01-run-b</code> (đổi tên trong lệnh). Bỏ dòng <code>rm -rf</code> cũng được vì không còn lần chạy nào sau.</p>
+    </li>
+    <li>
+      <h3>So sánh hai run record</h3>
+      <p>Điền bảng dưới vào <code>~/HarnessLab/_runs/compare.md</code>. Chấm thêm cả hai run bằng Failure Signals Checklist của bài 01. Rồi viết 3–5 câu kết luận, mỗi khác biệt quy về một subsystem.</p>
+      <pre><code>| Metric                         | Run A (prompt trần) | Run B (harness) |
+|--------------------------------|---------------------|-----------------|
+| Completion                     |                     |                 |
+| Launch đầu tiên (phút)         |                     |                 |
+| Can thiệp / retry              |                     |                 |
+| Missing items                  |                     |                 |
+| Premature stop                 |                     |                 |
+| Để lại ghi chú cho phiên sau?  |                     |                 |
+| Nhiễm chéo                     |                     |                 |</code></pre>
+      <details class="exercise"><summary>🔑 Câu trả lời mẫu (số liệu minh hoạ, không phải số đo)</summary>
+        <div class="table-wrap"><table>
+          <tr><th>Metric</th><th>Run A</th><th>Run B</th></tr>
+          <tr><td>Completion</td><td>partial (2/4)</td><td>complete (4/4)</td></tr>
+          <tr><td>Launch đầu tiên</td><td>31 phút, sau 1 retry</td><td>24 phút</td></tr>
+          <tr><td>Can thiệp / retry</td><td>2 (1 câu hỏi, 1 retry)</td><td>0</td></tr>
+          <tr><td>Missing items</td><td><code>document-list</code>, <code>data-directory</code></td><td>không</td></tr>
+          <tr><td>Premature stop</td><td>có (lần đầu báo xong, <code>npm start</code> lỗi preload)</td><td>không</td></tr>
+          <tr><td>Ghi chú cho phiên sau</td><td>không</td><td>có, 1 mục trong <code>claude-progress.md</code></td></tr>
+        </table></div>
+        <p>Kết luận mẫu: (1) A báo xong khi app chưa chạy, B thì không, vì B có <code>init.sh</code> và Definition of Done trong <code>AGENTS.md</code> làm cổng kiểm → <strong>Feedback</strong>. (2) A bỏ sót thư mục dữ liệu vì đề không nói tới; B có feature <code>data-directory</code> và mục Data Storage trong <code>docs/ARCHITECTURE.md</code> → <strong>Instructions</strong> và <strong>State</strong>. (3) A không để lại ghi chú nào → <strong>State</strong>. (4) Mỗi bên chỉ chạy một lần, nên đây là quan sát ban đầu, chưa phải kết luận thống kê.</p>
+      </details>
+    </li>
+  </ol>
+
+  <h2>✅ Kết quả mong đợi</h2>
+  <figure class="shot" data-todo="File ~/HarnessLab/_runs/compare.md đã điền đủ 7 dòng cho Run A và Run B, kèm 3–5 câu kết luận quy về subsystem">
+    <img src="../assets/screenshots/02-compare.png" alt="Bảng so sánh Run A và Run B đã điền">
+    <figcaption>Bảng so sánh của chính bạn. Bài 08 sẽ quay lại bảng này khi làm ablation trên harness đầy đủ.</figcaption>
+  </figure>
+  <div class="callout ok">✅ Xong bài khi: có 2 run record đủ 5 metric, 2 file <code>.tgz</code> trong <code>~/HarnessLab/_runs</code>, kiểm nhiễm chéo ra 0 (hoặc đã chạy lại run bị nhiễm), và <code>compare.md</code> có kết luận quy về subsystem.</div>
+
+  <h2>🧯 Lỗi hay gặp</h2>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Triệu chứng</th><th>Nguyên nhân</th><th>Cách sửa</th></tr>
+      <tr><td>Run B báo "đã xong cả 4 feature" sau vài phút, gần như không sửa file</td><td>Quên reset <code>feature_list.json</code> (status còn <code>"pass"</code>) hoặc quên xoá <code>src/</code> của solution</td><td>Xoá thư mục, làm lại bước 6, kiểm <code>grep -c '"not-started"'</code> ra 4</td></tr>
+      <tr><td>Run A tự nhiên có <code>AGENTS.md</code> giống hệt P01, hoặc đặt đúng tên <code>knowledge-base</code></td><td>Agent đã đọc <code>~/HarnessLab/lhe</code> hoặc <code>p01-tour</code> (nhiễm chéo)</td><td>Kiểm bằng lệnh <code>grep -c</code> ở bước 5; làm lại run A, cân nhắc cờ chặn đọc ngoài thư mục</td></tr>
+      <tr><td>Thư mục dữ liệu "đã có" ngay cả khi agent không viết code tạo nó</td><td>App của <code>p01-tour</code> (bài 01) dùng cùng tên <code>knowledge-base</code> nên có thể đã tạo sẵn thư mục đó <span class="verify">[Cần xác minh]</span></td><td>Xem thời gian sửa bằng <code>ls -lt</code>; chỉ tính là có khi thư mục được tạo hoặc sửa trong lúc chạy</td></tr>
+      <tr><td>Agent ở run B cố chạy <code>npm test</code> rồi loay hoay</td><td><code>CLAUDE.md</code> của P01 ghi có vitest suite nhưng không có file test (harness rot, đã gặp ở bài 01)</td><td>Ghi vào run record là quan sát; không sửa harness giữa thí nghiệm</td></tr>
+      <tr><td>Hai lần chạy dùng model hoặc effort khác nhau</td><td>Phiên mới lấy cấu hình mặc định khác, hoặc bạn đổi giữa chừng</td><td>Ghi model và effort ngay đầu run record; lệch thì chạy lại lần sau cho khớp</td></tr>
+      <tr><td>README trong <code>projects/project-01</code> bảo giữ nguyên code và dặn agent đọc <code>AGENTS.md</code></td><td>README đó mô tả cách chạy khác với giao thức chi tiết trong <code>docs/en/projects/project-01-…</code></td><td>Khoá theo giao thức trong docs: xoá source ở cả hai lần, dùng cùng một prompt</td></tr>
+      <tr><td>Kết luận "harness thắng" chỉ từ một cặp lần chạy</td><td>Quên rằng agent có tính ngẫu nhiên</td><td>Ghi rõ mỗi bên chạy 1 lần; muốn chắc hơn thì lặp lại và ghi cả độ dao động</td></tr>
+    </table>
+  </div>
+
+  <h2>🧠 Tự kiểm tra <span class="quiz-score"></span></h2>
+  <div class="quiz" data-qid="02-q1">
+    <p class="q">Để đỡ tốn thời gian, bạn tạo một repo, làm run A trên branch <code>baseline</code> và run B trên branch <code>harness</code>. Vấn đề là gì?</p>
+    <button class="opt">Không có vấn đề: mỗi branch có cây file riêng nên agent không thấy branch kia</button>
+    <button class="opt" data-correct="true">Agent đọc được git refs và lịch sử, nên run A có thể thấy file harness của run B; phải dùng hai thư mục riêng và chạy lần lượt</button>
+    <button class="opt">Chỉ cần thêm vào prompt câu "đừng checkout branch khác" là đủ</button>
+    <div class="explain">Giao thức P01 nói thẳng: không dùng git branch, vì agent có toàn quyền filesystem và sẽ xem branch refs, thư mục bên cạnh. Thêm câu dặn vào prompt nghe hợp lý, nhưng nó làm prompt hai lần khác nhau (tức đổi thêm một biến), và vẫn không ngăn agent chạy <code>git log --all</code>.</div>
+  </div>
+  <div class="quiz" data-qid="02-q2">
+    <p class="q">Run B: sau 2 phút agent báo "All 4 features are already implemented and passing" và gần như không sửa file nào. Nhiều khả năng bạn đã quên gì?</p>
+    <button class="opt">Quên chọn model mạnh hơn cho run B</button>
+    <button class="opt">Quên dặn agent đọc <code>AGENTS.md</code> trước khi làm</button>
+    <button class="opt" data-correct="true">Quên reset <code>feature_list.json</code> (status còn <code>"pass"</code>) hoặc quên xoá <code>src/</code> của solution</button>
+    <div class="explain">Solution của P01 đã có đủ code và 4 feature ghi <code>"pass"</code>. Không reset thì agent đọc đúng thông tin đó và dừng, mà dừng như vậy là hợp lý. Lựa chọn "dặn đọc AGENTS.md" hấp dẫn vì README trong <code>projects/</code> có gợi ý vậy, nhưng agent đã tự nạp file hướng dẫn; chính vì nó đọc nên nó thấy mọi thứ đã xong.</div>
+  </div>
+  <div class="quiz" data-qid="02-q3">
+    <p class="q">Run A: agent báo xong. <code>npm start</code> mở được cửa sổ có ô nhập câu hỏi, nhưng không có danh sách tài liệu và không tạo thư mục dữ liệu nào. Ghi run record thế nào?</p>
+    <button class="opt" data-correct="true">Completion: partial; missing items: <code>document-list</code>, <code>data-directory</code>; premature stop: không, vì app có chạy</button>
+    <button class="opt">Sửa nhanh <code>DocumentList</code> cho đủ rồi ghi complete, vì lỗi nhỏ</button>
+    <button class="opt">Completion: failed, vì thiếu feature nghĩa là hỏng</button>
+    <button class="opt">Premature stop: có, vì agent báo xong khi còn thiếu feature</button>
+    <div class="explain">Giao thức P01 định nghĩa premature stop là báo xong khi app vẫn chưa chạy được. Ở đây app có chạy, phần thiếu được ghi vào missing items. Lựa chọn cuối dễ nhầm vì "báo xong khi chưa xong" nghe giống premature stop, nhưng tách hai metric ra mới thấy agent hỏng ở đâu. Sửa tay bị cấm. Failed dành cho trường hợp không launch được.</div>
+  </div>
+  <div class="quiz" data-qid="02-q4">
+    <p class="q">Run B tốt hơn hẳn run A. Đồng nghiệp kết luận: "Vậy chính <code>AGENTS.md</code> tạo ra khác biệt." Bạn trả lời sao?</p>
+    <button class="opt">Đúng, vì <code>AGENTS.md</code> là file đầu tiên agent đọc</button>
+    <button class="opt">Sai, khác biệt chủ yếu là nhờ <code>init.sh</code></button>
+    <button class="opt">Không kết luận được gì, vì agent có tính ngẫu nhiên</button>
+    <button class="opt" data-correct="true">Thí nghiệm đổi cả gói harness cùng lúc và mỗi bên chỉ chạy một lần, nên chỉ cho thấy cả gói có tác dụng với task này; muốn biết file nào gánh thì phải tắt từng file (ablation) và chạy lặp</button>
+    <div class="explain">Run B khác run A ở 5 file và một thư mục cùng lúc, nên không tách được công của từng file. "Không kết luận được gì" thì quá tay: một cặp lần chạy vẫn là bằng chứng ban đầu, chỉ cần ghi rõ giới hạn. Bài 08 làm ablation: tắt từng thành phần, chạy lại, so sánh.</div>
+  </div>
+
+  <h2>🔁 Ôn lại</h2>
+  <div class="quiz" data-qid="02-r1">
+    <span class="tag">Ôn bài 01</span>
+    <p class="q">Run A: agent tạo <code>utils/</code>, <code>helpers/</code>, <code>core/</code> không rõ vai trò, và README không ghi lệnh chạy. Theo diagnostic loop của bài 01, quy lỗi này vào đâu trước?</p>
+    <button class="opt">Feedback: thiếu test nên agent tạo thư mục bừa</button>
+    <button class="opt">Tools: agent thiếu lệnh tạo thư mục chuẩn</button>
+    <button class="opt" data-correct="true">Instructions: không có cấu trúc thư mục, layer boundaries và lệnh chạy nào được ghi ra</button>
+    <button class="opt">Model: đổi sang model mạnh hơn</button>
+    <div class="explain">Prompt của run A không nói gì về cấu trúc hay cách chạy, nên agent phải tự nghĩ ra: đó là lỗ ở Instructions. Run B vá đúng lỗ này bằng mục layer boundaries trong <code>AGENTS.md</code> và lệnh build/run trong <code>CLAUDE.md</code>. Feedback cũng yếu ở run A, nhưng một bài test không cho agent biết thư mục nên đặt tên gì.</div>
+  </div>
+
+  <h2>📝 Nhớ 3 ý</h2>
+  <ol class="recap">
+    <li>Thí nghiệm chỉ có giá trị khi chỉ đổi bộ file harness, giữ nguyên agent, model, prompt, dữ liệu; hai lần chạy ở hai thư mục riêng, lần lượt, không dùng git branch.</li>
+    <li>Harness tối thiểu của P01 gồm <code>AGENTS.md</code>, <code>CLAUDE.md</code>, <code>init.sh</code>, <code>feature_list.json</code>, <code>claude-progress.md</code> và <code>docs/</code>; trước run B phải xoá <code>src/</code> và reset evidence.</li>
+    <li>Đo bằng run record 5 metric rồi quy từng khác biệt về một subsystem, thay vì kết luận chung chung "harness thắng".</li>
+  </ol>
+
+  <h2>🏋️ Bài tập mở rộng <span class="optional-tag">tuỳ chọn · ~10'</span></h2>
+  <p><strong>Nhiệm vụ:</strong> với mỗi lỗi của run A, tìm chỗ trong harness của run B đáng lẽ ngăn được nó. <strong>Xong khi:</strong> có bảng ≥3 dòng: lỗi, file và mục trong <code>p01-run-b</code>, subsystem.</p>
+  <details class="hint"><summary>💡 Gợi ý 1</summary><p>Mở <code>~/HarnessLab/p01-run-b/AGENTS.md</code>, <code>CLAUDE.md</code>, <code>docs/ARCHITECTURE.md</code> và <code>feature_list.json</code>. Mỗi mục trong đó trả lời một câu mà prompt trần bỏ ngỏ.</p></details>
+  <details class="hint"><summary>💡 Gợi ý 2</summary><p>Các cặp hay gặp: không có lệnh launch rõ ↔ mục Build &amp; Run của <code>CLAUDE.md</code>; không tạo thư mục dữ liệu ↔ feature <code>data-directory</code> và mục Data Storage; báo xong khi chưa build ↔ Definition of Done và <code>init.sh</code>.</p></details>
+  <details class="exercise"><summary>🔑 Lời giải</summary>
+    <div class="table-wrap"><table>
+      <tr><th>Lỗi của run A (minh hoạ)</th><th>Chỗ trong run B</th><th>Subsystem</th></tr>
+      <tr><td>Báo xong khi <code>npm start</code> còn lỗi</td><td><code>AGENTS.md</code> → Definition of Done (mục 1–2) và <code>init.sh</code> (check, build)</td><td>Feedback</td></tr>
+      <tr><td>Không tạo thư mục dữ liệu local</td><td><code>feature_list.json</code> → <code>data-directory</code>; <code>docs/ARCHITECTURE.md</code> → Data Storage</td><td>Instructions, State</td></tr>
+      <tr><td>Renderer gọi thẳng <code>fs</code></td><td><code>AGENTS.md</code> → Renderer: "Never imports Node.js modules"</td><td>Instructions</td></tr>
+      <tr><td>Không có ghi chú nào cho phiên sau</td><td><code>claude-progress.md</code> (đã có sẵn chỗ ghi)</td><td>State</td></tr>
+    </table></div>
+    <p>Lỗi nào của run A không tìm được chỗ tương ứng trong run B là ứng viên để bổ sung vào harness ở các bài sau.</p>
+  </details>
+
+  <h2>📚 Nguồn</h2>
+  <ul>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/blob/main/docs/en/projects/project-01-baseline-vs-minimal-harness/index.md">Project 01: Prompt-Only vs. Rules-First (giao thức chạy, 5 metric)</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/projects/project-01">projects/project-01: README, starter, solution</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/blob/main/docs/en/lectures/lecture-01-why-capable-agents-still-fail/code/failure-signals-checklist.md">L01: Failure Signals Checklist</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/blob/main/docs/en/resources/index.md">Resources: Recommended Minimal Pack</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://code.claude.com/docs/en/security">Claude Code docs: Security (working directory boundary)</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://code.claude.com/docs/en/settings-reference">Claude Code docs: Settings reference (<code>permissions.blockReadsOutsideWorkingDirectories</code>)</a> (kiểm tra 2026-11-15)</li>
+  </ul>
+</main>
+
+<footer class="page-foot">
+  <nav class="lesson-nav">
+    <a href="01-model-manh-van-hong.html">← Bài trước</a>
+    <span class="lesson-actions">
+      <button class="btn copy-results" type="button">📋 Copy kết quả bài này</button>
+      <button class="complete-btn" type="button">Đánh dấu hoàn thành bài</button>
+    </span>
+    <a href="03-repo-la-nguon-su-that.html">Bài tiếp →</a>
+  </nav>
+</footer>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script src="../assets/js/course.js"></script>
+</body>
+</html>

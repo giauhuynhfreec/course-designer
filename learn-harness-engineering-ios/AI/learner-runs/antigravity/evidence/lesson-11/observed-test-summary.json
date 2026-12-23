@@ -1,0 +1,12 @@
+{
+  "result": "Failed",
+  "totalTestCount": 1,
+  "passedTests": 0,
+  "failedTests": 1,
+  "testFailures": [
+    {
+      "testIdentifier": 1,
+      "failureText": "XCTAssertTrue failed - Đoạn cuối đã import phải có kết quả tìm."
+    }
+  ]
+}

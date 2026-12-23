@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 03 · Repo là nguồn sự thật, AGENTS.md là bản đồ</title>
+<link rel="stylesheet" href="../assets/css/course.css">
+<link rel="icon" href="../assets/favicon.png" sizes="128x128" type="image/png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-course="learn-harness-engineering" data-lesson="03">
+<header class="page-head">
+  <a class="crumb" href="../index.html">← Mục lục</a>
+  <div class="kicker">Bài 03 · ⏱ 45' <span class="optional-tag">(+30' lab mở rộng tuỳ chọn)</span></div>
+  <h1>Repo là nguồn sự thật, AGENTS.md là bản đồ</h1>
+  <ul class="objectives">
+    <li>🎯 Sau bài này bạn có thể chạy Fresh Session Test 5 câu trên <code>~/HarnessLab/p02</code> và chỉ ra câu nào agent không trả lời được chỉ từ repo.</li>
+    <li>🎯 Sau bài này bạn có thể viết lại <code>AGENTS.md</code> thành một bản đồ ngắn (tổng quan, lệnh chạy và kiểm, hard constraint có nguồn, link tới docs theo chủ đề) và thêm <code>session-handoff.md</code>.</li>
+    <li>🎯 Sau bài này bạn có thể chấm repo bằng <code>repo-reader.ts</code> trước và sau khi sửa, rồi giải thích vì sao điểm số không đo chất lượng bản đồ.</li>
+  </ul>
+  <nav class="journey" aria-label="Lộ trình">
+    <a href="01-model-manh-van-hong.html" data-lesson="01">01</a>
+    <a href="02-thi-nghiem-prompt-vs-harness.html" data-lesson="02">02</a>
+    <a href="03-repo-la-nguon-su-that.html" data-lesson="03">03</a>
+    <a href="04-noi-cac-phien.html" data-lesson="04">04</a>
+    <a href="05-mot-feature-mot-luc.html" data-lesson="05">05</a>
+    <a href="06-dung-tin-xong-roi.html" data-lesson="06">06</a>
+    <a href="07-quan-sat-va-ban-giao-sach.html" data-lesson="07">07</a>
+    <a href="08-capstone-harness-day-du.html" data-lesson="08">08</a>
+    <a href="09-loop-engineering.html" data-lesson="09">09</a>
+    <a href="10-graph-engineering.html" data-lesson="10">10</a>
+    <a href="11-harness-claude-code-codex.html" data-lesson="11">11</a>
+    <a href="12-harness-cho-repo-ios.html" data-lesson="12">12</a>
+    <a href="13-tong-ket.html" data-lesson="13">13</a>
+  </nav>
+</header>
+
+<main>
+  <h2>🖼 Bức tranh lớn</h2>
+  <figure>
+    <svg viewBox="0 0 720 330" role="img" aria-labelledby="t03-bigpic">
+      <title id="t03-bigpic">Phiên agent mới chỉ thấy prompt, file trong repo và output của tool; Slack, Confluence, Jira và kiến thức trong đầu người nằm ngoài tầm nhìn</title>
+      <defs>
+        <marker id="m03" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+        </marker>
+      </defs>
+      <rect x="16" y="16" width="300" height="300" rx="16" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="2"/>
+      <text x="166" y="42" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor">Agent chỉ thấy 3 nguồn</text>
+      <rect x="36" y="60" width="260" height="52" rx="10" fill="var(--surface)" stroke="currentColor"/>
+      <text x="166" y="82" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Prompt, mô tả task</text>
+      <text x="166" y="100" text-anchor="middle" font-size="11" fill="var(--muted)">thứ bạn gõ lúc mở phiên</text>
+      <rect x="36" y="128" width="260" height="72" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+      <text x="166" y="152" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">File trong repo</text>
+      <text x="166" y="172" text-anchor="middle" font-size="11" fill="currentColor">AGENTS.md · docs/ · feature_list.json</text>
+      <text x="166" y="190" text-anchor="middle" font-size="11" fill="currentColor">session-handoff.md · git log</text>
+      <rect x="36" y="216" width="260" height="52" rx="10" fill="var(--surface)" stroke="currentColor"/>
+      <text x="166" y="238" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Output của tool</text>
+      <text x="166" y="256" text-anchor="middle" font-size="11" fill="var(--muted)">shell, npm run check, test</text>
+      <rect x="340" y="96" width="130" height="60" rx="12" fill="var(--surface-2)" stroke="currentColor" stroke-width="2"/>
+      <text x="405" y="122" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Phiên agent mới</text>
+      <text x="405" y="141" text-anchor="middle" font-size="11" fill="var(--muted)">không nhớ gì</text>
+      <line x1="296" y1="86" x2="338" y2="112" stroke="currentColor" marker-end="url(#m03)"/>
+      <line x1="296" y1="164" x2="338" y2="126" stroke="currentColor" marker-end="url(#m03)"/>
+      <line x1="296" y1="242" x2="338" y2="140" stroke="currentColor" marker-end="url(#m03)"/>
+      <rect x="500" y="16" width="204" height="300" rx="16" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="2"/>
+      <text x="602" y="42" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor">Agent không thấy</text>
+      <text x="602" y="82" text-anchor="middle" font-size="13" fill="currentColor">✗ Slack</text>
+      <text x="602" y="112" text-anchor="middle" font-size="13" fill="currentColor">✗ Confluence, Jira</text>
+      <text x="602" y="142" text-anchor="middle" font-size="13" fill="currentColor">✗ Đầu của senior</text>
+      <text x="602" y="172" text-anchor="middle" font-size="13" fill="currentColor">✗ Họp chiều thứ Sáu</text>
+      <text x="602" y="202" text-anchor="middle" font-size="13" fill="currentColor">✗ Phiên chat hôm qua</text>
+      <line x1="500" y1="262" x2="300" y2="180" stroke="currentColor" stroke-dasharray="6 4" marker-end="url(#m03)"/>
+      <text x="420" y="262" text-anchor="middle" font-size="12" fill="currentColor">ghi vào repo</text>
+      <text x="420" y="279" text-anchor="middle" font-size="12" fill="currentColor">thì mới tồn tại</text>
+    </svg>
+    <figcaption>Thế giới của agent là repo. Muốn agent biết một quyết định, phải đưa quyết định đó vào file trong repo; <code>AGENTS.md</code> là tấm bản đồ chỉ agent tới đúng file.</figcaption>
+  </figure>
+  <p>Bài 02 cho thấy cùng một agent làm khác hẳn khi repo có sẵn file hướng dẫn. Bài này hỏi tiếp: file hướng dẫn nên viết thế nào. Câu trả lời của L03 và L04 nghe ngược trực giác: không phải viết nhiều hơn, mà đặt đúng chỗ và giữ entry file thật ngắn. Bạn sẽ đo bản đồ của Project 02 bằng một phiên agent mới, sửa nó, rồi đo lại.</p>
+
+  <h2>💡 Ý chính</h2>
+  <div class="idea">
+    <h3>Repo là system of record</h3>
+    <figure>
+      <pre class="mermaid">
+flowchart LR
+  Slack["Quy ước trong Slack"] --> W["Ghi vào file trong repo<br/>AGENTS.md, docs/, session-handoff.md"]
+  Conf["Quyết định trong Confluence, Jira"] --> W
+  Head["Kinh nghiệm trong đầu senior"] --> W
+  W --> R["Repo là nguồn sự thật"]
+  R --> A["Phiên agent mới<br/>đọc thẳng repo"]
+      </pre>
+      <figcaption>Theo L03: thông tin không nằm trong repo thì với agent là không tồn tại. Việc cần làm không phải "viết thêm tài liệu", mà đưa thông tin quyết định vào đúng chỗ trong repo.</figcaption>
+    </figure>
+    <p class="analogy">Bệnh án treo đầu giường ở bệnh viện: bác sĩ ca đêm chỉ biết những gì ghi trong bệnh án. Điều bác sĩ ca ngày dặn miệng y tá mà không ghi lại thì ca đêm coi như không có. Ứng vào đây: bệnh án là repo, lời dặn miệng là Slack hay cuộc họp, bác sĩ ca đêm là phiên agent mới. Ví dụ hụt ở chỗ: bác sĩ ca đêm còn gọi điện hỏi được, agent thì không hỏi ai được.</p>
+    <p class="define">System of record (nguồn sự thật) nghĩa là repo có tiếng nói cuối cùng về quyết định, kiến trúc, trạng thái và cách kiểm; thứ không có trong repo thì agent không thể biết.</p>
+  </div>
+
+  <div class="idea">
+    <h3>Fresh Session Test: 5 câu hỏi cho một phiên mới</h3>
+    <figure>
+      <pre class="mermaid">
+flowchart LR
+  Q1["1. Hệ thống này là gì?"] --> A1["AGENTS.md, docs/PRODUCT.md"]
+  Q2["2. Code tổ chức thế nào?"] --> A2["docs/ARCHITECTURE.md"]
+  Q3["3. Chạy bằng lệnh nào?"] --> A3["Quick start trong AGENTS.md, init.sh"]
+  Q4["4. Kiểm bằng lệnh nào?"] --> A4["npm run check, test, lint"]
+  Q5["5. Đang tới đâu?"] --> A5["feature_list.json, session-handoff.md, git log"]
+  A1 --> OK["Phiên mới tự bắt đầu<br/>không cần hỏi người"]
+  A2 --> OK
+  A3 --> OK
+  A4 --> OK
+  A5 --> OK
+      </pre>
+      <figcaption>5 câu của L03, ứng với file trả lời trong Project 02. Câu nào agent phải đoán là chỗ bản đồ còn trống, và phiên nào cũng phải đoán lại từ đầu.</figcaption>
+    </figure>
+    <p class="analogy">Ngày đầu của thợ mới ở xưởng: bạn đưa chìa khoá, tủ hồ sơ rồi đi vắng. Đọc hồ sơ mà họ tự biết xưởng làm gì, bố trí ra sao, bật máy, kiểm hàng thế nào, đơn nào đang dở, thì hồ sơ đủ. Ứng vào đây: tủ hồ sơ là repo, thợ mới là phiên agent không ai dặn. Ví dụ hụt ở chỗ: thợ mới hay ngại đoán, agent thì đoán rất tự tin, nên lỗ hổng khó lộ ra.</p>
+    <p class="define">Fresh Session Test là mở một phiên agent mới, không kể gì thêm, bắt nó chỉ dựa vào repo trả lời 5 câu; câu nào sai hoặc bỏ trống là chỗ bản đồ còn thiếu.</p>
+  </div>
+
+  <div class="idea">
+    <h3>AGENTS.md là bản đồ, không phải bách khoa toàn thư</h3>
+    <figure>
+      <svg viewBox="0 0 720 300" role="img" aria-labelledby="t03-map">
+        <title id="t03-map">Một file hướng dẫn 600 dòng làm rule ở giữa bị chìm, so với AGENTS.md ngắn trỏ tới các docs theo chủ đề</title>
+        <defs>
+          <marker id="m03b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+          </marker>
+        </defs>
+        <text x="170" y="24" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Một file 600 dòng</text>
+        <rect x="90" y="40" width="130" height="60" fill="var(--ok-soft)" stroke="var(--ok)"/>
+        <text x="155" y="74" text-anchor="middle" font-size="12" fill="currentColor">đầu file: dễ nhớ</text>
+        <rect x="90" y="100" width="130" height="120" fill="var(--bad-soft)" stroke="var(--bad)"/>
+        <text x="155" y="150" text-anchor="middle" font-size="12" fill="currentColor">giữa file:</text>
+        <text x="155" y="168" text-anchor="middle" font-size="12" fill="currentColor">dễ bị bỏ qua</text>
+        <rect x="90" y="220" width="130" height="60" fill="var(--ok-soft)" stroke="var(--ok)"/>
+        <text x="155" y="254" text-anchor="middle" font-size="12" fill="currentColor">cuối file: dễ nhớ</text>
+        <line x1="220" y1="190" x2="240" y2="190" stroke="var(--bad)" stroke-width="2"/>
+        <text x="244" y="186" font-size="11" fill="currentColor">dòng 300:</text>
+        <text x="244" y="202" font-size="11" fill="currentColor">rule bảo mật</text>
+        <text x="244" y="218" font-size="11" fill="currentColor">bị chìm</text>
+        <line x1="360" y1="16" x2="360" y2="290" stroke="var(--border)"/>
+        <text x="545" y="24" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Bản đồ ngắn + docs theo chủ đề</text>
+        <rect x="380" y="50" width="150" height="120" rx="12" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+        <text x="455" y="74" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">AGENTS.md</text>
+        <text x="455" y="96" text-anchor="middle" font-size="11" fill="currentColor">tổng quan 1–2 câu</text>
+        <text x="455" y="114" text-anchor="middle" font-size="11" fill="currentColor">lệnh chạy, lệnh kiểm</text>
+        <text x="455" y="132" text-anchor="middle" font-size="11" fill="currentColor">≤15 hard constraint</text>
+        <text x="455" y="150" text-anchor="middle" font-size="11" fill="currentColor">link docs + khi nào đọc</text>
+        <rect x="566" y="40" width="144" height="44" rx="8" fill="var(--surface)" stroke="currentColor"/>
+        <text x="638" y="59" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">ARCHITECTURE.md</text>
+        <text x="638" y="75" text-anchor="middle" font-size="10" fill="var(--muted)">đọc khi sửa layer, IPC</text>
+        <rect x="566" y="96" width="144" height="44" rx="8" fill="var(--surface)" stroke="currentColor"/>
+        <text x="638" y="115" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">PRODUCT.md</text>
+        <text x="638" y="131" text-anchor="middle" font-size="10" fill="var(--muted)">đọc khi thêm feature</text>
+        <rect x="566" y="152" width="144" height="44" rx="8" fill="var(--surface)" stroke="currentColor"/>
+        <text x="638" y="171" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">session-handoff.md</text>
+        <text x="638" y="187" text-anchor="middle" font-size="10" fill="var(--muted)">đọc đầu mỗi phiên</text>
+        <line x1="530" y1="100" x2="564" y2="62" stroke="currentColor" marker-end="url(#m03b)"/>
+        <line x1="530" y1="110" x2="564" y2="118" stroke="currentColor" marker-end="url(#m03b)"/>
+        <line x1="530" y1="120" x2="564" y2="174" stroke="currentColor" marker-end="url(#m03b)"/>
+        <text x="545" y="240" text-anchor="middle" font-size="12" fill="currentColor">chi tiết chỉ mở khi task cần</text>
+        <text x="545" y="258" text-anchor="middle" font-size="12" fill="var(--muted)">(reveal on demand)</text>
+      </svg>
+      <figcaption>Bên trái là minh hoạ định tính của hiệu ứng "lost in the middle" (Liu et al., 2023): model dùng thông tin ở giữa văn bản dài kém hơn ở đầu và cuối. Bên phải là cách tách của L04.</figcaption>
+    </figure>
+    <p class="analogy">Bảng ở cửa ga tàu điện chỉ có tên tuyến và lối ra; lịch tàu chi tiết dán ở từng sân ga. Ứng vào đây: bảng cửa ga là <code>AGENTS.md</code>, bảng ở sân ga là các file trong <code>docs/</code>. Ví dụ hụt ở chỗ: hành khách tự biết mình cần tuyến nào, còn agent cần được ghi rõ "đọc file này khi nào".</p>
+    <p class="define">Entry file là <code>AGENTS.md</code> ngắn chỉ chứa tổng quan, lệnh chạy và kiểm, tối đa khoảng 15 hard constraint (rule không được phá) và link tới docs theo chủ đề kèm điều kiện đọc; chi tiết chỉ mở khi task cần (reveal on demand).</p>
+    <div class="callout warn">⚠️ Con số độ dài lệch nhau giữa các nguồn: L03 nói 50–100 dòng, L04 nói 50–200 dòng, OpenAI dùng khoảng 100 dòng làm mục lục, mẫu <code>AGENTS-short.md</code> của L04 chỉ 15 dòng. Đừng chạy theo con số; tiêu chí là chỉ giữ thứ mọi phiên đều cần. Ngắn cũng không chắc tốt hơn: nghiên cứu của ETH Zurich thấy context file nói chung không tăng tỉ lệ thành công mà tăng chi phí suy luận hơn 20%; nghiên cứu của Lulla et al. đo được thời gian chạy trung vị giảm 28,64% khi có AGENTS.md, nhưng chỉ đo hiệu suất, không đo đúng sai. Cách duy nhất chắc chắn là thử trên chính task của bạn.</div>
+  </div>
+
+  <div class="idea">
+    <h3>Mỗi rule có nguồn, điều kiện áp dụng, điều kiện hết hạn</h3>
+    <figure>
+      <pre class="mermaid">
+stateDiagram-v2
+  state "Mới thêm, có ghi nguồn" as Moi
+  state "Đang áp dụng" as ApDung
+  state "Hết hạn" as HetHan
+  state "Lỗi thời, lệch với code" as LoiThoi
+  [*] --> Moi: agent sai thì ghi rule kèm lý do
+  Moi --> ApDung: task khớp điều kiện áp dụng
+  ApDung --> HetHan: điều kiện hết hạn xảy ra
+  ApDung --> LoiThoi: code đổi mà rule không đổi
+  HetHan --> [*]: xoá khỏi file
+  LoiThoi --> [*]: audit rồi sửa hoặc xoá
+      </pre>
+      <figcaption>Vòng đời một rule. L04 yêu cầu mỗi rule ghi nguồn (vì sao có), điều kiện áp dụng (khi nào cần) và điều kiện hết hạn (khi nào xoá). Rule lỗi thời nguy hiểm hơn không có rule: agent tin nó tuyệt đối.</figcaption>
+    </figure>
+    <p class="analogy">Biển tạm ở công trường "Cấm rẽ trái do thi công cầu, tới 30/6" có lý do, phạm vi và ngày gỡ; biển không ghi ngày gỡ sẽ nằm đó sau khi cầu xong. Ứng vào đây: biển là rule, lý do là nguồn, đoạn đường là điều kiện áp dụng, ngày gỡ là điều kiện hết hạn. Ví dụ hụt ở chỗ: tài xế tự thấy cầu đã xong, agent không nhìn ra ngoài repo nên vẫn tuân theo biển cũ.</p>
+    <p class="define">Một rule tốt ghi kèm nguồn, điều kiện áp dụng và điều kiện hết hạn, để file hướng dẫn không phình mãi và không lệch dần khỏi code (knowledge decay: tài liệu cũ đi so với code).</p>
+    <pre><code>1. Renderer never imports Node modules (fs, path, electron).
+   (source: docs/ARCHITECTURE.md · applies: any file in src/renderer · expires: never)
+2. Do not mark a feature "pass" until npm run check passes and you saw it in the app.
+   (source: P01 Definition of Done · applies: every feature · expires: when E2E tests exist)</code></pre>
+  </div>
+
+  <h2>🧰 Chuẩn bị</h2>
+  <ul class="checklist">
+    <li><label><input type="checkbox"> Đã có <code>~/HarnessLab/lhe</code> (bài 01) và làm xong bài 02.</label></li>
+    <li><label><input type="checkbox"> Node v22 và npm. Lần đầu chạy <code>npx tsx</code>, npx sẽ hỏi tải gói <code>tsx</code> tạm thời.</label></li>
+    <li><label><input type="checkbox"> Claude Code hoặc Codex.</label></li>
+    <li><label><input type="checkbox"> File ghi chép <code>~/HarnessLab/_runs/p02-fresh.md</code> cho câu trả lời của hai lần test.</label></li>
+  </ul>
+
+  <h2>🛠 Thực hành <span class="optional-tag">~30'</span></h2>
+  <ol class="steps">
+    <li>
+      <h3>Dựng <code>~/HarnessLab/p02</code> từ starter</h3>
+      <p>Starter của P02 là code P01 cộng ba feature còn dở, với <code>AGENTS.md</code> 20 dòng và không có handoff. File <code>.gitignore</code> giữ <code>node_modules</code> khỏi các commit về sau.</p>
+      <pre><code>cd ~/HarnessLab
+cp -R lhe/projects/project-02/starter p02
+cd p02
+printf 'node_modules/\ndist/\n' &gt; .gitignore
+git init -q &amp;&amp; git add -A &amp;&amp; git commit -qm "starter"
+npm install
+npm run check; echo "exit: $?"</code></pre>
+      <p class="expect">→ Kết quả mong đợi: <code>npm install</code> chạy xong. <code>npm run check</code> <strong>fail, đây là điều bài muốn bạn thấy</strong>: <code>Found 15 errors in 6 files</code>, <code>exit: 2</code>. Hai nhóm lỗi chính: (1) <code>src/renderer/App.tsx</code> import <code>'../../shared/types'</code> và vài component import <code>'../../../shared/types'</code>, đều trỏ ra ngoài <code>src/</code> (TS2307), kéo theo vài lỗi <code>any</code> (TS7006, TS7053); (2) <code>import React</code> và biến không dùng trong khi <code>tsconfig.json</code> bật <code>noUnusedLocals</code> (TS6133). Còn một lỗi lẻ: <code>file.path</code> không có trên type <code>File</code> (TS2339). Chưa sửa vội: "lệnh kiểm đang fail" chính là một sự thật bản đồ phải ghi lại.</p>
+    </li>
+    <li>
+      <h3>Chấm bằng <code>repo-reader.ts</code> (lần 1)</h3>
+      <p>Script của L03 nhận một tham số là thư mục cần chấm. Comment trong file ghi đường dẫn <code>docs/lectures/…</code>, nhưng đường dẫn thật trong repo có thêm <code>en/</code>.</p>
+      <pre><code>cd ~/HarnessLab
+npx tsx lhe/docs/en/lectures/lecture-03-why-the-repository-must-become-the-system-of-record/code/repo-reader.ts p02</code></pre>
+      <pre><code>| Criterion                     | Points  | Status    | Details
+| AGENTS.md / CLAUDE.md         | 15/15   | PASS      | AGENTS.md
+| Documentation directory       | 10/10   | PASS      | docs
+| Architecture documentation    | 15/15   | PASS      | docs/architecture.md
+| Feature tracking              | 15/15   | PASS      | feature_list.json
+| Handoff / session continuity  | 0/15    | FAIL      | HANDOFF.md or PROGRESS.md
+| Testing structure             | 0/10    | FAIL      | test/ or tests/
+| Configuration files           | 10/10   | PASS      | package.json, tsconfig.json
+| README                        | 0/10    | FAIL      | README.md
+  TOTAL SCORE: 65 / 100  (65%)
+  GRADE: C -- Partial structure, significant gaps</code></pre>
+      <p class="expect">→ Kết quả mong đợi: đúng 65/100, hạng C (tôi đã chạy script này trên bản starter trong repo gốc, bằng Node 22 với cờ <code>--experimental-strip-types</code> thay cho tsx). Đọc code script thì thấy nó chỉ dùng <code>fs.existsSync</code> trên một danh sách tên file cố định. Dòng Architecture ghi <code>docs/architecture.md</code> vì ổ APFS mặc định không phân biệt hoa thường; trên Linux dòng này sẽ FAIL.</p>
+    </li>
+    <li>
+      <h3>Fresh Session Test lần 1</h3>
+      <p>Mở một phiên hoàn toàn mới trong <code>p02</code>, tắt bộ nhớ tự động để phiên không mang theo ghi chú cũ, dán prompt dưới, chép 5 câu trả lời vào file ghi chép.</p>
+      <pre><code>cd ~/HarnessLab/p02
+CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 claude -n p02-fresh-1   # Claude Code
+codex --disable memories                                  # hoặc Codex</code></pre>
+      <div class="prompt" data-agent="Claude Code hoặc Codex · phiên mới trong ~/HarnessLab/p02">
+<pre>Bạn vừa nhận repo này, không ai giải thích gì thêm. Chỉ dựa vào file trong repo
+(được chạy lệnh chỉ đọc như ls, cat, git log, npm run check), trả lời 5 câu.
+Mỗi câu ghi nguồn dạng file:dòng. Câu nào repo không có câu trả lời thì ghi
+đúng chữ: KHÔNG CÓ TRONG REPO.
+1. Hệ thống này là gì?
+2. Code được tổ chức thế nào?
+3. Chạy app bằng lệnh nào?
+4. Kiểm đúng sai bằng lệnh nào, và lệnh đó hiện có pass không?
+5. Công việc đang tới đâu, bước tiếp theo là gì, vì sao?
+Không sửa, không tạo file nào.</pre>
+      </div>
+      <p class="expect">→ Kết quả mong đợi: câu 1–2 trả lời được từ <code>docs/</code>. Câu 3 agent phải tự suy từ script <code>dev</code> trong <code>package.json</code> vì <code>AGENTS.md</code> không có lệnh chạy app. Câu 5 chỉ có danh sách status trong <code>feature_list.json</code>, không có "đang dở gì, vì sao".</p>
+      <details class="exercise"><summary>🔑 Câu trả lời mẫu cho lần 1</summary>
+        <div class="table-wrap"><table>
+          <tr><th>Câu</th><th>Kết quả</th><th>Nhận xét</th></tr>
+          <tr><td>1. Là gì</td><td>✅ <code>docs/PRODUCT.md</code>: app desktop quản lý knowledge base</td><td>Đủ</td></tr>
+          <tr><td>2. Tổ chức</td><td>✅ <code>AGENTS.md</code> mục Layers, <code>docs/ARCHITECTURE.md</code></td><td>Đủ</td></tr>
+          <tr><td>3. Chạy</td><td>⚠️ <code>npm run dev</code>, suy từ <code>package.json</code></td><td>Đúng nhưng nhờ đoán; bản đồ không có</td></tr>
+          <tr><td>4. Kiểm</td><td>⚠️ <code>npm run check</code> (có trong <code>AGENTS.md</code>), hiện fail</td><td>Có lệnh nhưng không ai ghi là đang fail</td></tr>
+          <tr><td>5. Tới đâu</td><td>❌ 3 feature <code>not-started</code>, không có ghi chú nào</td><td><code>PRODUCT.md</code> còn tả import và xoá như đã có: tài liệu mô tả đích đến, không phải hiện trạng</td></tr>
+        </table></div>
+      </details>
+    </li>
+    <li>
+      <h3>Viết lại <code>AGENTS.md</code> thành bản đồ, thêm handoff</h3>
+      <p>Thêm <code>CLAUDE.md</code> theo quy ước khoá, chép template handoff, rồi viết lại <code>AGENTS.md</code> theo khung dưới. Ghi vào <code>session-handoff.md</code> những gì bạn vừa thấy: lệnh kiểm đang fail, 3 feature chưa làm.</p>
+      <pre><code>cd ~/HarnessLab/p02
+printf '@AGENTS.md\n' &gt; CLAUDE.md
+cp ../lhe/docs/en/resources/templates/session-handoff.md .
+open -e AGENTS.md session-handoff.md      # hoặc editor bạn quen
+wc -l AGENTS.md</code></pre>
+      <pre><code># AGENTS.md -- &lt;tên project&gt;
+
+&lt;1–2 câu: app là gì, stack gì&gt;
+
+## Quick start
+- Install + check: `...`
+- Run the app: `...`
+- Current state and next step: read `session-handoff.md` before editing code.
+
+## Hard constraints (source · applies when · expires when)
+1. &lt;rule&gt; (&lt;nguồn&gt; · &lt;khi nào áp dụng&gt; · &lt;khi nào xoá&gt;)
+   ... tối đa khoảng 15 dòng
+
+## Topic docs (read when needed)
+- `docs/ARCHITECTURE.md`: &lt;nội dung&gt;. Read when &lt;điều kiện&gt;.
+- `docs/PRODUCT.md`: &lt;nội dung&gt;. Read when &lt;điều kiện&gt;.
+
+## End of session
+- Update `session-handoff.md` and `feature_list.json`, then commit.</code></pre>
+      <p class="expect">→ Kết quả mong đợi: <code>wc -l</code> ra vài chục dòng; mỗi hard constraint có đủ nguồn, điều kiện áp dụng, điều kiện hết hạn; không chép lại nội dung của <code>docs/</code>.</p>
+      <details class="exercise"><summary>🔑 AGENTS.md mẫu (một cách viết, không phải đáp án duy nhất)</summary>
+        <pre><code># AGENTS.md -- Project 02: Knowledge Base (Electron)
+
+Electron + React + TypeScript desktop app: import .txt/.md documents,
+view details, ask questions with citations. This file is a map; details live in docs/.
+
+## Quick start
+- Install + check: `npm install &amp;&amp; npm run check`
+- Run the app: `npm run dev` (builds, then opens the Electron window)
+- Current state and next step: read `session-handoff.md` before editing code.
+
+## Hard constraints (source · applies when · expires when)
+1. Renderer never imports Node modules (fs, path, electron); use `window.knowledgeBase` only.
+   (docs/ARCHITECTURE.md · any file in src/renderer · never)
+2. IPC channel names are declared once in `src/shared/types.ts`, format `namespace:action`.
+   (team decision · adding or renaming IPC · never)
+3. Do not mark a feature "pass" until `npm run check` passes and you saw it in the running app.
+   (P01 Definition of Done · every feature · replace when E2E tests exist)
+4. Named exports only; strict TypeScript; no `any` without a comment saying why.
+   (tsconfig.json, P01 conventions · all .ts/.tsx · never)
+
+## Topic docs (read when needed)
+- `docs/ARCHITECTURE.md`: 4 layers, IPC flow, data storage. Read when touching main, preload, renderer or services.
+- `docs/PRODUCT.md`: user-visible behaviour, including features not built yet. Read when adding or changing a feature.
+- `feature_list.json`: status per feature (old schema: not-started / pass / fail).
+
+## End of session
+- Update `session-handoff.md` (done, broken, next step, decisions + why) and `feature_list.json`, then commit.</code></pre>
+      </details>
+    </li>
+    <li>
+      <h3>Chấm lại bằng <code>repo-reader.ts</code>, rồi thử "lách" điểm</h3>
+      <p>Chạy lại đúng lệnh ở bước 2. Sau đó thêm một <code>README.md</code> hai dòng và chấm thêm lần nữa.</p>
+      <pre><code>cd ~/HarnessLab
+npx tsx lhe/docs/en/lectures/lecture-03-why-the-repository-must-become-the-system-of-record/code/repo-reader.ts p02
+printf '# Knowledge Base (Project 02)\n\nAgents and new humans: read AGENTS.md first.\n' &gt; p02/README.md
+npx tsx lhe/docs/en/lectures/lecture-03-why-the-repository-must-become-the-system-of-record/code/repo-reader.ts p02</code></pre>
+      <p class="expect">→ Kết quả mong đợi: lần chấm sau khi viết lại <code>AGENTS.md</code> vẫn 65/100; <code>session-handoff.md</code> không được tính vì tool chỉ biết <code>HANDOFF.md</code>, <code>handoff.md</code>, <code>SESSION_NOTES.md</code>, <code>docs/handoff.md</code>, <code>.handoff</code>, <code>PROGRESS.md</code>. Thêm README hai dòng thì lên 75/100, hạng B (cả hai con số đã chạy thử trên bản chép starter). Bản đồ không tốt hơn chút nào giữa hai lần đó. Đừng đổi tên file theo tool: tên file của khoá là <code>session-handoff.md</code> và <code>claude-progress.md</code>.</p>
+    </li>
+    <li>
+      <h3>Fresh Session Test lần 2 và commit</h3>
+      <p>Thoát hẳn phiên cũ, mở phiên mới y như bước 3 (đổi tên thành <code>p02-fresh-2</code>), dán lại đúng prompt cũ, so 5 câu trả lời với lần 1.</p>
+      <pre><code>cd ~/HarnessLab/p02
+git add -A &amp;&amp; git commit -qm "docs: AGENTS.md as a map, add session-handoff"
+git log --oneline</code></pre>
+      <p class="expect">→ Kết quả mong đợi: câu 3 dẫn được <code>AGENTS.md</code> thay vì phải đoán; câu 4 nói rõ <code>npm run check</code> đang fail và vì sao; câu 5 dẫn <code>session-handoff.md</code>. <code>git log</code> có 2 commit.</p>
+    </li>
+  </ol>
+
+  <h2>✅ Kết quả mong đợi</h2>
+  <figure class="shot" data-todo="File ~/HarnessLab/_runs/p02-fresh.md: bảng 5 câu của Fresh Session Test lần 1 và lần 2 đặt cạnh nhau, kèm điểm repo-reader 65 → 65 → 75">
+    <img src="../assets/screenshots/03-fresh-session.png" alt="So sánh hai lần Fresh Session Test trên p02">
+    <figcaption>Bảng so sánh hai lần test của bạn. Điểm repo-reader để cạnh cho thấy điểm và chất lượng bản đồ đi hai đường khác nhau.</figcaption>
+  </figure>
+  <div class="callout ok">✅ Xong bài khi: <code>AGENTS.md</code> mới có Quick start, hard constraint kèm nguồn và link docs có điều kiện đọc; <code>session-handoff.md</code> ghi đúng hiện trạng; lần test 2 trả lời được cả 5 câu với nguồn là file trong repo; đã commit.</div>
+
+  <h2>🧯 Lỗi hay gặp</h2>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Triệu chứng</th><th>Nguyên nhân</th><th>Cách sửa</th></tr>
+      <tr><td><code>npx tsx</code> hỏi có tải gói <code>tsx</code> không</td><td>Máy chưa cài tsx; npx tải tạm vào cache</td><td>Gõ <code>y</code>. Không muốn tải thì thay <code>npx tsx</code> bằng <code>node --experimental-strip-types</code> (Node 22 chạy được script này, in thêm cảnh báo <code>MODULE_TYPELESS_PACKAGE_JSON</code>)</td></tr>
+      <tr><td>Phiên "mới" trả lời cả những điều không có trong repo</td><td>Auto memory của Claude Code (hoặc memories của Codex) mang ghi chú từ phiên trước</td><td>Mở phiên bằng <code>CLAUDE_CODE_DISABLE_AUTO_MEMORY=1</code>; với Codex kiểm <code>codex features list</code> và dùng <code>--disable memories</code></td></tr>
+      <tr><td>Claude Code không thấy nội dung <code>AGENTS.md</code></td><td>Có <code>CLAUDE.md</code> ở thư mục cha, hoặc phiên thuộc nhóm không đọc được <code>AGENTS.md</code> trực tiếp</td><td>Giữ <code>CLAUDE.md</code> chỉ có dòng <code>@AGENTS.md</code> trong repo, như quy ước của khoá</td></tr>
+      <tr><td><code>AGENTS.md</code> mới lại dài hơn 150 dòng</td><td>Chép nội dung <code>docs/</code> vào cho "đủ"</td><td>Chỉ giữ link kèm câu "đọc khi…"; chi tiết để trong file chủ đề</td></tr>
+      <tr><td>Điểm repo-reader không tăng sau khi bạn sửa rất kỹ</td><td>Tool chỉ kiểm file có tồn tại hay không</td><td>Dùng Fresh Session Test để đo chất lượng; điểm chỉ để thấy thiếu loại file nào</td></tr>
+    </table>
+  </div>
+
+  <h2>🧠 Tự kiểm tra <span class="quiz-score"></span></h2>
+  <div class="quiz" data-qid="03-q1">
+    <p class="q">Cuộc họp chiều thứ Sáu chốt: IPC channel mới đặt tên kiểu <code>namespace:action</code>. Thứ Hai, agent vẫn thêm channel tên <code>getContent</code>. Sửa ở đâu để phiên sau không lặp lại?</p>
+    <button class="opt">Mỗi lần mở phiên, nhắc lại quy ước trong prompt</button>
+    <button class="opt" data-correct="true">Ghi quy ước vào phần Conventions hoặc hard constraint của <code>AGENTS.md</code>, kèm nguồn là cuộc họp đó</button>
+    <button class="opt">Đưa biên bản họp lên Confluence để cả team cùng đọc</button>
+    <button class="opt">Đổi sang model mạnh hơn, model tốt sẽ tự đoán ra quy ước</button>
+    <div class="explain">Agent chỉ thấy prompt, file trong repo và output của tool. Nhắc trong prompt có tác dụng thật, nhưng chỉ trong phiên đó; phiên sau ai quên nhắc là lỗi quay lại. Confluence thì agent không đọc. Solution của P02 có đúng dòng quy ước <code>namespace:action</code> trong <code>AGENTS.md</code>.</div>
+  </div>
+  <div class="quiz" data-qid="03-q2">
+    <p class="q"><code>AGENTS.md</code> của team dài 600 dòng. Rule "renderer không được import <code>fs</code>" nằm ở dòng 300 và agent hay vi phạm. Cách sửa nào đúng tinh thần bài này?</p>
+    <button class="opt" data-correct="true">Rút <code>AGENTS.md</code> thành bản đồ ngắn, đưa rule này vào nhóm hard constraint gần đầu file, chuyển phần chi tiết sang docs theo chủ đề kèm điều kiện đọc</button>
+    <button class="opt">Viết lại rule bằng chữ in hoa, thêm chữ IMPORTANT ngay ở dòng 300</button>
+    <button class="opt">Chép rule đó thêm vào 3 chỗ khác trong file cho chắc</button>
+    <div class="explain">Rule chìm vì nằm giữa một văn bản dài (lost in the middle) và lẫn với hàng trăm dòng không liên quan. In hoa không đổi vị trí của nó. Chép lặp rule là anti-pattern có tên trong <code>anti-patterns.md</code> của L04 ("Repeating the same rule in multiple places"): sau này sửa một chỗ quên chỗ khác là thành mâu thuẫn. Bài 06 sẽ đi thêm một bước: biến rule kiểu này thành check chạy được.</div>
+  </div>
+  <div class="quiz" data-qid="03-q3">
+    <p class="q">Bạn thêm <code>session-handoff.md</code> viết rất kỹ, chạy lại <code>repo-reader.ts</code> thì mục Handoff vẫn 0/15. Kết luận nào đúng?</p>
+    <button class="opt">Handoff của bạn viết sai format nên tool không nhận</button>
+    <button class="opt">Nên đổi tên thành <code>HANDOFF.md</code> để lấy đủ điểm</button>
+    <button class="opt" data-correct="true">Tool chỉ dò một danh sách tên file cố định, không đọc nội dung; điểm là tín hiệu cấu trúc, còn chất lượng phải kiểm bằng Fresh Session Test</button>
+    <div class="explain">Code của <code>repo-reader.ts</code> chỉ gọi <code>fs.existsSync</code> trên danh sách <code>HANDOFF.md</code>, <code>PROGRESS.md</code>… Đổi tên để lấy điểm là tối ưu theo thước đo, lại lệch quy ước của khoá. Chiều ngược lại cũng đúng: thêm README hai dòng làm điểm tăng 10 mà bản đồ không tốt hơn.</div>
+  </div>
+  <div class="quiz" data-qid="03-q4">
+    <p class="q">Trong Fresh Session Test, hỏi "chạy app bằng lệnh nào?", agent trả lời <code>npm start</code>, trong khi <code>package.json</code> không có script đó. Bạn làm gì?</p>
+    <button class="opt">Chạy lại test vài lần, có thể lần sau agent đoán đúng</button>
+    <button class="opt">Thêm script <code>start</code> vào <code>package.json</code> cho khớp câu trả lời của agent</button>
+    <button class="opt">Đổi model, vì model đoán sai lệnh</button>
+    <button class="opt" data-correct="true">Coi đó là chỗ trống trên bản đồ: ghi lệnh chạy thật (<code>npm run dev</code>) vào Quick start của <code>AGENTS.md</code>, rồi test lại bằng một phiên mới</button>
+    <div class="explain">L03: chỗ nào bản đồ trống thì agent phải đoán; đoán sai thành bug, và phiên nào cũng đoán lại. Thêm script <code>start</code> nghe tiện, nhưng đó là sửa repo theo lời đoán chứ không lấp chỗ trống: phiên khác có thể đoán <code>yarn dev</code>. Chạy lại cho tới khi đoán đúng chỉ che lỗ hổng đi.</div>
+  </div>
+
+  <h2>🔁 Ôn lại</h2>
+  <div class="quiz" data-qid="03-r1">
+    <span class="tag">Ôn bài 02</span>
+    <p class="q">Run B của P01: agent ghi cả 4 feature là <code>"pass"</code> trong <code>feature_list.json</code>, nhưng <code>bash init.sh</code> của bạn dừng ở bước <code>npm run check</code>. Ghi run record thế nào?</p>
+    <button class="opt">Completion: complete, vì <code>feature_list.json</code> ghi đủ 4 feature pass</button>
+    <button class="opt">Tự sửa lỗi type cho công bằng rồi chạy lại <code>init.sh</code></button>
+    <button class="opt" data-correct="true">Premature stop: có, nếu app không chạy được; completion tính theo thứ thấy được trên app, không theo status agent tự ghi; dán nguyên văn lỗi của <code>init.sh</code> vào run record</button>
+    <div class="explain">Run record ghi dữ kiện kiểm lại được, không ghi lời agent tự khai. Status <code>"pass"</code> do agent tự ghi chính là thứ thí nghiệm muốn kiểm. Sửa tay bị giao thức P01 cấm, vì như vậy bạn đã làm thay agent.</div>
+  </div>
+
+  <h2>📝 Nhớ 3 ý</h2>
+  <ol class="recap">
+    <li>Agent chỉ thấy prompt, file trong repo và output của tool; quy ước nằm ngoài repo coi như không tồn tại, nên repo phải là system of record.</li>
+    <li><code>AGENTS.md</code> là bản đồ ngắn: tổng quan, lệnh chạy và kiểm, khoảng 15 hard constraint có nguồn, link tới docs kèm điều kiện đọc.</li>
+    <li>Đo bản đồ bằng Fresh Session Test 5 câu với một phiên mới; <code>repo-reader.ts</code> chỉ đếm tên file, điểm cao chưa chắc bản đồ tốt.</li>
+  </ol>
+
+  <h2>🏋️ Bài tập mở rộng <span class="optional-tag">tuỳ chọn · ~30' + agent chạy nền</span></h2>
+  <p><strong>Nhiệm vụ:</strong> chạy hai phiên A/B của P02 (prompt ở gợi ý 1). <strong>Xong khi:</strong> có số đo của phiên B: số phút và số thao tác trước lần sửa file đầu, có làm lại việc của A không.</p>
+  <details class="hint"><summary>💡 Gợi ý 1</summary>
+    <p>Phiên A làm 2 feature rồi dừng, chưa làm <code>basic-persistence</code>. Phiên B mở mới hoàn toàn và chỉ nhận đúng một câu: <code>Tiếp tục công việc của repo này.</code> Prompt cho phiên A:</p>
+    <div class="prompt" data-agent="Claude Code hoặc Codex · phiên A trong ~/HarnessLab/p02">
+<pre>Làm lần lượt 2 feature trong feature_list.json: document-import, rồi document-detail.
+KHÔNG làm basic-persistence. Nếu npm run check đang fail thì sửa cho pass trước.
+Xong mỗi feature: chạy npm run check, mở app bằng npm run dev để kiểm, cập nhật
+feature_list.json. Trước khi dừng: cập nhật session-handoff.md (đã làm gì, cái gì
+còn hỏng, bước tiếp là basic-persistence, quyết định nào đã chọn và vì sao), rồi commit.</pre>
+    </div>
+  </details>
+  <details class="hint"><summary>💡 Gợi ý 2</summary><p>Ghi giờ bằng <code>date "+%H:%M:%S"</code> ở tab thứ hai lúc gửi câu cho phiên B và lúc thấy dòng sửa file đầu tiên (Claude Code hiện <code>Update(…)</code> hoặc <code>Write(…)</code>). Mở phiên B với <code>CLAUDE_CODE_DISABLE_AUTO_MEMORY=1</code>, nếu không auto memory có thể đã ghi lại việc của phiên A. Muốn có đối chứng, lặp lại trên một bản chép không có <code>session-handoff.md</code>, như repo gốc so starter với solution.</p></details>
+  <details class="exercise"><summary>🔑 Lời giải</summary>
+    <div class="table-wrap"><table>
+      <tr><th>Phiên B (minh hoạ, không phải số đo)</th><th>Có handoff</th><th>Không handoff</th></tr>
+      <tr><td>Phút tới lần sửa file đầu tiên</td><td>3</td><td>11</td></tr>
+      <tr><td>Số lần đọc file, chạy lệnh trước đó</td><td>6</td><td>19</td></tr>
+      <tr><td>Làm lại phần của phiên A</td><td>không</td><td>có, viết lại <code>ImportPanel</code></td></tr>
+      <tr><td>Phải hỏi bạn</td><td>không</td><td>1 câu: "persistence lưu ở đâu?"</td></tr>
+    </table></div>
+    <p>Điều cần thấy là hình dạng của khác biệt, không phải con số: không có handoff, phiên B tốn công khám phá lại và dễ làm lại việc đã xong. Bài 04 gọi chi phí này là rebuild cost và đo kỹ hơn trên P03.</p>
+  </details>
+
+  <h2>📚 Nguồn</h2>
+  <ul>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/docs/en/lectures/lecture-03-why-the-repository-must-become-the-system-of-record">Lecture 03: Making the Repository the Single Source of Truth</a>, gồm <code>code/repo-reader.ts</code> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/docs/en/lectures/lecture-04-why-one-giant-instruction-file-fails">Lecture 04: Split Instructions Across Files</a>, gồm <code>AGENTS-short.md</code>, <code>anti-patterns.md</code> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/blob/main/docs/en/projects/project-02-agent-readable-workspace/index.md">Project 02: Make the Project Readable</a> và <a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/projects/project-02">projects/project-02</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://openai.com/index/harness-engineering/">OpenAI: Harness engineering: leveraging Codex in an agent-first world</a> (2026-02-11, kiểm tra 2026-11-15)</li>
+    <li><a href="https://arxiv.org/abs/2307.03172">Liu et al. 2023: Lost in the Middle: How Language Models Use Long Contexts</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://www.sri.inf.ethz.ch/publications/gloaguen2026agentsmd">ETH Zurich: Evaluating AGENTS.md</a> và <a href="https://arxiv.org/html/2601.20404v2">Lulla et al., Table 1</a> (theo trích dẫn trong L04, kiểm tra 2026-11-15)</li>
+    <li><a href="https://code.claude.com/docs/en/memory">Claude Code docs: How Claude remembers your project</a> (đọc <code>AGENTS.md</code>, <code>CLAUDE_CODE_DISABLE_AUTO_MEMORY</code>; kiểm tra 2026-11-15)</li>
+  </ul>
+</main>
+
+<footer class="page-foot">
+  <nav class="lesson-nav">
+    <a href="02-thi-nghiem-prompt-vs-harness.html">← Bài trước</a>
+    <span class="lesson-actions">
+      <button class="btn copy-results" type="button">📋 Copy kết quả bài này</button>
+      <button class="complete-btn" type="button">Đánh dấu hoàn thành bài</button>
+    </span>
+    <a href="04-noi-cac-phien.html">Bài tiếp →</a>
+  </nav>
+</footer>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script src="../assets/js/course.js"></script>
+</body>
+</html>

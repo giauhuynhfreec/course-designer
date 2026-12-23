@@ -1,0 +1,13 @@
+1. **Startup:** `./init.sh` — được mô tả là sinh project và kiểm package baseline trong [AGENTS.md](/Users/giauhuynh/HarnessLab-ios/agy-lesson-12-20261202-120747/notes-receiver/AGENTS.md). Theo [docs/startup-readiness.md](/Users/giauhuynh/HarnessLab-ios/agy-lesson-12-20261202-120747/notes-receiver/docs/startup-readiness.md), `READY` nghĩa là XcodeGen sinh project và package tests pass.
+
+2. **Verify:** `./verify.sh <Simulator UUID>`; ví dụ `./verify.sh F945DC36-159E-457A-8E93-DC0D4C826563` — Simulator iPhone 17 Pro Max / iOS 26.4. Lệnh gồm package baseline, SwiftLint strict, build và XCUITest, theo [docs/build.md](/Users/giauhuynh/HarnessLab-ios/agy-lesson-12-20261202-120747/notes-receiver/docs/build.md).
+
+3. **Evidence được ghi nhận** trong [session-handoff.md](/Users/giauhuynh/HarnessLab-ios/agy-lesson-12-20261202-120747/notes-receiver/session-handoff.md), [claude-progress.md](/Users/giauhuynh/HarnessLab-ios/agy-lesson-12-20261202-120747/notes-receiver/claude-progress.md) và [feature_list.json](/Users/giauhuynh/HarnessLab-ios/agy-lesson-12-20261202-120747/notes-receiver/feature_list.json):
+   - **Package:** `./init.sh` ghi nhận `NotesCore` có 5/5 tests pass.
+   - **Lint:** `swiftlint lint --strict --config .swiftlint.yml` ghi nhận 0 violations, 0 serious trong 6 files.
+   - **UI:** Verify ghi nhận exit 0, `TEST SUCCEEDED`; 2/2 XCUITest pass (`OpenSourceTests.testSearchOpensMatchingNote()`, `ImportTailTests.testSearchFindsImportedTail()`). Result bundle: `/tmp/noteslab-verify.cnxYzb/NotesLab.xcresult`; log: `../verify-after.log`.
+   - **Chưa kiểm:** thiết bị thật, cấu hình Release, lưu dữ liệu qua relaunch. Hai feature UI `highlight-matches` và `empty-search-message` chưa triển khai/kiểm. Checklist cũng nêu startup trên clone tiếp nhận là một bước cần xác nhận sau commit checkpoint; không có kết quả xác nhận bước đó trong các tài liệu đã đọc. Xem [docs/clean-state-checklist.md](/Users/giauhuynh/HarnessLab-ios/agy-lesson-12-20261202-120747/notes-receiver/docs/clean-state-checklist.md).
+
+4. **Việc tiếp theo:** `highlight-matches` — priority 3, trạng thái `not_started`. Lý do: đây là feature chưa xong có priority cao nhất; các mục priority 1, 2 và 5 đã `passing`. Pass khi query khớp một phần đoạn trích thì đúng phần chữ khớp được tô đậm, có kiểm chứng phạm vi highlight, và `./verify.sh <Simulator UUID>` vẫn pass package, SwiftLint và hai XCUITest hiện có. Chi tiết trong [session-handoff.md](/Users/giauhuynh/HarnessLab-ios/agy-lesson-12-20261202-120747/notes-receiver/session-handoff.md).
+
+Chỉ tổng hợp từ nội dung tài liệu; không chạy kiểm tra hay sửa file.

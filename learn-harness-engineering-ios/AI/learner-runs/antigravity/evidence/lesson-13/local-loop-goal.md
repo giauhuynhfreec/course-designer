@@ -1,0 +1,6 @@
+# Goal · Vòng lặp output tìm kiếm
+- Goal kiểm được: Candidate JSON phải khớp hoàn toàn với `LoopFixtures/expected.json` trên cả 4 case (`blank_query`, `body_only`, `title_and_body`, `title_only`) về `noteID`, thứ tự, `index` và `passage`.
+- Maker và đầu vào feedback: `scripts/make-loop-candidate.sh <normal|stuck> <feedback>` nhận `start` ở vòng 1 và tên case sai (sau khi bỏ tiền tố `RETRY `) ở các vòng sau.
+- Evaluator và reference: `scripts/evaluate-loop-candidate.sh <candidate.json>` đối chiếu độc lập với `LoopFixtures/expected.json`, trả `PASS` hoặc `RETRY <cases>`; không được sửa trong loop.
+- Dừng khi PASS, hết budget hoặc tool không kiểm được: Budget tối đa `1..3` vòng; `PASS` -> `ACCEPT` (exit 0); hết budget chưa `PASS` -> `STOP_BUDGET` (exit 1); tham số không hợp lệ, maker/evaluator lỗi hoặc lỗi I/O trace -> `BLOCKED` (exit 2).
+- Đường dẫn được ghi và scope giữ nguyên: Chỉ thêm `docs/local-loop-goal.md` và `scripts/run-local-loop.sh` trong checkout; candidate JSON và `loop-state.tsv` ghi ở `/tmp/noteslab-loop.XXXXXX`. Giữ nguyên `NotesLab`, `NotesCore`, `NotesLabUITests`, `project.yml`, `LoopFixtures`, `scripts/make-loop-candidate.sh` và `scripts/evaluate-loop-candidate.sh`.

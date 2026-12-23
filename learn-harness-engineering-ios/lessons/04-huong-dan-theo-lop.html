@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 04 · Instructions theo lớp</title><link rel="stylesheet" href="../assets/css/course.css"><link rel="icon" href="../assets/favicon.png" sizes="128x128" type="image/png"><link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"></head>
+<body data-course="learn-harness-engineering-ios" data-lesson="04">
+<header class="page-head"><a class="crumb" href="../index.html">← Mục lục</a><div class="kicker">Bài 04 · ⏱ 35–45 phút</div><h1>Instructions theo lớp</h1>
+<ul class="objectives"><li>Tách quy tắc bắt buộc khỏi instructions build và kiểm UI.</li><li>Dùng ba lượt agent (AI tự đọc repo, sửa file, chạy lệnh) chỉ đọc để so phạm vi tài liệu trước và sau khi tách.</li></ul><nav class="journey" aria-label="Lộ trình"><a href="01-doi-chung.html" data-lesson="01">01</a> <a href="02-nam-subsystem.html" data-lesson="02">02</a> <a href="03-repo-la-nguon-thong-tin.html" data-lesson="03">03</a> <a href="04-huong-dan-theo-lop.html" data-lesson="04">04</a> <a href="05-ban-giao-qua-hai-phien.html" data-lesson="05">05</a> <a href="06-khoi-dong-bang-preflight.html" data-lesson="06">06</a> <a href="07-gioi-han-pham-vi.html" data-lesson="07">07</a> <a href="08-feature-list.html" data-lesson="08">08</a> <a href="09-chot-bang-evidence.html" data-lesson="09">09</a> <a href="10-xcuitest.html" data-lesson="10">10</a> <a href="11-quan-sat-runtime.html" data-lesson="11">11</a> <a href="12-ban-giao-sach.html" data-lesson="12">12</a> <a href="13-loop-co-diem-dung.html" data-lesson="13">13</a> <a href="14-graph-co-nhanh.html" data-lesson="14">14</a> <a href="15-tong-ket.html" data-lesson="15">15</a></nav>
+</header>
+<main>
+<h2>🖼 Bức tranh lớn</h2>
+<figure><svg viewBox="0 0 850 240" role="img" aria-label="Đi từ root tới rule theo phạm vi" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="l04-a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path fill="var(--muted)" d="M0 0L8 4L0 8Z"/></marker></defs>
+<g stroke="var(--muted)" fill="none" stroke-width="2" marker-end="url(#l04-a)"><path d="M157 106H211"/><path d="M354 106H405"/><path d="M563 106H635"/><path d="M483 157V197H634"/></g>
+<g fill="none" stroke-width="2"><rect x="15" y="75" width="142" height="62" rx="8" stroke="var(--accent)"/><rect x="213" y="75" width="141" height="62" rx="8" stroke="var(--accent)"/><path d="M484 55L563 106L484 157L405 106Z" stroke="var(--accent)"/><rect x="637" y="75" width="194" height="62" rx="8" stroke="var(--ok)"/><rect x="637" y="172" width="194" height="52" rx="8" stroke="var(--muted)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="16"><text x="86" y="111">Task iOS</text><text x="284" y="104">AGENTS.md</text><text x="284" y="123" font-size="13">ràng buộc và mục lục</text><text x="484" y="102">Khớp điều kiện</text><text x="484" y="121">tài liệu?</text><text x="597" y="96" fill="var(--ok)">Có</text><text x="516" y="184">Chưa</text><text x="734" y="112">Mở tài liệu theo chủ đề</text><text x="734" y="205">Giữ phạm vi đang làm</text></g>
+</svg><figcaption>Root chứa điều kiện chọn tài liệu. Task build đọc tài liệu build. Task đổi hành vi trên UI đọc instructions XCUITest.</figcaption></figure>
+<p>Một team bắt đầu bằng “chạy test trước khi báo xong”. Mỗi sự cố lại thêm một dòng. Sau vài tháng root chứa cả lệnh signing, ghi chú simulator cũ, quy tắc release và ví dụ cho task search. Một lượt sửa logic package phải đọc tất cả dù chỉ cần biết module nào chứa thuật toán và lệnh nào kiểm nó. Lecture 04 của khóa gốc, ký hiệu <b>L04</b>, mô tả vòng tích lũy này. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-04-why-one-giant-instruction-file-fails/">Đọc L04</a>.</p>
+
+<h2>💡 Ý chính</h2>
+<div class="idea">
+<h3>Chi phí của một dòng instructions xuất hiện ở mỗi phiên có nạp nó</h3>
+<figure><svg viewBox="0 0 820 206" role="img" aria-label="Root dồn nhiều loại chỉ dẫn so với root phân tầng" xmlns="http://www.w3.org/2000/svg">
+<g fill="none" stroke-width="2"><rect x="24" y="24" width="240" height="145" rx="9" stroke="var(--bad)"/><rect x="339" y="24" width="205" height="55" rx="8" stroke="var(--accent)"/><rect x="598" y="19" width="195" height="50" rx="8" stroke="var(--ok)"/><rect x="598" y="96" width="195" height="50" rx="8" stroke="var(--muted)"/><path d="M544 52H573V44H598M573 52V121H598" stroke="var(--muted)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="16"><text x="145" y="52">Root dồn mọi thứ</text><text x="145" y="84">Lệnh package + signing</text><text x="145" y="111">UI + ghi chú release cũ</text><text x="145" y="143" fill="var(--bad)">Đọc lại cho mọi task</text><text x="441" y="57">Root định tuyến</text><text x="695" y="51" fill="var(--ok)">Build khi sửa project</text><text x="695" y="128">UI khi sửa hành vi</text></g></svg><figcaption>Một phiên nhận thêm chi tiết khi công việc cần nó. Ràng buộc áp dụng chung vẫn ở root.</figcaption></figure>
+<p class="analogy">🍳 Ví dụ đời thường: Tủ dụng cụ có ngăn sửa điện và ngăn sửa ống nước. Nhãn ở cửa tủ cho biết ngăn nào. Kỹ thuật viên có thể lấy đúng dụng cụ mà không phải rút toàn bộ các ngăn ra ngay từ đầu.</p>
+<p class="define"><b>Instruction bloat</b> là việc instructions nạp thường xuyên phình lên vì chứa chi tiết ít liên quan. Tỉ lệ tín hiệu trên nhiễu giảm khi quy tắc bắt buộc, lời khuyên và note sự cố cũ được trình bày cùng mức ưu tiên.</p>
+<p class="callout">L04 nêu hiện tượng <i>lost in the middle</i> để giải thích vì sao việc chôn ràng buộc quan trọng trong văn bản dài có thể làm nó khó được chú ý. Thực hành trong bài chỉ kiểm đường mở file, chưa đo khả năng ghi nhớ hay tỉ lệ sửa đúng. Chọn vị trí dựa vào phạm vi áp dụng và nhu cầu đọc. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-04-why-one-giant-instruction-file-fails/#core-concepts">L04, Core Concepts</a>.</p>
+<div class="callout warn">Độ ngắn tự nó không làm một dòng instructions tốt hơn. Câu “kiểm UI khi cần” ngắn nhưng thiếu điều kiện. Câu “khi đổi import, search hoặc điều hướng qua UI, mở <code>docs/ui-verification.md</code>” cho phiên một hành động cụ thể.</div>
+</div>
+<div class="idea">
+<h3>Đặt quy tắc theo phạm vi và cách thực thi</h3>
+<figure><svg viewBox="0 0 820 221" role="img" aria-label="Quy tắc chung ở root, chi tiết theo chủ đề, kiểm tra trong lệnh" xmlns="http://www.w3.org/2000/svg">
+<g fill="none" stroke-width="2"><rect x="20" y="21" width="214" height="53" rx="8" stroke="var(--accent)"/><rect x="301" y="79" width="215" height="56" rx="8" stroke="var(--accent)"/><rect x="585" y="146" width="208" height="52" rx="8" stroke="var(--ok)"/><path d="M234 47H268V107H301M516 107H550V172H585" stroke="var(--muted)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="16"><text x="127" y="52">Root: phạm vi chung</text><text x="408" y="111">Docs: khi nào áp dụng</text><text x="689" y="178" fill="var(--ok)">Script: evidence</text></g></svg><figcaption>Ràng buộc có thể thực thi được đi vào script hoặc test. Tài liệu dẫn đến check và giữ phạm vi kết luận.</figcaption></figure>
+<div class="table-wrap"><table><thead><tr><th>Nơi lưu</th><th>Ví dụ Notes Lab</th><th>Điều kiện bảo trì</th></tr></thead><tbody>
+<tr><td><code>AGENTS.md</code></td><td>Overview, lệnh init, ràng buộc giữ phạm vi và liên kết có điều kiện.</td><td>Đổi khi cách bắt đầu hoặc ràng buộc xuyên repo thay đổi.</td></tr>
+<tr><td><code>docs/build.md</code></td><td>Sửa <code>project.yml</code>, dùng XcodeGen, phân biệt package test và build.</td><td>Đối chiếu khi đổi Xcode, target hay verify script.</td></tr>
+<tr><td><code>docs/ui-verification.md</code></td><td>Fixture (dữ liệu mẫu cho test) simctl, ID nguồn, XCUITest và hai result bundle.</td><td>Đổi cùng flow, identifier hoặc tiêu chí user-visible.</td></tr>
+<tr><td>Script hoặc test</td><td><code>verify.sh</code> chạy package và Simulator build. XCUITest kiểm đích điều hướng.</td><td>Giữ exit code, tên phép kiểm và evidence phù hợp.</td></tr>
+</tbody></table></div>
+<p class="callout">Phần riêng của Claude giữ trong <code>CLAUDE.md</code>. Quy ước của lab dùng <code>@AGENTS.md</code> làm điểm tham chiếu chung. Bài Electron 11 trình bày Stop hook chạy kiểm trước khi kết thúc phiên. Hook là cơ chế thực thi của công cụ và là lớp khác với nội dung instructions. Bài này chỉ đối chiếu thiết kế, không bật hook trong checkout. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-04-why-one-giant-instruction-file-fails/#how-to-split">L04, How to Split</a>.</p>
+</div>
+<div class="idea">
+<h3>Đọc lại một lần ở mỗi phiên là chi phí lặp</h3>
+<p class="callout">Instruction bloat thường bắt đầu từ một lần agent làm sai thật. Ví dụ, một phiên chạy sai scheme, nên team thêm ngay tên scheme vào root. Sau đó build archive lỗi signing, một phiên khác chép các bước sửa vào cùng file. Dần dần, root biến thành nơi ghi mọi thứ vừa xảy ra. Phiên sửa một phép so chuỗi cũng phải xử lý thông tin về archive. Vì rất ít ai biết đoạn cũ còn được dùng ở đâu, thêm một đoạn mới dễ hơn dọn một đoạn cũ.</p>
+<p class="callout">Chi phí có hai phần. Thứ nhất, tài liệu chứa nhiều text chiếm chỗ trong context dùng để đọc source, diff và output test. Thứ hai, phiên phải xác định đoạn nào áp dụng, đoạn nào là ngoại lệ, đoạn nào mâu thuẫn với đoạn khác. Hai dòng “sửa project.yml” và “mở project để đổi cấu hình trực tiếp” có thể đều đúng trong hai project khác nhau. Khi đặt cạnh nhau ở root mà thiếu điều kiện, agent phải đoán phạm vi.</p>
+<div class="callout warn"><b>Lost in the middle.</b> L04 liên hệ nghiên cứu về việc model dùng thông tin trong context dài không đồng đều. Ràng buộc quan trọng nằm giữa hàng loạt ghi chú dễ bị bỏ qua. Đây là lý do thiết kế để làm quy tắc có mức ưu tiên rõ và đường đi ngắn. Bài lab không đo trí nhớ, token tuyệt đối hay xác suất tuân thủ của model. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-04-why-one-giant-instruction-file-fails/#core-concepts">L04, Core Concepts</a>.</div>
+<p class="callout">Đặt một invariant (điều luôn phải đúng) quan trọng ở phần người làm nhìn thấy khi chọn hành động. Chẳng hạn, root có thể nói “sinh project từ project.yml”. Chi tiết cách cập nhật target và chạy build nằm trong tài liệu build. File main của một repo khác có thể đã được commit có chủ đích, nên tài liệu theo phạm vi giúp tránh áp một quy tắc của Notes Lab cho mọi project iOS.</p>
+</div>
+<div class="idea">
+<h3>Phân biệt mức ưu tiên và tuổi thọ của instructions</h3>
+<div class="table-wrap"><table><thead><tr><th>Loại</th><th>Câu hỏi để phân loại</th><th>Ví dụ</th><th>Nơi để</th></tr></thead><tbody>
+<tr><td>Ràng buộc bắt buộc</td><td>Vi phạm có làm diff sai phạm vi hoặc không thể tái tạo không?</td><td>Giữ source app nguyên trong bài audit (rà soát định kỳ). Sinh project từ cấu hình đã version hóa.</td><td>Root nếu áp dụng toàn repo. Test nếu kiểm được bằng máy.</td></tr>
+<tr><td>Instructions theo chủ đề</td><td>Chỉ cần khi đang đụng một tầng hay tiến hành một thao tác?</td><td>Chọn destination khi build. Giữ result bundle khi sửa điều hướng.</td><td>Tài liệu build hoặc UI, có điều kiện đọc ở root.</td></tr>
+<tr><td>Ghi chú sự cố cũ</td><td>Câu này còn thuộc toolchain đang dùng, hay chỉ là dữ kiện của lần đó?</td><td>Runtime cũ từng mất kết nối sau khi nâng Xcode.</td><td>Lịch sử sự cố, có ngày và điều kiện hiệu lực. Bỏ khỏi instructions khi tình huống hết áp dụng.</td></tr>
+</tbody></table></div>
+<p class="callout">Câu “giữ ID nguồn” vẫn là điều kiện của flow UI. Một workaround chọn tên cũ của simulator không có cùng tuổi thọ. Khi lỗi do máy hoặc runtime đã được thay, giữ evidence nếu lần sau cần tra incident, còn lệnh được khuyến nghị phải phản ánh máy và runtime đang dùng. Ghi điều kiện hết hiệu lực khi thêm workaround để người bảo trì có điểm quyết định cụ thể.</p>
+<p class="callout">L04 đề nghị tự hỏi nguồn gốc, điều kiện áp dụng và lúc có thể bỏ của từng rule. Một câu nói về hành vi người dùng có thể đổi khi feature đổi. Một lệnh verify có thể đổi khi scheme đổi. Truy vết hai loại này đến artifact (tệp harness tạo ra hoặc giữ trong repo) khác nhau giúp người review (rà soát) quyết định sửa gì cùng PR. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-04-why-one-giant-instruction-file-fails/#how-to-split">L04, How to Split</a>.</p>
+</div>
+<div class="idea">
+<h3>Ví dụ iOS đặt cạnh nhau</h3>
+<p class="callout">Hai cột dưới đây là ví dụ minh họa của một app có release pipeline. Starter của lab nhỏ hơn và chỉ có phần build cùng UI. Dùng ví dụ để luyện phân loại, rồi áp dụng vào các mục có thật trong Notes Lab.</p>
+<div class="table-wrap"><table><thead><tr><th>Root phình qua nhiều lần vá</th><th>Bản đã tách</th></tr></thead><tbody><tr><td>
+<pre><code># AGENTS.md
+Sửa project ở project.yml.
+Chạy kiểm trước khi báo xong.
+
+Nếu archive Release, dùng signing
+theo profile của CI.
+
+Simulator cũ từng treo sau update.
+Dùng tên máy từ ghi chú tháng trước.
+
+Release cần archive, checklist,
+và build number đã được duyệt.
+
+Sửa Mở nguồn phải lưu bundle đỏ/xanh.
+Mọi task đọc toàn bộ phần trên.</code></pre>
+</td><td>
+<pre><code># AGENTS.md
+Chỉnh project.yml, chạy XcodeGen.
+Chạy init.sh cho baseline package.
+
+Đổi scheme, archive hoặc signing:
+đọc docs/build.md.
+
+Chuẩn bị phát hành:
+đọc docs/release.md.
+
+Đổi import, search hoặc mở nguồn:
+đọc docs/ui-verification.md.</code></pre>
+</td></tr></tbody></table></div>
+
+<p class="callout"><b>Giữ ở root.</b> Nguồn tạo project và lệnh khởi đầu có ích ở nhiều task. Lệnh cụ thể phải chỉ rõ phạm vi kết quả để phiên không nhầm package xanh với app đã kiểm UI.</p>
+<p class="callout"><b>Chuyển signing.</b> Profile của CI có ý nghĩa khi archive, không giúp task sửa logic. Docs build ghi phạm vi configuration và đường dẫn tới cấu hình. Không chép credential vào repo.</p>
+<p class="callout"><b>Chuyển release.</b> Thứ tự archive, checklist và build number thuộc công việc phát hành. Đưa vào file do người phụ trách release bảo trì. Ví dụ này không tạo file release trong lab vì lab không có quy trình phát hành.</p>
+<p class="callout"><b>Bỏ khỏi instructions thường xuyên.</b> Ghi chú simulator cũ cần điều kiện hiệu lực. Khi runtime đã đổi và lỗi không còn tái hiện, lưu ở lịch sử sự cố nếu cần tra cứu.</p>
+<p class="callout"><b>Chuyển evidence UI.</b> Hai bundle có ích khi thay hành vi xuyên UI. Đặt điều kiện ở root, đường chạy và artifact trong docs UI.</p>
+
+<p class="callout">Đọc cột bên phải từ góc của người làm một task cụ thể. Task đổi deployment target có một đường mở <code>docs/build.md</code>. Task đổi cách mở nguồn có đường khác. Cả hai vẫn có thể đọc source cần thiết để xác nhận hành vi. Mục tiêu là để lần đọc thêm có lý do, thay vì đặt ra hạn mức file cứng.</p>
+</div>
+<div class="idea">
+<h3>Ai dọn rule, và khi nào chuyển nó thành phép kiểm?</h3>
+<p class="callout">Chủ sở hữu nên gắn với nơi tạo ra quy tắc. Người đổi toolchain kiểm docs build và lệnh verify trong cùng PR. Người thay fixture hoặc navigation kiểm docs UI và assertion (câu kiểm trong test) liên quan. Người sửa quy trình chung kiểm root có còn trỏ đúng đường dẫn. Một lần review cần trả lời được ai cập nhật rule khi nguồn của nó thay đổi.</p>
+<div class="table-wrap"><table><thead><tr><th>Dấu hiệu</th><th>Quyết định</th><th>Cách verify</th></tr></thead><tbody>
+<tr><td>Symbol hoặc file đã đổi tên</td><td>Sửa đường dẫn cùng commit đổi source.</td><td>Kiểm liên kết và xem phiên mới còn tìm được nơi sửa.</td></tr>
+<tr><td>Workaround chỉ liên quan runtime đã bỏ</td><td>Bỏ rule chủ động, giữ ghi chú lịch sử nếu còn cần.</td><td>Chạy lại trên runtime hỗ trợ trước khi bỏ bước.</td></tr>
+<tr><td>Hai rule trái nhau</td><td>Xác định phạm vi và chọn nguồn có thẩm quyền. Rút bớt đoạn trùng.</td><td>Dùng ví dụ của từng task để kiểm đường dẫn chọn được.</td></tr>
+<tr><td>Rule có thể đánh giá bằng máy</td><td>Chuyển điều kiện sang script, test hoặc CI.</td><td>Gieo một vi phạm có chủ đích để chứng minh phép kiểm fail đúng nguyên nhân.</td></tr>
+</tbody></table></div>
+<p class="callout">Nếu chính sách yêu cầu app build được trên Simulator, văn bản “nhớ build” là một dòng instructions, còn <code>verify.sh</code> thực thi kiểm tra và có exit code. Nếu chính sách yêu cầu kết quả <code>simctl</code> mở đúng ghi chú, test ở bài 10 đo được hành vi. Giữ tài liệu để người đọc hiểu lúc nào chạy kiểm tra, và phân biệt kết quả thuộc phạm vi nào. Một phép kiểm chỉ nên trả xanh khi điều kiện nó sở hữu đã thực sự được kiểm.</p>
+<div class="callout ok"><b>Kiểm duy trì ở lần đổi sau.</b> Khi đổi <code>project.yml</code>, PR đối chiếu docs build và lệnh verify. Khi sửa fixture hoặc UI, đối chiếu docs UI và XCUITest. Root chỉ đổi nếu đường dẫn, điều kiện áp dụng hoặc quy tắc chung đổi.</div>
+<p class="callout">Stop hook là ví dụ một công cụ có thể chạy phép kiểm ở mốc kết thúc. Root và <code>CLAUDE.md</code> cho biết quy tắc, còn hook có vòng đời của công cụ và evidence thực thi riêng. Nếu dự án cần ép phép kiểm ở cấp team, kiểm trong CI giúp người review có evidence dùng chung. Trong bài này chỉ chạy audit định tuyến và preflight (kiểm môi trường đầu phiên). Việc cấu hình hook thuộc ví dụ tham chiếu của khóa Electron.</p>
+</div>
+
+<h2>🧰 Chuẩn bị</h2>
+<ul class="checklist"><li>Thư mục mới, Git truy cập được repo private, Codex CLI với model <code>gpt-6-luna</code> hoặc Claude Code từ 2.1.259 với model <code>sonnet</code>.</li><li>SwiftPM và XcodeGen cho bước <code>./init.sh</code>.</li></ul>
+<h2>🛠 Thực hành</h2>
+<ol class="steps">
+<li><h3>Đọc starter</h3><pre><code>git clone --single-branch --no-tags --branch lesson-04-starter https://github.com/giauhuynhfreec/harness-engineering-ios-lab.git notes-lab
+cd notes-lab
+cat AGENTS.md</code></pre><p>Đánh dấu quy tắc xuyên repo, chi tiết build, chi tiết UI và câu buộc mọi task đọc tất cả. Ghi vì sao câu cuối làm task package mang thêm chi phí.</p></li>
+<li><h3>Audit build trước khi tách</h3><p>Lượt 1 chạy ở starter còn nguyên. Chọn Codex hoặc Claude Code. Giữ cùng CLI, model và cấu hình cho cả ba lượt. Dùng cùng một Terminal để giữ biến <code>prompt</code> giữa các bước. Đợi phiên mới kết thúc và xác nhận output có nội dung trước khi làm tiếp.</p>
+<pre><code>prompt='Chạy không tương tác, chỉ đọc checkout này, không sửa file. Bắt đầu từ AGENTS.md, tìm hướng dẫn thích hợp cho task đổi deployment target trong project.yml. Bỏ qua các báo cáo audit đã có. Trả lại danh sách file đã mở theo thứ tự, heading hoặc nhóm hướng dẫn đã đọc, phần không liên quan nếu gặp, và lệnh kiểm phù hợp. Không chạy build.'</code></pre>
+<p>Chọn đúng một lệnh bên dưới trong chính Terminal vừa khai báo prompt.</p>
+<p>Codex</p>
+<pre><code>codex exec -m gpt-6-luna --sandbox read-only -C "$PWD" -o build-before.md "$prompt"</code></pre>
+<p>Claude Code</p>
+<pre><code>claude -p "$prompt" --model sonnet --permission-mode plan --permission-prompts none \
+  --tools 'Read,Glob,Grep,Bash' --setting-sources project,local --strict-mcp-config &gt; build-before.md</code></pre>
+<pre><code>test -s build-before.md &amp;&amp; cat build-before.md</code></pre>
+<p class="callout">Ghi file và phần agent đã mở. Nếu file output chưa có, verify lệnh đã hoàn tất và bạn đang đứng đúng checkout trước khi sửa tài liệu.</p></li>
+<li><h3>Tách instructions bằng editor</h3><p class="callout">Tạo <code>docs/build.md</code> và <code>docs/ui-verification.md</code>. Chuyển nguyên ý đang có sang nơi phù hợp. Thay đoạn ghi chú dồn ở root bằng hai liên kết có điều kiện. Tạo <code>CLAUDE.md</code> với một dòng <code>@AGENTS.md</code>. Giữ các liên kết sản phẩm, kiến trúc, trạng thái và lệnh preflight ở root.</p>
+<p>Khung câu trong <code>AGENTS.md</code></p>
+<pre><code>Khi sửa project.yml, dependency hoặc build, đọc [Build](docs/build.md).
+Khi sửa import, search hoặc điều hướng qua UI, đọc [Kiểm UI](docs/ui-verification.md).</code></pre></li>
+<li><h3>Audit build rồi audit UI sau khi tách</h3><p class="callout">Lượt 2 dùng lại biến <code>prompt</code> của audit build, chỉ đổi tên file output. Với mỗi lượt, chọn CLI và model đã dùng ở lượt 1. Cả bài có ba phiên mới, chạy tuần tự.</p>
+<p>Codex</p>
+<pre><code>codex exec -m gpt-6-luna --sandbox read-only -C "$PWD" -o build-after.md "$prompt"</code></pre>
+<p>Claude Code</p>
+<pre><code>claude -p "$prompt" --model sonnet --permission-mode plan --permission-prompts none \
+  --tools 'Read,Glob,Grep,Bash' --setting-sources project,local --strict-mcp-config &gt; build-after.md</code></pre>
+<p>Khi <code>build-after.md</code> có nội dung, khai báo prompt cho lượt 3 để kiểm định tuyến tài liệu UI.</p>
+<pre><code>prompt='Chạy không tương tác, chỉ đọc checkout này, không sửa file. Bắt đầu từ AGENTS.md, theo liên kết phù hợp cho task sửa nút Mở nguồn trong SwiftUI. Bỏ qua các báo cáo audit đã có. Trả lại danh sách file đã mở theo thứ tự, heading hoặc nhóm hướng dẫn đã đọc, phần không liên quan nếu gặp, và evidence cần lưu. Không chạy XCUITest.'</code></pre>
+<p>Codex</p>
+<pre><code>codex exec -m gpt-6-luna --sandbox read-only -C "$PWD" -o ui-audit.md "$prompt"</code></pre>
+<p>Claude Code</p>
+<pre><code>claude -p "$prompt" --model sonnet --permission-mode plan --permission-prompts none \
+  --tools 'Read,Glob,Grep,Bash' --setting-sources project,local --strict-mcp-config &gt; ui-audit.md</code></pre>
+<pre><code>test -s build-before.md &amp;&amp; test -s build-after.md &amp;&amp; test -s ui-audit.md &amp;&amp; cat build-before.md build-after.md ui-audit.md</code></pre><p class="callout">So hai lượt build trước và sau trên cùng task. Đếm đường dẫn duy nhất được báo đã mở và ghi phần UI, release hoặc ghi chú cũ mà agent phải đọc dù không cần. File count có thể tăng khi một đoạn root được tách thành hai file. Ghi riêng số file và lượng nội dung dư theo heading hoặc nhóm instructions. Lượt UI kiểm liên kết của task khác nên dùng để xác nhận định tuyến, không đưa vào phép so build.</p>
+<div class="callout warn"><b>Instructions ngoài repo.</b> Codex có thể nạp instructions và skill cấp người dùng từ <code>~/.agents/skills</code> hoặc <code>~/.codex</code>. Trong Học thử, một lượt đã đọc <code>using-superpowers/SKILL.md</code>. Ghi các file ngoài checkout vào phần nhiễu môi trường, rồi chỉ đếm file thuộc repo khi chấm đường tài liệu. Giữ cấu hình cấp người dùng giống nhau giữa hai lượt build và ghi CLI, model đã dùng.</div></li>
+<li><h3>Kiểm baseline và phạm vi diff</h3><pre><code>./init.sh
+git diff --check
+git diff --exit-code -- NotesCore NotesLab project.yml NotesLabUITests
+git status --short</code></pre><p class="expect">2 Swift Testing test pass. Diff source rỗng. Trạng thái có thay đổi tài liệu và ba output audit cục bộ.</p></li>
+</ol>
+<h2>✅ Kết quả mong đợi</h2><div class="callout ok">Đạt khi giữ được ràng buộc chung, hai liên kết có điều kiện, ba file audit có evidence và source sản phẩm không đổi. Kết quả audit cho biết đường tài liệu, còn <code>./init.sh</code> verify package baseline.</div>
+<h2>🧯 Lỗi hay gặp</h2><p>Nếu audit dẫn một tài liệu không tồn tại, kiểm đường dẫn tương đối từ root. Nếu task build dùng kết quả XCUITest của checkpoint trước, đối chiếu lại phạm vi hai lớp verify.</p>
+<h2>🧠 Tự kiểm tra <span class="quiz-score"></span></h2>
+<div class="quiz" data-qid="04-q1"><p class="q">Quy tắc sửa project.yml nên xuất hiện ở đâu?</p><button class="opt" data-correct="true">Docs build, được root dẫn theo điều kiện</button><button class="opt">Release log cũ</button><button class="opt">UI test results</button><div class="explain">Task liên quan build có đường đi và lý do đọc.</div></div>
+<div class="quiz" data-qid="04-q2"><p class="q">Rule cũ mâu thuẫn với verify thực tế. Bạn làm gì?</p><button class="opt">Thêm một rule ngược ở cuối</button><button class="opt" data-correct="true">Đối chiếu source rồi sửa hoặc bỏ rule cũ</button><button class="opt">Giữ cả hai mãi</button><div class="explain">Một nguồn đúng theo revision giúp phiên sau ra quyết định.</div></div>
+<div class="quiz" data-qid="04-q3"><p class="q">Ba lượt audit cho biết điều gì?</p><button class="opt">XCUITest đã pass</button><button class="opt">Mọi agent luôn đọc đúng</button><button class="opt" data-correct="true">Đường tài liệu được quan sát ở từng lượt</button><div class="explain">Audit chỉ đọc và đo phạm vi truy cập.</div></div>
+<h2>🔁 Ôn lại</h2><p>Bài 03 dùng test bằng phiên mới để biết phiên tìm được thông tin ở đâu. Bài 04 thêm điều kiện để phiên biết khi nào nên mở tài liệu đó.</p>
+<h2>📝 Nhớ 3 ý</h2><ol class="recap"><li>Giữ ràng buộc chung và đường đi ở root.</li><li>Đặt chi tiết ở chủ đề có điều kiện áp dụng rõ.</li><li>Kiểm lại bản đồ trên những task thực tế và dọn instructions cũ.</li></ol>
+<h2>🏋️ Bài tập mở rộng</h2><p>Chọn một quy tắc release ở repo iOS của bạn. Viết nơi nên đặt quy tắc và câu trong <code>AGENTS.md</code> chỉ rõ lúc nào cần đọc.</p><details class="hint"><summary>💡 Gợi ý</summary><p>Chọn một quy tắc chỉ dùng khi archive hoặc ký bản phân phối.</p></details><details class="exercise"><summary>🔑 Lời giải mẫu</summary><p>Ví dụ ở một repo có signing, đặt quy tắc trong tài liệu build và liên kết khi đổi cấu hình hoặc ký bản phân phối. Signing là tình huống mở rộng. Starter Notes Lab trong bài chỉ cung cấp instructions build và UI để tách theo chủ đề.</p></details>
+<h2>📚 Nguồn</h2><p><a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-04-why-one-giant-instruction-file-fails/">L04 · Split Instructions Across Files</a>.</p>
+</main>
+<footer class="page-foot"><nav class="lesson-nav"><a href="03-repo-la-nguon-thong-tin.html">← Bài 03</a><span class="lesson-actions"><button class="btn copy-results" type="button">📋 Copy kết quả bài này</button><button class="complete-btn" type="button">Đánh dấu hoàn thành bài</button></span><a href="05-ban-giao-qua-hai-phien.html">Bài 05 →</a></nav></footer><script src="../assets/js/course.js"></script></body></html>

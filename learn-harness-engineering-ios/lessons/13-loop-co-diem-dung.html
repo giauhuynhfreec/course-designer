@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 13 · Loop có evaluator và điểm dừng</title><link rel="stylesheet" href="../assets/css/course.css"><link rel="icon" href="../assets/favicon.png" sizes="128x128" type="image/png"><link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"></head>
+<body data-course="learn-harness-engineering-ios" data-lesson="13">
+<header class="page-head"><a class="crumb" href="../index.html">← Mục lục</a><div class="kicker">Bài 13 · ⏱ 40 phút</div><h1>Loop có evaluator và điểm dừng</h1>
+<ul class="objectives"><li>Viết goal có tiêu chí kiểm, phạm vi và budget.</li><li>Chạy cùng candidate (bản ứng viên) bằng tay và qua controller. Kiểm đường chấp nhận, hết lượt và cấu hình không hợp lệ.</li></ul><nav class="journey" aria-label="Lộ trình"><a href="01-doi-chung.html" data-lesson="01">01</a> <a href="02-nam-subsystem.html" data-lesson="02">02</a> <a href="03-repo-la-nguon-thong-tin.html" data-lesson="03">03</a> <a href="04-huong-dan-theo-lop.html" data-lesson="04">04</a> <a href="05-ban-giao-qua-hai-phien.html" data-lesson="05">05</a> <a href="06-khoi-dong-bang-preflight.html" data-lesson="06">06</a> <a href="07-gioi-han-pham-vi.html" data-lesson="07">07</a> <a href="08-feature-list.html" data-lesson="08">08</a> <a href="09-chot-bang-evidence.html" data-lesson="09">09</a> <a href="10-xcuitest.html" data-lesson="10">10</a> <a href="11-quan-sat-runtime.html" data-lesson="11">11</a> <a href="12-ban-giao-sach.html" data-lesson="12">12</a> <a href="13-loop-co-diem-dung.html" data-lesson="13">13</a> <a href="14-graph-co-nhanh.html" data-lesson="14">14</a> <a href="15-tong-ket.html" data-lesson="15">15</a></nav>
+</header>
+<main>
+<h2>🖼 Bức tranh lớn</h2>
+<figure><svg viewBox="0 0 940 244" role="img" aria-label="Maker tạo candidate, evaluator kiểm, controller nhận hoặc quay lại có giới hạn" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="l13-loop" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path fill="var(--muted)" d="M0 0L8 4L0 8Z"/></marker></defs>
+<g fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#l13-loop)"><path d="M154 82H201"/><path d="M384 82H446"/><path d="M625 82H694"/><path d="M535 137V180H445"/><path d="M286 151V111"/><path d="M445 180H697"/></g>
+<g fill="none" stroke-width="2"><rect x="15" y="55" width="139" height="54" rx="8" stroke="var(--accent)"/><rect x="203" y="55" width="181" height="54" rx="8" stroke="var(--accent)"/><path d="M535 27L625 82L535 137L447 82Z" stroke="var(--accent)"/><rect x="696" y="55" width="180" height="54" rx="8" stroke="var(--ok)"/><rect x="222" y="152" width="223" height="56" rx="8" stroke="var(--accent)"/><rect x="699" y="152" width="216" height="56" rx="8" stroke="var(--bad)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="15"><text x="85" y="88">Goal</text><text x="294" y="88">Maker tạo candidate</text><text x="535" y="77">Evaluator</text><text x="535" y="96">cho PASS?</text><text x="785" y="87" fill="var(--ok)">ACCEPT</text><text x="333" y="185">Feedback + budget</text><text x="807" y="184" fill="var(--bad)">Hết lượt → STOP_BUDGET</text><text x="554" y="161" fill="var(--bad)">Chưa</text></g>
+</svg><figcaption>Controller chuyển feedback và quyết định có chạy tiếp. Evaluator quyết định candidate đạt tiêu chí hay chưa.</figcaption></figure>
+<p class="callout">Ở bài 12, người học chạy verify rồi tự quyết định khi nào handoff (bàn giao). Lecture 13, ký hiệu <b>L13</b>, đưa việc chọn bước kế và dừng vào controller. Lab dùng bốn kỳ vọng về kết quả tìm kiếm Notes Lab. Cả lượt thủ công và lượt tự động dùng cùng maker và evaluator để nhìn rõ tác dụng của điều phối. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-13-loop-engineering/">L13 · From Manual Prompting to Autonomous Loops</a>.</p>
+<h2>💡 Ý chính</h2>
+<div class="idea"><h3>Viết đích đến, cách kiểm và điểm dừng</h3>
+<p class="analogy">Ca trưởng giao thợ “đóng đúng bốn món, cân đủ, tối đa ba lần sửa”. Người kiểm cân ghi món nào sai, thợ sửa phần đó, người điều phối dừng khi đạt hoặc hết lượt. Nếu cứ gửi tin nhắn “làm tiếp nhé” sau mỗi lần cân, ca trưởng vẫn đang giữ công việc điều phối.</p>
+<p class="define callout"><b>Goal loop</b> là vòng lặp có đích kiểm được, phép verify và điều kiện dừng. <b>Budget</b> là giới hạn thời gian, số lượt hoặc tài nguyên. Trong bài, budget đo số lần gọi maker và evaluator, tối đa ba. Hết budget cho một kết quả riêng để phiên sau biết goal còn chưa đạt.</p>
+<p class="callout">L13 phân biệt các kiểu khởi động loop. Một lượt chat tay thích hợp khi bạn còn đang tìm câu hỏi đúng. Goal loop hợp với việc có đích verify được cụ thể, ví dụ bộ test bắt buộc xanh. Timer loop hợp với việc quan sát định kỳ, ví dụ so tỉ lệ test đỏ giữa các lần CI. Event-driven loop bắt đầu khi có sự kiện như PR đổi. Hãy chọn điều kiện phù hợp với nhịp của công việc. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-13-loop-engineering/#theres-more-than-one-kind-of-loop">L13 · Loop Types</a>.</p>
+<div class="callout warn">Một timer cứ “sửa tiếp” mỗi giờ mới chỉ có lịch. Nếu thiếu trạng thái và điều kiện dừng, các lần chạy có thể lặp cùng thao tác. Với XCUITest, chẳng hạn, tách failure do không có destination khỏi một assertion (câu kiểm trong test) hành vi. Khi môi trường không đủ, chuyển sang BLOCKED có chẩn đoán. Retry không giúp tạo runtime còn thiếu.</div>
+</div>
+<div class="idea"><h3>Tách maker khỏi phép chấm</h3>
+<figure><svg viewBox="0 0 902 220" role="img" aria-label="Candidate và reference độc lập đi vào phép so bốn ca" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="l13-check" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path fill="var(--muted)" d="M0 0L8 4L0 8Z"/></marker></defs>
+<g fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#l13-check)"><path d="M195 49H256V86H309"/><path d="M195 119H256V86H309"/><path d="M491 86H570"/><path d="M402 137V182H571"/></g>
+<g fill="none" stroke-width="2"><rect x="17" y="25" width="178" height="47" rx="8" stroke="var(--accent)"/><rect x="17" y="95" width="178" height="47" rx="8" stroke="var(--accent)"/><path d="M402 35L491 86L402 137L310 86Z" stroke="var(--accent)"/><rect x="572" y="60" width="249" height="50" rx="8" stroke="var(--ok)"/><rect x="572" y="157" width="282" height="49" rx="8" stroke="var(--bad)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="15"><text x="106" y="54">Candidate của maker</text><text x="106" y="123">Reference cố định</text><text x="402" y="82">Cả bốn ca</text><text x="402" y="102">khớp?</text><text x="530" y="74">Có</text><text x="447" y="170" fill="var(--bad)">Chưa</text><text x="695" y="91" fill="var(--ok)">PASS</text><text x="714" y="187" fill="var(--bad)">Feedback: ID ca không khớp</text></g>
+</svg><figcaption>Maker nhận ID ca sai. Quy tắc so output và reference thuộc evaluator.</figcaption></figure>
+<p class="analogy">Người cân hàng lấy cân và mức chuẩn từ kho kiểm định. Người đóng gói có thể đổi cách xếp hàng, còn số cân chuẩn được giữ. Bản ghi mỗi lần đo cho ca sau biết thiếu ở đâu.</p>
+<p class="define callout"><b>Maker</b> phát candidate. <b>Evaluator</b> kiểm candidate theo tiêu chí cố định. <b>Controller</b> đưa feedback cho maker, ghi trạng thái, rồi chọn accept, retry hoặc stop. Mỗi phần có input và output khác nhau.</p>
+<p class="callout">Trong môi trường có model, maker có thể tạo patch. Một test độc lập chạy patch đó từ diff kiểm được. Nếu maker tự đổi assertion để exit 0, đường kiểm đã bị yếu đi. Tách evaluator khỏi phạm vi sửa, cố định revision của tiêu chí khi so kết quả và đọc diff trước khi chấp nhận. Lab dùng script để so các output và giữ evaluator nguyên vẹn. Phạm vi của bài là cơ chế điều phối, nên app và thuật toán NotesCore giữ nguyên.</p>
+<p class="callout">Sự độc lập cần cả quyền và evidence. Một evaluator chạy ở cùng repo có thể được cấp quyền chỉ đọc hoặc lấy candidate từ một artifact (tệp harness tạo ra hoặc giữ trong repo). Môi trường bài này có một writer và runner tạo thư mục mới cho mỗi lần chạy. Các candidate được dựng sẵn để mọi người tái hiện đường fail. Output đúng trên fixture (dữ liệu mẫu cho test) là evidence cho contract (thoả thuận đầu vào/đầu ra) đang mô phỏng và đường dừng.</p>
+<table><thead><tr><th>Thành phần L13</th><th>Khi chuyển sang bài toán iOS thật</th></tr></thead><tbody>
+<tr><td>Automation</td><td>Khởi động kiểm sau sự kiện hoặc theo lịch nhỏ, giữ phạm vi và thời gian.</td></tr>
+<tr><td>Worktree</td><td>Cách ly writer. Thư mục riêng cũng tách artifact, còn đồng thời dùng cùng Simulator cần điều phối riêng.</td></tr>
+<tr><td>Skill</td><td>Lưu workflow build, test và dọn để các lần áp dụng nhất quán.</td></tr>
+<tr><td>Connector</td><td>Lấy artifact CI hoặc issue đã được phép đọc, gắn evidence với revision.</td></tr>
+<tr><td>Sub-agent</td><td>Phân vai tạo patch và review (rà soát). Phép chấm bằng test vẫn có thể dùng script.</td></tr>
+<tr><td>External state</td><td>Ghi vòng, feedback, verdict (kết luận chấm) và nơi tìm log để phiên mới tiếp tục.</td></tr>
+</tbody></table>
+<p class="callout">L13 gọi các thành phần này là sáu primitives. Không phải lab nào cũng cần tất cả. Bài này có controller chạy một lần, evaluator tất định và bộ nhớ trên đĩa. Khi đưa vào vận hành, chọn cấu phần tương ứng với failure mode thật thay vì mở lịch định kỳ trước khi kiểm điểm dừng. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-13-loop-engineering/#the-six-primitives-of-a-loop">L13 · The Six Primitives of a Loop</a>.</p>
+</div>
+<div class="idea"><h3>Đọc đường dừng, giữ dấu vết</h3>
+<figure><svg viewBox="0 0 907 229" role="img" aria-label="Phân biệt accept, stop budget và blocked bằng trace có lượt và verdict" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="l13-stop" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path fill="var(--muted)" d="M0 0L8 4L0 8Z"/></marker></defs>
+<g fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#l13-stop)"><path d="M199 82H248"/><path d="M426 82H535"/><path d="M337 134V177H536"/><path d="M703 177H740"/><path d="M337 31V17H741V54"/></g>
+<g fill="none" stroke-width="2"><rect x="15" y="57" width="184" height="50" rx="8" stroke="var(--accent)"/><path d="M337 31L426 82L337 134L249 82Z" stroke="var(--accent)"/><rect x="537" y="57" width="166" height="50" rx="8" stroke="var(--ok)"/><rect x="742" y="55" width="144" height="52" rx="8" stroke="var(--bad)"/><rect x="538" y="152" width="165" height="50" rx="8" stroke="var(--accent)"/><rect x="742" y="151" width="144" height="52" rx="8" stroke="var(--bad)"/></g>
+<g fill="currentColor" text-anchor="middle" font-size="15"><text x="107" y="87">Ghi verdict vào dấu vết</text><text x="337" y="77">Evaluator</text><text x="337" y="97">trả gì?</text><text x="475" y="70">PASS</text><text x="620" y="87" fill="var(--ok)">ACCEPT</text><text x="814" y="87" fill="var(--bad)">BLOCKED</text><text x="451" y="42" fill="var(--bad)">Lỗi dữ liệu / công cụ</text><text x="394" y="165">RETRY</text><text x="620" y="182">Kiểm budget</text><text x="814" y="182" fill="var(--bad)">STOP_BUDGET</text></g>
+</svg><figcaption>RETRY còn budget quay về maker ở sơ đồ đầu. Hết budget khác với evaluator không thể kiểm.</figcaption></figure>
+<p class="callout">Mỗi hàng dấu vết cần giải thích được cơ chế chuyển bước. Nếu vòng 2 cho thêm title nhưng trùng body, dấu vết có feedback <code>title_and_body</code>. Nếu ba vòng gặp cùng feedback, tăng budget ngay sẽ tốn thêm lượt mà chưa có lý do kỳ vọng candidate đổi. Đọc lại evaluator và chất lượng feedback trước khi chạy thêm.</p>
+<div class="callout warn">L13 nêu bốn chi phí tăng âm thầm: <b>verification debt</b> khi output tăng nhanh hơn năng lực kiểm, <b>comprehension rot</b> khi người giữ repo không hiểu diff, <b>cognitive surrender</b> khi bỏ quyền quyết định cho báo cáo của agent (AI tự đọc repo, sửa file, chạy lệnh), và <b>token blowout</b> khi loop quay lại không giới hạn. Với repo iOS, tốn tiền còn có thời gian Simulator và CI. Giữ output nhỏ, giới hạn từng lượt và ghi rõ khi nào cần con người quyết định tiếp. <a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-13-loop-engineering/#four-silent-costs">L13 · Four Silent Costs</a>.</div>
+</div>
+<h3>Chọn feedback đủ cụ thể để lượt sau đổi hành vi</h3>
+<p class="callout">Ví dụ iOS: một evaluator chỉ in “search test đỏ” buộc agent tự dò test. Một giá trị có thể dùng để điều phối là <code>title_and_body</code>, trỏ tới một tình huống rõ: cùng một note khớp cả title và body nhưng chỉ trả các đoạn body. Khi để model làm maker, nên chuyển thêm lỗi đầu hoặc đường dẫn test để model có thể sửa đúng hàm. Controller vẫn cần tách điều kiện chấp nhận khỏi nội dung tự thuật của model.</p>
+<p class="callout">Dùng cùng tiêu chí ở lần thủ công và lần tự động. Đếm lượt chạy và số lần người vận hành chuyển feedback ở giữa các lượt. Số lượt không nhất thiết giảm: ở đây cùng ba candidate và cùng kết quả. Điều thay đổi là ai quyết định lượt kế. Nếu đo thời gian trong app thật, ghi cả thời gian build, thiết lập Simulator và đọc log để biết phần nào tối ưu được.</p>
+<h3>Chọn quy mô tự động hóa theo tín hiệu</h3>
+<p class="callout">Giả sử một nhóm iOS muốn giảm số ca XCUITest fail do chờ activity indicator. Có thể cho maker tạo một patch nhỏ, evaluator chạy đúng ca trên cùng cấu hình, và controller giữ mỗi patch vào một checkout riêng. Nếu lần đỏ đầu tiên là timeout vì máy không boot, dừng để xét môi trường. Nếu lần đỏ là assertion hành vi, ghi trạng thái mong đợi và tên element để maker sửa đúng chỗ. Khi ca xanh, vẫn có người review diff và quyết định commit hoặc merge theo quy trình của repo.</p>
+<div class="table-wrap"><table><thead><tr><th>Khi thiết kế loop</th><th>Quyết định cần ghi trước</th></tr></thead><tbody>
+<tr><td>Goal chưa đủ rõ để chấm</td><td>Giữ thao tác tay để tìm case và assertion. Đừng tăng số vòng trước khi biết đạt là gì.</td></tr>
+<tr><td>Verifier chậm hoặc flake</td><td>Đo lại cùng test, tách lỗi ngẫu nhiên khỏi regression (lỗi cũ quay lại) và chọn budget phù hợp.</td></tr>
+<tr><td>Maker và evaluator cùng đọc một thư mục</td><td>Định rõ ai có quyền sửa ref, ai chỉ nhận candidate và ai duyệt diff.</td></tr>
+<tr><td>Vòng sau tiếp tục từ phiên mới</td><td>Lưu lượt cuối, feedback, file đã kiểm, revision và lý do dừng ngoài transcript.</td></tr>
+</tbody></table></div>
+<p class="callout">Một lần chạy tốt không cho thấy loop sẽ xử lý mọi feedback. Trong lab, maker có bảng chuyển nhỏ và chỉ biết hai lỗi dự kiến. Khi mở rộng để xử lý nhiều case, thiết kế feedback theo định dạng ổn định và đường báo không xử lý được. Một tên case rõ sẽ hữu ích hơn đưa toàn bộ test log nhiều nghìn dòng cho model. Handoff trỏ tới log thô để có thể xem khi cần.</p>
+<p class="callout">Khi hết budget, để trạng thái cuối đủ rõ cho người tiếp nhận xem candidate gần nhất và lý do chưa đạt. Không lấy candidate mới nhất làm output phát hành chỉ vì loop đã thoát. Nếu chạy lại với thiết kế mới, giữ dấu vết cũ làm đối chứng. Lần chạy trong bài tạo thư mục riêng nên bước này có thể kiểm ngay.</p>
+<p class="callout">Một câu hỏi khi review dấu vết là “nếu tôi chỉ có file này, tôi có biết lần kế tiếp nên làm gì không?”. Với ACCEPT, câu trả lời đến từ candidate đạt và tiêu chí đã chấm. Với STOP_BUDGET, cần tên case còn sai. Với BLOCKED, cần lỗi đã ngăn phép kiểm chạy. Trong thực tế còn có thời điểm, phiên bản test và revision của output. Lab chỉ dùng tên lượt và file cục bộ do input cố định. Đây cũng là lý do phải giữ trạng thái ngay sau mỗi verdict: nếu tiến trình bị ngắt, phiên sau vẫn thấy phần đã chạy.</p>
+<h2>🧰 Chuẩn bị</h2>
+<ul class="checklist"><li><label><input type="checkbox"> Git có quyền đọc repo private, Bash, jq và ripgrep.</label></li><li><label><input type="checkbox"> Thư mục khởi đầu trống để clone riêng. Lab phát lại fixture cục bộ, không cần Xcode, Simulator hoặc gọi thêm model.</label></li></ul>
+<p class="callout">Notes Lab dùng Xcode 26.3, iOS deployment target 18.0 và iPhone 17 Pro Max / iOS 26.4 cho các bài UI. Bài 13 chỉ dùng JSON và Bash. Tác giả kiểm trên jq 1.7.1-apple.</p>
+<h2>🛠 Thực hành</h2>
+<ol class="steps">
+<li><h3>Chạy bằng tay để thấy các quyết định đang thuộc về ai</h3>
+<pre><code>git clone --single-branch --no-tags --branch lesson-13-starter https://github.com/giauhuynhfreec/harness-engineering-ios-lab.git notes-lab
+cd notes-lab
+git status --short
+git rev-parse --short HEAD
+cat task-prompt.md
+jq 'keys' LoopFixtures/expected.json</code></pre>
+<p class="callout">Bốn case giữ đúng body-only, blank, title-only và trường hợp khớp cả title lẫn body. Evaluator so toàn bộ <code>noteID</code>, thứ tự, index và passage. Chỉ đọc hai script; giữ nguyên <code>LoopFixtures</code>, maker và evaluator. Khối dưới chạy lần thứ nhất và in thư mục output để bạn có thể kiểm lại file.</p>
+<pre><code>manual_dir="$(mktemp -d /tmp/noteslab-manual.XXXXXX)"
+printf '%s\n' "$manual_dir" &gt; ../manual-dir.txt
+scripts/make-loop-candidate.sh normal start &gt; "$manual_dir/candidate-1.json"
+scripts/evaluate-loop-candidate.sh "$manual_dir/candidate-1.json"</code></pre>
+<p class="expect">Ra <code>RETRY title_only</code>. So với reference: maker bỏ title-only. Trong block tiếp theo, bạn tự chuyển từ <code>RETRY title_only</code> sang input <code>title_only</code> cho maker.</p>
+<pre><code>manual_dir="$(cat ../manual-dir.txt)"
+scripts/make-loop-candidate.sh normal title_only &gt; "$manual_dir/candidate-2.json"
+scripts/evaluate-loop-candidate.sh "$manual_dir/candidate-2.json"</code></pre>
+<p class="expect">Ra <code>RETRY title_and_body</code>. Maker đã thêm title nhưng trùng thêm một phần tử khi body khớp. Chuyển feedback lần thứ hai.</p>
+<pre><code>manual_dir="$(cat ../manual-dir.txt)"
+scripts/make-loop-candidate.sh normal title_and_body &gt; "$manual_dir/candidate-3.json"
+scripts/evaluate-loop-candidate.sh "$manual_dir/candidate-3.json"
+printf 'evaluator_exit=%s\n' "$?"</code></pre>
+<p class="expect">Ra <code>PASS</code>, evaluator exit 0. Evaluator cũng có thể exit 0 khi in <code>RETRY</code> hợp lệ, nên đọc verdict để chọn bước tiếp. Ghi baseline gồm 3 vòng và 2 lần bạn chọn feedback rồi tự gọi lượt kế. Candidate trong bài là JSON mô phỏng.</p>
+</li>
+<li><h3>Ghi goal và tạo controller</h3>
+<p class="callout">Tạo <code>docs/local-loop-goal.md</code>. Chốt goal trước khi chạy auto. Dùng khung sau và ghi rõ giới hạn ai được sửa gì.</p>
+<pre><code># Goal · Vòng lặp output tìm kiếm
+- Goal kiểm được: […]
+- Maker và đầu vào feedback: […]
+- Evaluator và reference: […]
+- Dừng khi PASS, hết budget hoặc tool không kiểm được: […]
+- Đường dẫn được ghi và scope giữ nguyên: […]</code></pre>
+<p class="callout">Tạo <code>scripts/run-local-loop.sh</code> từ mẫu. Đọc ba đường thoát: <code>0</code> cho accept, <code>1</code> cho hết budget, <code>2</code> cho blocked. <code>set -o pipefail</code> giúp thấy khi <code>tee</code> ghi file dấu vết lỗi. Dữ liệu mỗi lượt vào một directory riêng ở <code>/tmp</code>, nên lần chạy sau giữ nguyên log lần trước.</p>
+<pre><code>#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+block() {
+    printf 'BLOCKED: %s\n' "$1" &gt;&amp;2
+    exit 2
+}
+
+mode="${1:-}"
+budget="${2:-}"
+case "$mode" in
+    normal|stuck) ;;
+    *) block 'mode phải là normal hoặc stuck' ;;
+esac
+case "$budget" in
+    1|2|3) ;;
+    *) block 'budget phải nằm trong 1..3' ;;
+esac
+
+run_dir="$(mktemp -d /tmp/noteslab-loop.XXXXXX)" || block 'không tạo được thư mục lượt chạy'
+printf 'run_dir=%s\n' "$run_dir" || block 'không ghi được đường dẫn lượt chạy'
+trace="$run_dir/loop-state.tsv"
+printf 'round\tinput_feedback\tverdict\n' &gt; "$trace" || block 'không tạo được trace'
+
+record() {
+    printf "$@" | tee -a "$trace" || block 'không ghi được trace'
+}
+
+feedback=start
+for ((round = 1; round &lt;= budget; round++)); do
+    candidate="$run_dir/candidate-$round.json"
+    if ! scripts/make-loop-candidate.sh "$mode" "$feedback" &gt; "$candidate"; then
+        record '%s\t%s\tBLOCKED_MAKER\n' "$round" "$feedback"
+        exit 2
+    fi
+    if ! verdict="$(scripts/evaluate-loop-candidate.sh "$candidate")"; then
+        record '%s\t%s\tBLOCKED_EVALUATOR\n' "$round" "$feedback"
+        exit 2
+    fi
+
+    record '%s\t%s\t%s\n' "$round" "$feedback" "$verdict"
+    case "$verdict" in
+        PASS) record '%s\n' ACCEPT; exit 0 ;;
+        "RETRY "*) feedback="${verdict#RETRY }" ;;
+        *) record '%s\n' BLOCKED_VERDICT; exit 2 ;;
+    esac
+done
+
+record '%s\n' STOP_BUDGET
+exit 1</code></pre>
+<pre><code>chmod +x scripts/run-local-loop.sh
+bash -n scripts/run-local-loop.sh</code></pre>
+<p class="callout">Dùng nút Copy để lấy nguyên khối script nếu phần đọc trên màn hình chỉ hiển thị một đoạn. Đọc controller từ dưới lên theo quyết định. Dòng đầu của file dấu vết ghi cột. Mỗi hàng có số vòng, feedback đã đưa vào và verdict vừa nhận. Ở nhánh <code>RETRY</code>, bóc tiền tố để maker nhận case sai. Khi exit không phải các đường dự kiến hoặc gặp lỗi I/O, đọc lý do block trên stderr. Solution ghi <code>BLOCKED_MAKER</code> hoặc <code>BLOCKED_EVALUATOR</code> vào file dấu vết khi còn ghi được. Lỗi tạo thư mục hoặc ghi dấu vết chỉ có diagnostic trên stderr và exit 2. Để hỗ trợ tái lập, có thể thêm <code>run-meta.tsv</code> trong cùng thư mục. File này dùng hai cột <code>key</code> và <code>value</code> ngăn bằng tab, với bốn dòng cho <code>mode</code>, <code>budget</code>, <code>commit</code> và <code>started_at</code> (kèm múi giờ). Giữ header và ba cột hiện có của <code>loop-state.tsv</code> để các lệnh đọc dấu vết tiếp tục dùng được.</p>
+</li>
+<li><h3>So ba đường dừng</h3>
+<pre><code>scripts/run-local-loop.sh normal 3 &gt; ../auto-normal.log 2&gt;&amp;1
+printf 'normal_exit=%s\n' "$?"
+cat ../auto-normal.log</code></pre>
+<p class="expect">Ba lượt: <code>RETRY title_only</code> → <code>RETRY title_and_body</code> → <code>PASS</code>. Kết thúc <code>ACCEPT</code>, exit 0. Sau khi gọi controller, người vận hành không chuyển feedback giữa hai lượt.</p>
+<pre><code>scripts/run-local-loop.sh stuck 3 &gt; ../auto-stuck.log 2&gt;&amp;1
+printf 'stuck_exit=%s\n' "$?"
+cat ../auto-stuck.log
+
+scripts/run-local-loop.sh normal 4 &gt; ../auto-invalid.log 2&gt;&amp;1
+printf 'invalid_exit=%s\n' "$?"
+cat ../auto-invalid.log</code></pre>
+<p class="expect"><code>stuck</code> lặp <code>RETRY title_only</code> đúng ba lần rồi <code>STOP_BUDGET</code>, exit 1. <code>normal 4</code> bị từ chối trước khi tạo candidate, exit 2. Dòng lỗi budget cho biết cấu hình cần sửa. Không thử bằng cách chạy nền hay tăng giới hạn.</p>
+<pre><code>normal_dir="$(sed -n 's/^run_dir=//p' ../auto-normal.log)"
+stuck_dir="$(sed -n 's/^run_dir=//p' ../auto-stuck.log)"
+cat "$normal_dir/loop-state.tsv" "$stuck_dir/loop-state.tsv"
+find "$normal_dir" "$stuck_dir" -name 'candidate-*.json' -print
+git diff --check
+git diff --exit-code HEAD -- NotesLab NotesCore NotesLabUITests project.yml LoopFixtures \
+  scripts/make-loop-candidate.sh scripts/evaluate-loop-candidate.sh
+git status --short</code></pre>
+<p class="callout">Ghi phiếu từ artifact thật. Khi so 2 lần chuyển feedback bằng tay với 0 lần tự động, chỉ đếm lúc đổi từ verdict sang lần maker kế. Lệnh khởi động không tính vào lần can thiệp giữa các vòng. Phiên thủ công và auto có cùng số vòng nên kết quả mô tả cơ chế chuyển quyết định. Dùng mode stuck để xác nhận controller không phụ thuộc một candidate tốt xuất hiện ở vòng cuối.</p>
+<div class="table-wrap"><table><thead><tr><th>Lượt</th><th>Số vòng</th><th>Lần người học chuyển feedback</th><th>Kết thúc</th></tr></thead><tbody>
+<tr><td>Thủ công normal</td><td>3</td><td>2</td><td>PASS · evaluator exit 0</td></tr>
+<tr><td>Controller normal</td><td>3</td><td>0</td><td>ACCEPT · exit 0</td></tr>
+<tr><td>Controller stuck</td><td>3</td><td>0</td><td>STOP_BUDGET · exit 1</td></tr>
+<tr><td>Budget không hợp lệ</td><td>0</td><td>0</td><td>BLOCKED · exit 2</td></tr>
+</tbody></table></div>
+</li></ol>
+<h2>✅ Tiêu chí đạt</h2><div class="callout ok">Có goal ghi tiêu chí và budget, ba candidate mỗi lượt hợp lệ, dấu vết tách thư mục, đường dừng đúng. App, package, test, config, fixture tham chiếu và evaluator giữ nguyên. Status chỉ có goal và controller mới. Ghi số vòng và số lần bạn phải chuyển feedback thực tế.</div>
+<h2>🧯 Lỗi hay gặp</h2><div class="table-wrap"><table><thead><tr><th>Triệu chứng</th><th>Cách kiểm tiếp</th></tr></thead><tbody>
+<tr><td>Maker báo không xử lý feedback</td><td>Đọc verdict liền trước. Chỉ truyền ID case, bỏ tiền tố RETRY và dấu cách theo code mẫu.</td></tr>
+<tr><td>Dấu vết chưa tạo hoặc ghi lỗi</td><td>Đọc diagnostic BLOCKED. Kiểm quyền ghi hoặc dung lượng vùng tạm trước khi thử lại.</td></tr>
+<tr><td>Lượt stuck hiện PASS</td><td>Kiểm mode, file evaluator và biến feedback. Đối chiếu kết quả đã tạo với reference.</td></tr>
+<tr><td>Kiểm diff rỗng nhưng có file mới</td><td>Đọc cả Git status. Diff chỉ so tracked file; mục mới chỉ được là goal và controller.</td></tr>
+</tbody></table></div>
+<h2>🧠 Tự kiểm tra <span class="quiz-score"></span></h2>
+<div class="quiz" data-qid="13-q1"><p class="q">Cùng lỗi xuất hiện đủ ba vòng. Verdict nào?</p><button class="opt">Accept vì đã chạy đủ số lần</button><button class="opt" data-correct="true">STOP_BUDGET, giữ dấu vết của ba vòng</button><button class="opt">Tự tăng budget</button><div class="explain">Budget dừng loop khi vẫn chưa đủ evidence.</div></div>
+<div class="quiz" data-qid="13-q2"><p class="q">Ai quyết định candidate đạt?</p><button class="opt" data-correct="true">Evaluator đối chiếu với reference độc lập</button><button class="opt">Maker dựa trên thông báo hoàn thành của nó</button><button class="opt">Scheduler theo giờ</button><div class="explain">Controller nhận kết luận từ phép kiểm.</div></div>
+<div class="quiz" data-qid="13-q3"><p class="q">Không thể đọc file reference. Cần làm gì?</p><button class="opt">Ghi PASS vì không thấy lỗi case</button><button class="opt">Đếm như một lỗi title-only</button><button class="opt" data-correct="true">BLOCKED và ghi lý do phép kiểm chưa thực hiện</button><div class="explain">Lỗi công cụ khác với candidate chưa đạt.</div></div>
+<h2>🔁 Ôn lại</h2>
+<div class="quiz" data-qid="13-r1"><p class="q">Bài 12 cần làm gì để chứng minh startup cho phiên sau?</p><button class="opt" data-correct="true">Chạy từ clone checkpoint mới</button><button class="opt">Giữ project generated ở checkout cũ</button><button class="opt">Chỉ đọc tài liệu</button><div class="explain">Clone mới kiểm những gì đã handoff qua Git.</div></div>
+<div class="quiz" data-qid="13-r2"><p class="q">Bài 10 giữ gì khi so đỏ và xanh?</p><button class="opt">Cùng log path</button><button class="opt" data-correct="true">Cùng test và cùng fixture</button><button class="opt">Cùng exit code</button><div class="explain">Phép đo ổn định giúp biết tác động của bản sửa.</div></div>
+<h2>📝 Nhớ 3 ý</h2><ol class="recap"><li>Loop cần đích, evaluator và giới hạn.</li><li>Giữ tiêu chí độc lập với maker và chuyển feedback dùng được.</li><li>Ghi trạng thái và phân biệt đạt, hết budget, blocked.</li></ol>
+<h2>🏋️ Bài tập mở rộng</h2><p>Chọn một ca XCTest hay fail trong repo iOS. Viết giả mã đường PASS, RETRY và BLOCKED. Chỉ mở lời giải mẫu sau khi tự làm xong.</p>
+<details class="hint"><summary>💡 Gợi ý</summary><p>Tách lỗi assertion và lỗi destination.</p></details>
+<details class="exercise"><summary>🔑 Lời giải mẫu</summary><p>Tag <code>lesson-13-solution</code> lưu controller và goal. Trong XCTest, đọc bundle để chấm assertion, phân loại lỗi môi trường là blocked, giữ cùng device cho test retry.</p></details>
+<h2>📚 Nguồn</h2><ul><li><a href="https://walkinglabs.github.io/learn-harness-engineering/en/lectures/lecture-13-loop-engineering/">L13 · From Manual Prompting to Autonomous Loops</a></li><li><a href="https://walkinglabs.github.io/learn-harness-engineering/en/projects/project-07-loop-engineering-first-loop/">Project 07 · First Automated Loop</a></li></ul>
+</main><footer class="page-foot"><nav class="lesson-nav"><a href="12-ban-giao-sach.html">← Bài 12</a><span class="lesson-actions"><button class="btn copy-results" type="button">📋 Copy kết quả bài này</button><button class="complete-btn" type="button">Đánh dấu hoàn thành bài</button></span><a href="14-graph-co-nhanh.html">Bài 14 →</a></nav></footer><script src="../assets/js/course.js"></script></body></html>

@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 01 · Model mạnh vẫn hỏng: lỗi nằm ở harness</title>
+<link rel="stylesheet" href="../assets/css/course.css">
+<link rel="icon" href="../assets/favicon.png" sizes="128x128" type="image/png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-course="learn-harness-engineering" data-lesson="01">
+<header class="page-head">
+  <a class="crumb" href="../index.html">← Mục lục</a>
+  <div class="kicker">Bài 01 · ⏱ 40' <span class="optional-tag">(+10' bài tập tuỳ chọn)</span></div>
+  <h1>Model mạnh vẫn hỏng: lỗi nằm ở harness</h1>
+  <ul class="objectives">
+    <li>🎯 Sau bài này bạn có thể giải thích, bằng một thí nghiệm có số liệu kiểm chứng, vì sao cùng một model lại cho kết quả rất khác nhau khi đổi harness.</li>
+    <li>🎯 Sau bài này bạn có thể chỉ ra 5 subsystem của harness (Instructions, Tools, Environment, State, Feedback) trong một repo thật.</li>
+    <li>🎯 Sau bài này bạn có thể quy một lần agent làm hỏng về đúng subsystem gây lỗi, thay vì đổi sang model đắt hơn.</li>
+  </ul>
+  <nav class="journey" aria-label="Lộ trình">
+    <a href="01-model-manh-van-hong.html" data-lesson="01">01</a>
+    <a href="02-thi-nghiem-prompt-vs-harness.html" data-lesson="02">02</a>
+    <a href="03-repo-la-nguon-su-that.html" data-lesson="03">03</a>
+    <a href="04-noi-cac-phien.html" data-lesson="04">04</a>
+    <a href="05-mot-feature-mot-luc.html" data-lesson="05">05</a>
+    <a href="06-dung-tin-xong-roi.html" data-lesson="06">06</a>
+    <a href="07-quan-sat-va-ban-giao-sach.html" data-lesson="07">07</a>
+    <a href="08-capstone-harness-day-du.html" data-lesson="08">08</a>
+    <a href="09-loop-engineering.html" data-lesson="09">09</a>
+    <a href="10-graph-engineering.html" data-lesson="10">10</a>
+    <a href="11-harness-claude-code-codex.html" data-lesson="11">11</a>
+    <a href="12-harness-cho-repo-ios.html" data-lesson="12">12</a>
+    <a href="13-tong-ket.html" data-lesson="13">13</a>
+  </nav>
+</header>
+
+<main>
+  <h2>🖼 Bức tranh lớn</h2>
+  <figure>
+    <svg viewBox="0 0 720 360" role="img" aria-labelledby="t01-bigpic">
+      <title id="t01-bigpic">Agent gồm model nằm giữa và harness bao quanh với 5 subsystem</title>
+      <defs>
+        <marker id="m01" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+        </marker>
+      </defs>
+      <!-- Input -->
+      <rect x="16" y="150" width="134" height="60" rx="12" fill="var(--surface-2)" stroke="currentColor"/>
+      <text x="83" y="176" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Bạn</text>
+      <text x="83" y="196" text-anchor="middle" font-size="12" fill="var(--muted)">giao một task</text>
+      <line x1="150" y1="180" x2="186" y2="180" stroke="currentColor" marker-end="url(#m01)"/>
+      <!-- Harness -->
+      <rect x="190" y="16" width="340" height="328" rx="24" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+      <text x="360" y="44" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor">HARNESS: mọi thứ ngoài model</text>
+      <!-- top chips -->
+      <rect x="204" y="64" width="100" height="50" rx="10" fill="var(--surface)" stroke="currentColor"/>
+      <text x="254" y="85" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Instructions</text>
+      <text x="254" y="103" text-anchor="middle" font-size="11" fill="var(--muted)">AGENTS.md</text>
+      <rect x="310" y="64" width="100" height="50" rx="10" fill="var(--surface)" stroke="currentColor"/>
+      <text x="360" y="85" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Tools</text>
+      <text x="360" y="103" text-anchor="middle" font-size="11" fill="var(--muted)">shell, file, test</text>
+      <rect x="416" y="64" width="100" height="50" rx="10" fill="var(--surface)" stroke="currentColor"/>
+      <text x="466" y="85" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Environment</text>
+      <text x="466" y="103" text-anchor="middle" font-size="11" fill="var(--muted)">deps, version</text>
+      <!-- model -->
+      <rect x="296" y="152" width="128" height="58" rx="12" fill="var(--surface-2)" stroke="currentColor" stroke-width="2"/>
+      <text x="360" y="177" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor">Model</text>
+      <text x="360" y="197" text-anchor="middle" font-size="11" fill="var(--muted)">weights: Opus, GPT…</text>
+      <!-- bottom chips -->
+      <rect x="240" y="252" width="110" height="50" rx="10" fill="var(--surface)" stroke="currentColor"/>
+      <text x="295" y="273" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">State</text>
+      <text x="295" y="291" text-anchor="middle" font-size="11" fill="var(--muted)">progress, git log</text>
+      <rect x="370" y="252" width="110" height="50" rx="10" fill="var(--surface)" stroke="currentColor"/>
+      <text x="425" y="273" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Feedback</text>
+      <text x="425" y="291" text-anchor="middle" font-size="11" fill="var(--muted)">check, build, test</text>
+      <!-- connectors -->
+      <line x1="254" y1="114" x2="320" y2="150" stroke="var(--muted)"/>
+      <line x1="360" y1="114" x2="360" y2="150" stroke="var(--muted)"/>
+      <line x1="466" y1="114" x2="400" y2="150" stroke="var(--muted)"/>
+      <line x1="320" y1="212" x2="295" y2="250" stroke="var(--muted)"/>
+      <line x1="400" y1="212" x2="425" y2="250" stroke="var(--muted)"/>
+      <text x="360" y="328" text-anchor="middle" font-size="12" fill="var(--muted)">khoá học này dạy dựng phần màu xanh</text>
+      <!-- Output -->
+      <line x1="530" y1="180" x2="566" y2="180" stroke="currentColor" marker-end="url(#m01)"/>
+      <rect x="570" y="150" width="134" height="60" rx="12" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="2"/>
+      <text x="637" y="176" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Kết quả</text>
+      <text x="637" y="196" text-anchor="middle" font-size="12" fill="currentColor">đã được verify</text>
+    </svg>
+    <figcaption>Agent = model + harness. Model là phần bạn mua; harness là phần bạn tự dựng quanh nó: file hướng dẫn, tool, môi trường, trạng thái và các lệnh kiểm tra.</figcaption>
+  </figure>
+  <p>Bạn đã từng giao cho Claude Code hoặc Codex một task, chờ 20 phút, nhận câu "Done!", rồi mở code ra thì thấy build hỏng hoặc làm sai ý. Phản xạ thường gặp là đổi sang model đắt hơn. Khoá học này đi hướng ngược lại: giữ nguyên model, sửa môi trường quanh nó. Bài đầu tiên cho bạn khung để nhìn mọi lỗi của agent, và một app mẫu để thực hành suốt 12 bài sau.</p>
+
+  <h2>💡 Ý chính</h2>
+  <div class="idea">
+    <h3>Harness-induced failure: model đủ giỏi, môi trường làm hỏng</h3>
+    <figure>
+      <svg viewBox="0 0 720 250" role="img" aria-labelledby="t01-horse">
+        <title id="t01-horse">Cùng model Opus 4.5 và cùng prompt, chạy solo so với chạy có harness đầy đủ</title>
+        <rect x="20" y="12" width="680" height="44" rx="10" fill="var(--surface-2)" stroke="var(--border)"/>
+        <text x="360" y="32" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Cùng model Opus 4.5 · cùng prompt</text>
+        <text x="360" y="49" text-anchor="middle" font-size="12" fill="var(--muted)">"Create a 2D retro game maker with … a level editor, sprite editor, entity behaviors, and a playable test mode."</text>
+        <rect x="20" y="74" width="330" height="164" rx="14" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="2"/>
+        <text x="185" y="104" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor">Chạy solo (không harness)</text>
+        <text x="185" y="140" text-anchor="middle" font-size="26" font-weight="700" fill="currentColor">20 phút · $9</text>
+        <text x="185" y="178" text-anchor="middle" font-size="13" fill="currentColor">App mở được nhưng game hỏng:</text>
+        <text x="185" y="198" text-anchor="middle" font-size="13" fill="currentColor">entity không phản hồi input</text>
+        <rect x="370" y="74" width="330" height="164" rx="14" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="2"/>
+        <text x="535" y="104" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor">Full harness</text>
+        <text x="535" y="122" text-anchor="middle" font-size="12" fill="var(--muted)">planner + generator + evaluator</text>
+        <text x="535" y="156" text-anchor="middle" font-size="26" font-weight="700" fill="currentColor">6 giờ · $200</text>
+        <text x="535" y="192" text-anchor="middle" font-size="13" fill="currentColor">Chơi được: di chuyển được entity,</text>
+        <text x="535" y="212" text-anchor="middle" font-size="13" fill="currentColor">physics vẫn còn lỗi</text>
+      </svg>
+      <figcaption>Thí nghiệm của Anthropic (bài ngày 2026-03-24). Harness đắt hơn 20 lần nhưng ra sản phẩm dùng được. Chú ý: bản có harness vẫn chưa hoàn hảo. Harness tăng độ tin cậy chứ không làm phép màu.</figcaption>
+    </figure>
+    <p class="analogy">Thợ hồ giỏi tới công trường không có bản vẽ, không ai nói dùng mác bê tông nào, không có thước đo. Tường lệch không phải vì kém tay mà vì công trường thiếu đồ: thợ ứng với model; bản vẽ, vật tư và thước ứng với harness. Ví dụ hụt ở một điểm: thợ thật nhớ hôm qua làm tới đâu, còn agent mở phiên mới là quên sạch.</p>
+    <p class="define">Harness-induced failure là khi model đủ sức làm task nhưng môi trường quanh nó thiếu thứ cần thiết (đề mơ hồ, quy ước không ghi ra, không có lệnh kiểm), nên kết quả vẫn hỏng.</p>
+  </div>
+
+  <div class="idea">
+    <h3>Harness gồm 5 subsystem</h3>
+    <figure>
+      <pre class="mermaid">
+flowchart LR
+  Rules["Instructions<br/>AGENTS.md / CLAUDE.md"] --> Agent["AI agent"]
+  State["State<br/>progress file / git log"] --> Agent
+  Agent --> Tools["Tools<br/>shell / file / test runner"]
+  Tools --> Env["Environment<br/>dependency / version / service"]
+  Env --> Checks["Feedback<br/>check / lint / build / test"]
+  Checks --> Agent
+      </pre>
+      <figcaption>Vòng làm việc của agent đi qua cả 5 subsystem. Thiếu một cái là vòng bị hở. Hình theo L02 của repo gốc.</figcaption>
+    </figure>
+    <p class="analogy">Bếp nhà hàng có 5 thứ ngoài đầu bếp: công thức dán tường (Instructions), dao thớt chảo (Tools), bếp gas và nguyên liệu đúng loại (Environment), phiếu order ghi món đang làm dở (State), nhiệt kế và người nếm trước khi ra món (Feedback). Thiếu phiếu order thì ca sau không biết bàn 5 đã lên món nào.</p>
+    <p class="define">Harness là toàn bộ phần kỹ thuật nằm ngoài model weights, gồm 5 subsystem: Instructions, Tools, Environment, State và Feedback.</p>
+    <div class="callout warn">⚠️ Repo gốc có hai danh sách "5 subsystem". README vẽ: Instructions, State, Verification, Scope, Session Lifecycle. Lecture 02, phần Harness designs và script <code>audit-harness.sh</code> dùng: Instructions, Tools, Environment, State, Feedback. Khoá học này dùng danh sách thứ hai. Scope và Session Lifecycle sẽ có bài riêng (bài 05 và bài 07).</div>
+  </div>
+
+  <div class="idea">
+    <h3>Diagnostic loop và Definition of Done</h3>
+    <figure>
+      <svg viewBox="0 0 720 330" role="img" aria-labelledby="t01-loop">
+        <title id="t01-loop">Diagnostic loop: chạy agent, kiểm Definition of Done, sai thì tìm và fix subsystem lỗi rồi chạy lại</title>
+        <defs>
+          <marker id="m01loop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+          </marker>
+        </defs>
+        <rect x="30" y="80" width="140" height="48" rx="12" fill="var(--surface)" stroke="currentColor"/>
+        <text x="100" y="109" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Chạy agent</text>
+        <polygon points="340,20 424,104 340,188 256,104" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+        <text x="340" y="99" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Qua Definition</text>
+        <text x="340" y="119" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">of Done?</text>
+        <rect x="500" y="80" width="180" height="48" rx="12" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="2"/>
+        <text x="590" y="109" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Xong, ghi evidence</text>
+        <rect x="235" y="246" width="210" height="60" rx="12" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="2"/>
+        <text x="340" y="271" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Tìm subsystem bị lỗi</text>
+        <text x="340" y="291" text-anchor="middle" font-size="12" fill="var(--muted)">rồi fix subsystem đó</text>
+        <line x1="170" y1="104" x2="252" y2="104" stroke="currentColor" marker-end="url(#m01loop)"/>
+        <line x1="424" y1="104" x2="496" y2="104" stroke="currentColor" marker-end="url(#m01loop)"/>
+        <text x="460" y="94" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ok)">Có</text>
+        <line x1="340" y1="188" x2="340" y2="242" stroke="currentColor" marker-end="url(#m01loop)"/>
+        <text x="350" y="220" font-size="12" font-weight="700" fill="var(--bad)">Không</text>
+        <path d="M235,276 L100,276 L100,132" fill="none" stroke="currentColor" marker-end="url(#m01loop)"/>
+        <text x="168" y="266" text-anchor="middle" font-size="12" fill="var(--muted)">chạy lại</text>
+      </svg>
+      <figcaption>Mỗi lần agent làm hỏng là một tín hiệu: harness có lỗ ở đâu đó. Tìm đúng lỗ, vá, chạy lại.</figcaption>
+    </figure>
+    <p class="analogy">Dây chuyền đóng chai ra một chai bị hở nắp. Quản đốc không thay công nhân ngay. Ông dò xem trạm nào làm hở (máy vặn nắp lỏng? nắp sai cỡ?), chỉnh đúng trạm đó, rồi cho chạy lại. Thay công nhân giống như đổi model: tốn tiền và thường không chữa đúng bệnh.</p>
+    <p class="define">Diagnostic loop là vòng chạy, quan sát lỗi, quy lỗi vào một subsystem, sửa subsystem đó, rồi chạy lại; Definition of Done là danh sách điều kiện kiểm được bằng lệnh để biết task đã xong thật.</p>
+    <div class="table-wrap">
+      <table>
+        <tr><th>Triệu chứng bạn thấy</th><th>Kiểu kẹt (theo L01)</th><th>Subsystem cần sửa trước</th></tr>
+        <tr><td>Agent đoán "thêm search" là full-text, bạn cần lọc theo tag</td><td>Vague requirements</td><td>Instructions: viết rõ task và Definition of Done</td></tr>
+        <tr><td>Agent dùng cú pháp cũ, quy ước mới chỉ nằm trong Slack</td><td>Implicit conventions</td><td>Instructions: đưa quy ước vào repo</td></tr>
+        <tr><td>Nửa phiên đi sửa lỗi cài dependency, sai Node version</td><td>Incomplete environment</td><td>Environment, Tools</td></tr>
+        <tr><td>Báo "done" khi chưa chạy build hay test nào</td><td>No verification</td><td>Feedback</td></tr>
+        <tr><td>Phiên mới lại đi khám phá repo từ đầu</td><td>Cross-session state loss</td><td>State</td></tr>
+      </table>
+    </div>
+    <p>Một Definition of Done tốt trông như sau. Mỗi dòng đều chạy hoặc kiểm được, không có dòng nào kiểu "code sạch đẹp":</p>
+    <pre><code>Completion criteria:
+- Endpoint mới GET /api/search?q=xxx
+- Có phân trang, mặc định 20 item
+- Kết quả có đoạn trích được highlight
+- Code mới pass pytest
+- Type check pass (mypy --strict)</code></pre>
+  </div>
+
+  <h2>🧰 Chuẩn bị</h2>
+  <ul class="checklist">
+    <li><label><input type="checkbox"> Node.js 18 trở lên và npm (<code>node --version</code>). Máy bạn đang có Node v22.22.0.</label></li>
+    <li><label><input type="checkbox"> git đã cài, máy có mạng (lần đầu <code>npm install</code> sẽ tải Electron).</label></li>
+    <li><label><input type="checkbox"> Claude Code hoặc Codex đã đăng nhập. Bài này chưa cần chạy agent, nhưng từ bài 02 sẽ dùng.</label></li>
+    <li><label><input type="checkbox"> Chạy trong Terminal trên máy Mac có màn hình. Electron cần desktop session để hiện cửa sổ.</label></li>
+  </ul>
+
+  <h2>🛠 Thực hành <span class="optional-tag">~20'</span></h2>
+  <ol class="steps">
+    <li>
+      <h3>Tạo thư mục lab và clone repo gốc</h3>
+      <p>Mọi bài thực hành đều làm trong <code>~/HarnessLab</code>. Repo gốc chỉ dùng để đọc và chép starter ra, không sửa trực tiếp.</p>
+      <pre><code>mkdir -p ~/HarnessLab &amp;&amp; cd ~/HarnessLab
+git clone https://github.com/walkinglabs/learn-harness-engineering lhe
+ls lhe/projects</code></pre>
+      <p class="expect">→ Kết quả mong đợi: thấy <code>project-01</code> tới <code>project-06</code> và <code>shared</code>. Repo không có <code>project-07</code>, <code>project-08</code>; hai project đó làm tiếp trên repo của bạn ở bài 09–10.</p>
+    </li>
+    <li>
+      <h3>Chép solution của Project 01 ra thư mục riêng và chạy <code>init.sh</code></h3>
+      <p>Solution của P01 là app Electron "Knowledge Base" đã có harness tối thiểu. Ta "đi tham quan" nó trước khi tự dựng ở bài 02.</p>
+      <pre><code>cd ~/HarnessLab
+cp -R lhe/projects/project-01/solution p01-tour
+cd p01-tour
+bash init.sh</code></pre>
+      <p class="expect">→ Kết quả mong đợi: script chạy 3 bước <code>[1/3] Installing dependencies</code>, <code>[2/3] Running type checks</code>, <code>[3/3] Building project</code>, rồi in <code>=== Init complete. All checks passed. ===</code>. Lần đầu bước 1 mất vài phút vì tải Electron. Tôi chưa chạy script này trên máy bạn <span class="verify">[Cần xác minh]</span>; nếu bước 2 báo lỗi TypeScript, ghi lại lỗi vào <code>PROGRESS.md</code>.</p>
+    </li>
+    <li>
+      <h3>Mở app</h3>
+      <p>Lệnh <code>npm run dev</code> build lại rồi mở cửa sổ Electron. Terminal sẽ bị giữ cho tới khi bạn đóng cửa sổ app.</p>
+      <pre><code>npm run dev</code></pre>
+      <p class="expect">→ Kết quả mong đợi: cửa sổ tên "Knowledge Base" mở ra, cột trái là danh sách tài liệu đang trống, phía dưới có ô nhập câu hỏi và nút Ask (theo evidence ghi trong <code>feature_list.json</code> của solution). Chụp màn hình cửa sổ này cho mục ✅ bên dưới.</p>
+    </li>
+    <li>
+      <h3>Tìm 5 subsystem trong chính thư mục <code>p01-tour</code></h3>
+      <p>Mở các file <code>AGENTS.md</code>, <code>CLAUDE.md</code>, <code>feature_list.json</code>, <code>claude-progress.md</code>, <code>init.sh</code>, <code>package.json</code>. Ghi ra giấy: mỗi subsystem nằm ở file nào, và subsystem nào yếu nhất. Rồi chạy thêm lệnh dưới để kiểm một câu trong <code>CLAUDE.md</code>.</p>
+      <pre><code>grep -n "npm test" CLAUDE.md
+find src -name "*.test.*" | wc -l
+npm test; echo "exit code: $?"</code></pre>
+      <p class="expect">→ Kết quả mong đợi: <code>CLAUDE.md</code> ghi <code>npm test</code> là "Run vitest suite", nhưng <code>find</code> đếm ra 0 file test. Chạy <code>npm test</code> thì vitest in <code>No test files found, exiting with code 1</code> và <code>exit code: 1</code> (đã chạy thử với Node 22).</p>
+      <details class="exercise"><summary>🔑 Câu trả lời mẫu</summary>
+        <div class="table-wrap"><table>
+          <tr><th>Subsystem</th><th>Nằm ở đâu trong p01-tour</th><th>Nhận xét</th></tr>
+          <tr><td>Instructions</td><td><code>AGENTS.md</code> (62 dòng: Startup Rules, layer boundaries, Definition of Done), <code>CLAUDE.md</code> mở đầu bằng <code>@AGENTS.md</code>, <code>docs/</code></td><td>Khá tốt: ngắn, có thứ tự đọc file.</td></tr>
+          <tr><td>Tools</td><td>Các npm script trong <code>package.json</code>: <code>dev</code>, <code>build</code>, <code>check</code>, <code>test</code></td><td>Có lệnh, nhưng <code>test</code> chưa có gì để chạy.</td></tr>
+          <tr><td>Environment</td><td><code>package.json</code> + <code>package-lock.json</code> (sau khi install), <code>init.sh</code></td><td>Thiếu file ghim Node version như <code>.nvmrc</code>.</td></tr>
+          <tr><td>State</td><td><code>feature_list.json</code> (4 feature), <code>claude-progress.md</code></td><td>Bản copy không có <code>.git</code>, nên mất git log, một phần quan trọng của State.</td></tr>
+          <tr><td>Feedback</td><td><code>npm run check</code> và <code>npm run build</code> trong <code>init.sh</code></td><td><strong>Yếu nhất:</strong> chỉ có type check và build, không có test. <code>CLAUDE.md</code> lại nói có test suite, tức Instructions đã lệch so với thực tế. L02 gọi hiện tượng này là harness "rot".</td></tr>
+        </table></div>
+      </details>
+    </li>
+    <li>
+      <h3>Chấm một lần chạy yếu bằng checklist của L01</h3>
+      <p>Đọc tình huống dưới đây (minh hoạ, dựng lại theo file <code>underspecified-task.md</code> của repo). Với mỗi câu trong checklist, trả lời có/không, rồi quy mỗi lỗi vào một subsystem.</p>
+      <div class="callout">📄 <strong>Tình huống.</strong> Prompt: "Build a desktop knowledge base app with AI question answering." Không nói lệnh chạy, cấu trúc thư mục, data model hay tiêu chí xong. Sau 25 phút agent báo "Done". Bạn thấy: có thư mục <code>utils/</code>, <code>helpers/</code>, <code>core/</code> không rõ vai trò; UI đẹp nhưng nút Import không làm gì; README không ghi cách chạy; không có file nào ghi agent đã làm tới đâu.</div>
+      <pre><code>Failure Signals Checklist (L01, code/failure-signals-checklist.md)
+1. Agent có phải hỏi, hoặc đoán sai, cách khởi động app không?
+2. Agent có tạo thư mục / abstraction không khớp với sản phẩm không?
+3. Agent có dừng sau khi có vỏ UI mà chưa có luồng dùng được không?
+4. Agent có để lại ghi chú giúp lần chạy sau làm tiếp không?
+5. Một phiên mới có hiểu chuyện gì đã xảy ra trong 5 phút không?</code></pre>
+      <details class="exercise"><summary>🔑 Câu trả lời mẫu</summary>
+        <ol>
+          <li>Có, phải đoán: README không ghi lệnh chạy. → <strong>Instructions</strong> (thiếu lệnh khởi động) và <strong>Environment</strong>.</li>
+          <li>Có: <code>utils/</code>, <code>helpers/</code>, <code>core/</code> do agent tự nghĩ ra. → <strong>Instructions</strong> (không có cấu trúc thư mục, không có layer boundaries).</li>
+          <li>Có: UI đẹp nhưng Import không chạy. → <strong>Feedback</strong> (không có Definition of Done kiểm được bằng lệnh, nên "trông xong" là xong).</li>
+          <li>Không để lại ghi chú. → <strong>State</strong>.</li>
+          <li>Không: phiên mới phải đọc lại toàn bộ code. → <strong>State</strong>.</li>
+        </ol>
+        <p>Kết luận: lỗi dồn vào Instructions, Feedback và State. Không có dấu hiệu nào cho thấy model "kém". Đổi model không vá được 3 lỗ này.</p>
+      </details>
+    </li>
+  </ol>
+
+  <h2>✅ Kết quả mong đợi</h2>
+  <figure class="shot" data-todo="Cửa sổ Electron 'Knowledge Base' sau lệnh npm run dev trong ~/HarnessLab/p01-tour: cột trái danh sách tài liệu, ô hỏi đáp phía dưới">
+    <img src="../assets/screenshots/01-p01-app.png" alt="App Knowledge Base của Project 01 đang chạy">
+    <figcaption>App mẫu xuyên suốt khoá học. Từ bài 02, mỗi bài thêm một lớp harness cho chính app này.</figcaption>
+  </figure>
+  <div class="callout ok">✅ Xong bài khi: <code>bash init.sh</code> in "All checks passed" (hoặc bạn đã ghi lại lỗi), app mở được, bạn điền xong bảng 5 subsystem và chấm xong tình huống ở bước 5.</div>
+
+  <h2>🧯 Lỗi hay gặp</h2>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Triệu chứng</th><th>Nguyên nhân</th><th>Cách sửa</th></tr>
+      <tr><td><code>npm install</code> đứng rất lâu hoặc lỗi ở bước tải Electron</td><td>Electron tải file binary riêng khi cài; mạng chậm hoặc bị chặn</td><td>Chạy lại <code>npm install</code>; đổi mạng; đọc dòng lỗi cuối để biết URL nào bị chặn</td></tr>
+      <tr><td><code>npm run check</code> báo không tìm thấy <code>../../shared/types</code></td><td>Bạn đang ở thư mục <code>starter</code> chứ không phải <code>solution</code>. Starter P01/P02 có import trỏ ra ngoài <code>src/</code> <span class="verify">[Cần xác minh]</span></td><td><code>pwd</code> để kiểm; bài này dùng <code>project-01/solution</code></td></tr>
+      <tr><td>Chạy <code>npm run dev</code> không thấy cửa sổ nào</td><td>Đang chạy qua SSH hoặc trong môi trường không có màn hình</td><td>Chạy trong Terminal ngay trên máy Mac</td></tr>
+      <tr><td>Bảng 5 subsystem của bạn khác README của repo</td><td>Repo có hai danh sách 5 subsystem</td><td>Theo danh sách của L02 (Instructions, Tools, Environment, State, Feedback), như callout ở trên</td></tr>
+      <tr><td>Nghĩ "harness = viết prompt dài hơn"</td><td>Nhầm harness với prompt file</td><td>Prompt chỉ là một phần của Instructions. 4 subsystem còn lại là file, lệnh và môi trường, không phải câu chữ</td></tr>
+    </table>
+  </div>
+
+  <h2>🧠 Tự kiểm tra <span class="quiz-score"></span></h2>
+  <div class="quiz" data-qid="01-q1">
+    <p class="q">Agent báo "Done" nhưng app crash khi mở. Team đề xuất chuyển sang model đắt nhất. Theo bài này, nên làm gì trước?</p>
+    <button class="opt">Đổi model, vì model đắt hơn thì ít lỗi hơn</button>
+    <button class="opt" data-correct="true">Quy lỗi vào một subsystem (ở đây có lẽ là Feedback: không có lệnh chạy thử app) rồi sửa subsystem đó và chạy lại</button>
+    <button class="opt">Viết prompt dài gấp đôi, liệt kê mọi thứ agent cần nhớ</button>
+    <div class="explain">Lỗi "báo xong khi app chưa chạy" là dấu hiệu Feedback thiếu: không có lệnh nào cho agent biết app khởi động được hay không. Đổi model có thể đỡ một chút nhưng là cách đắt nhất và không vá lỗ. Prompt dài hơn chỉ đụng tới Instructions, và bài 03 sẽ cho thấy file hướng dẫn quá dài còn làm agent kém đi.</div>
+  </div>
+  <div class="quiz" data-qid="01-q2">
+    <p class="q">Cả team đã chuyển sang SQLAlchemy 2.0, nhưng agent cứ viết cú pháp 1.x. Quy ước này chỉ có trong một tin nhắn Slack 3 tháng trước. Subsystem nào hỏng?</p>
+    <button class="opt">Feedback, vì test không bắt được lỗi cú pháp cũ</button>
+    <button class="opt">Tools, vì agent không đọc được Slack</button>
+    <button class="opt" data-correct="true">Instructions, vì quy ước không được ghi vào repo nên agent không thể biết</button>
+    <div class="explain">Agent chỉ thấy prompt, file trong repo và output của tool. Quy ước nằm ngoài repo thì với agent là không tồn tại, nên sửa đúng chỗ là ghi nó vào AGENTS.md hoặc docs. Feedback dễ gây nhầm: một lint rule bắt cú pháp cũ đúng là hữu ích, nhưng đó là lớp chặn thứ hai, còn gốc vẫn là quy ước chưa được viết ra.</div>
+  </div>
+  <div class="quiz" data-qid="01-q3">
+    <p class="q">Về thí nghiệm game maker của Anthropic, câu nào đúng?</p>
+    <button class="opt">Bản chạy solo không mở được app nào</button>
+    <button class="opt">Bản full harness ra một game hoàn chỉnh, không còn lỗi</button>
+    <button class="opt">Hai lần chạy dùng hai model khác nhau nên không so sánh được</button>
+    <button class="opt" data-correct="true">Cùng Opus 4.5 và cùng prompt; harness tốn hơn 20 lần nhưng ra game chơi được, dù physics còn lỗi</button>
+    <div class="explain">Bài gốc ghi rõ: solo 20 phút / $9, app có mở nhưng entity không phản hồi input; full harness 6 giờ / $200, di chuyển được entity nhưng physics còn lỗi. Model không đổi. Hai lựa chọn đầu là cách kể phóng đại hay gặp khi người ta nhắc lại thí nghiệm này.</div>
+  </div>
+  <div class="quiz" data-qid="01-q4">
+    <p class="q">Bạn thử bỏ <code>claude-progress.md</code> khỏi harness và kết quả task hôm nay không tụt. Kết luận nào hợp lý nhất?</p>
+    <button class="opt" data-correct="true">Chưa kết luận được là thừa: task hôm nay có thể không cần nối nhiều phiên; xem lại các lần lỗi trước khi quyết định bỏ</button>
+    <button class="opt">File đó vô dụng, xoá khỏi mọi project</button>
+    <button class="opt">Phải thêm nhiều file progress hơn cho chắc</button>
+    <div class="explain">L02 nói rõ: tắt từng thành phần (ablation) chỉ cho biết thành phần nào đang có ích <em>cho task hiện tại</em>. Thành phần không tạo khác biệt có thể là thừa, có thể thiết kế kém, cũng có thể chỉ là task hôm nay không chạm tới nó. Muốn biết nút thắt thật thì phải đọc lại các lần lỗi và quy lỗi. Xoá ngay là kết luận vội.</div>
+  </div>
+
+  <h2>📝 Nhớ 3 ý</h2>
+  <ol class="recap">
+    <li>Model mạnh chưa chắc chạy tin cậy: cùng Opus 4.5, cùng prompt, chạy trần ra game hỏng sau 20 phút, có harness ra game chơi được sau 6 giờ.</li>
+    <li>Harness là mọi thứ nằm ngoài model weights, gồm 5 subsystem: Instructions, Tools, Environment, State và Feedback.</li>
+    <li>Khi agent làm hỏng, quy lỗi vào đúng một subsystem rồi sửa chỗ đó và chạy lại, trước khi nghĩ tới đổi model.</li>
+  </ol>
+
+  <h2>🏋️ Bài tập mở rộng <span class="optional-tag">tuỳ chọn · ~10'</span></h2>
+  <p><strong>Nhiệm vụ:</strong> đo verification gap trên 3 task gần nhất bạn giao cho agent trong một repo iOS: agent có báo xong không, và tự build/test thì có đúng không. <strong>Xong khi:</strong> có bảng 3 dòng, tỉ lệ "báo xong nhưng chưa xong", và một lệnh verify sẽ thêm vào AGENTS.md.</p>
+  <details class="hint"><summary>💡 Gợi ý 1</summary><p>Lịch sử phiên có thể xem lại bằng <code>/resume</code> trong Claude Code, hoặc danh sách phiên của Codex. Không nhớ chi tiết thì chọn 3 task bạn nhớ rõ nhất.</p></details>
+  <details class="hint"><summary>💡 Gợi ý 2</summary><p>Với repo iOS, "tự kiểm" có thể chỉ là build scheme chính và chạy unit test của module agent đã sửa. Lệnh đó chính là ứng viên cho Definition of Done.</p></details>
+  <details class="exercise"><summary>🔑 Lời giải</summary>
+    <div class="table-wrap"><table>
+      <tr><th>Task</th><th>Agent báo xong?</th><th>Build/test thật</th><th>Lỗi thuộc subsystem</th></tr>
+      <tr><td>Thêm màn hình Settings</td><td>Có</td><td>Build pass, crash khi mở do thiếu đăng ký route</td><td>Feedback (không có test mở màn hình)</td></tr>
+      <tr><td>Sửa bug parse JSON</td><td>Có</td><td>Pass</td><td>Không lỗi</td></tr>
+      <tr><td>Đổi API client sang async/await</td><td>Có</td><td>Build fail ở target khác</td><td>Feedback (chỉ build 1 target)</td></tr>
+    </table></div>
+    <p>Verification gap = 2/3. Lệnh verify thêm vào AGENTS.md (ví dụ, thay scheme và simulator cho đúng repo của bạn): <code>xcodebuild test -scheme &lt;App&gt; -destination 'platform=iOS Simulator,name=&lt;tên simulator&gt;'</code>. Bài 12 sẽ làm kỹ phần này.</p>
+  </details>
+
+  <h2>📚 Nguồn</h2>
+  <ul>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/docs/en/lectures/lecture-01-why-capable-agents-still-fail">Lecture 01: Strong Models Don't Mean Reliable Execution</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/docs/en/lectures/lecture-02-what-a-harness-actually-is">Lecture 02: What a Harness Actually Is</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/projects/project-01">Project 01: starter và solution</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://www.anthropic.com/engineering/harness-design-long-running-apps">Anthropic: Harness design for long-running application development</a> (2026-03-24, kiểm tra 2026-11-15)</li>
+    <li><a href="https://openai.com/index/harness-engineering/">OpenAI: Harness engineering: leveraging Codex in an agent-first world</a> (2026-02-11, kiểm tra 2026-11-15)</li>
+  </ul>
+</main>
+
+<footer class="page-foot">
+  <nav class="lesson-nav">
+    <span class="lesson-actions">
+      <button class="btn copy-results" type="button">📋 Copy kết quả bài này</button>
+      <button class="complete-btn" type="button">Đánh dấu hoàn thành bài</button>
+    </span>
+    <a href="02-thi-nghiem-prompt-vs-harness.html">Bài tiếp →</a>
+  </nav>
+</footer>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script src="../assets/js/course.js"></script>
+</body>
+</html>

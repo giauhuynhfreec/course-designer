@@ -1,0 +1,49 @@
+{
+  "devicesAndConfigurations" : [
+    {
+      "device" : {
+        "architecture" : "arm64",
+        "deviceId" : "F945DC36-159E-457A-8E93-DC0D4C826563",
+        "deviceName" : "iPhone 17 Pro Max",
+        "modelName" : "iPhone 17 Pro Max",
+        "osBuildNumber" : "23E244",
+        "osVersion" : "26.4",
+        "platform" : "iOS Simulator"
+      },
+      "expectedFailures" : 0,
+      "failedTests" : 1,
+      "passedTests" : 0,
+      "skippedTests" : 0,
+      "testPlanConfiguration" : {
+        "configurationId" : "1",
+        "configurationName" : "Test Scheme Action"
+      }
+    }
+  ],
+  "environmentDescription" : "NotesLab · Built with macOS 26.7.3",
+  "expectedFailures" : 0,
+  "failedTests" : 1,
+  "finishTime" : 1796186847.503,
+  "passedTests" : 0,
+  "result" : "Failed",
+  "skippedTests" : 0,
+  "startTime" : 1796186780.383,
+  "statistics" : [
+
+  ],
+  "testFailures" : [
+    {
+      "failureText" : "XCTAssertTrue failed",
+      "targetName" : "NotesLabUITests",
+      "testIdentifier" : 1,
+      "testIdentifierString" : "OpenSourceTests/testSearchOpensMatchingNote()",
+      "testIdentifierURL" : "test://com.apple.xcode/NotesLab/NotesLabUITests/OpenSourceTests/testSearchOpensMatchingNote",
+      "testName" : "testSearchOpensMatchingNote()"
+    }
+  ],
+  "title" : "Test - NotesLab",
+  "topInsights" : [
+
+  ],
+  "totalTestCount" : 1
+}

@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harness Engineering: làm AI coding agent chạy tin cậy</title>
+<link rel="stylesheet" href="assets/css/course.css">
+<link rel="icon" href="assets/favicon.png" sizes="128x128" type="image/png">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-course="learn-harness-engineering">
+<header class="page-head">
+  <div class="kicker">📘 Khoá học tự học</div>
+  <h1>Harness Engineering: làm AI coding agent chạy tin cậy</h1>
+</header>
+<main>
+  <section class="hero">
+    <p>Khoá học cho dev đã dùng Claude Code hoặc Codex hằng ngày: học cách dựng môi trường, state, verification và loop quanh agent để agent làm xong việc thật, không chỉ báo "Done". 13 bài, mỗi bài khoảng 40–45 phút. Thực hành trên app Electron mẫu của repo <a href="https://github.com/walkinglabs/learn-harness-engineering">learn-harness-engineering</a>, rồi áp vào một repo iOS của bạn.</p>
+    <div class="progress"><span></span></div>
+    <div class="progress-label">Hoàn thành 0/0 bài</div>
+  </section>
+
+  <h2>🗺 Lộ trình</h2>
+  <figure>
+    <pre class="mermaid">
+flowchart LR
+  subgraph P1["Thấy vấn đề"]
+    B01["01 Model mạnh vẫn hỏng"] --> B02["02 Prompt vs harness"]
+  end
+  subgraph P2["Dựng harness"]
+    B03["03 Repo là nguồn sự thật"] --> B04["04 Nối các phiên"] --> B05["05 Một feature một lúc"] --> B06["06 Đừng tin 'xong rồi'"]
+  end
+  subgraph P3["Lắp ráp"]
+    B07["07 Quan sát, bàn giao sạch"] --> B08["08 Capstone"]
+  end
+  subgraph P4["Ra ngoài vòng lặp"]
+    B09["09 Loop"] --> B10["10 Graph"]
+  end
+  subgraph P5["Áp vào việc thật"]
+    B11["11 Harness của Claude Code, Codex"] --> B12["12 Repo iOS"] --> B13["13 Tổng kết"]
+  end
+  B02 --> B03
+  B06 --> B07
+  B08 --> B09
+  B10 --> B11
+    </pre>
+    <figcaption>5 chặng, đi theo 8 phase của repo gốc. App Electron "Knowledge Base" đi xuyên từ bài 01 tới bài 10; bài 12 chuyển sang repo iOS của bạn.</figcaption>
+  </figure>
+
+  <h2>🎯 Học xong bạn sẽ</h2>
+  <ul>
+    <li>Chẩn đoán được một lần agent làm hỏng theo 5 subsystem (Instructions, Tools, Environment, State, Feedback), thay vì đổ cho model.</li>
+    <li>Nâng app Electron mẫu từ starter Project 06 lên harness đầy đủ: <code>bash init.sh</code> pass và có bảng ablation do bạn tự chạy.</li>
+    <li>Chạy một vòng maker-checker từ 3 round trở lên bằng Claude Code hoặc Codex, có điều kiện dừng và file state riêng.</li>
+    <li>Gắn harness tối thiểu vào một repo iOS thật: <code>init.sh</code> chạy <code>xcodebuild test</code> và agent làm xong một feature có evidence.</li>
+  </ul>
+
+  <h2>📚 Các bài</h2>
+  <ol class="lesson-list">
+    <li data-lesson="01">
+      <a href="lessons/01-model-manh-van-hong.html">
+        <span class="num">01</span>
+        <span class="title">Model mạnh vẫn hỏng: lỗi nằm ở harness<span class="sub">5 subsystem, diagnostic loop, cài app mẫu · ⏱ 40'</span></span>
+        <span class="status">⬜ Chưa học</span>
+      </a>
+    </li>
+    <li data-lesson="02">
+      <a href="lessons/02-thi-nghiem-prompt-vs-harness.html">
+        <span class="num">02</span>
+        <span class="title">Thí nghiệm đầu tiên: chỉ prompt vs harness tối thiểu<span class="sub">Tự đo khác biệt của AGENTS.md + init.sh + feature_list.json · ⏱ 45' + agent chạy nền</span></span>
+        <span class="status">⬜ Chưa học</span>
+      </a>
+    </li>
+    <li data-lesson="03">
+      <a href="lessons/03-repo-la-nguon-su-that.html">
+        <span class="num">03</span>
+        <span class="title">Repo là nguồn sự thật, AGENTS.md là bản đồ<span class="sub">Fresh Session Test, AGENTS.md khoảng 100 dòng · ⏱ 45'</span></span>
+        <span class="status">⬜ Chưa học</span>
+      </a>
+    </li>
+    <li data-lesson="04">
+      <a href="lessons/04-noi-cac-phien.html">
+        <span class="num">04</span>
+        <span class="title">Nối các phiên: progress, handoff, phiên khởi tạo<span class="sub">Phiên mới tự đi tiếp, không phải kể lại · ⏱ 45'</span></span>
+        <span class="status">⬜ Chưa học</span>
+      </a>
+    </li>
+    <li data-lesson="05">
+      <a href="lessons/05-mot-feature-mot-luc.html">
+        <span class="num">05</span>
+        <span class="title">Một feature một lúc: WIP=1, feature list, tín hiệu runtime<span class="sub">Chỉ verify mới được chuyển sang passing · ⏱ 45'</span></span>
+        <span class="status">⬜ Chưa học</span>
+      </a>
+    </li>
+    <li data-lesson="06">
+      <a href="lessons/06-dung-tin-xong-roi.html">
+        <span class="num">06</span>
+        <span class="title">Đừng tin "xong rồi": verify 3 lớp, E2E, tách người làm và người chấm<span class="sub">Cổng lint → test → E2E, evaluator riêng · ⏱ 45'</span></span>
+        <span class="status">⬜ Chưa học</span>
+      </a>
+    </li>
+    <li data-lesson="07">
+      <a href="lessons/07-quan-sat-va-ban-giao-sach.html">
+        <span class="num">07</span>
+        <span class="title">Nhìn thấy agent làm gì và bàn giao sạch<span class="sub">Sprint contract, Session Exit Checklist · ⏱ 40'</span></span>
+        <span class="status">⬜ Chưa học</span>
+      </a>
+    </li>
+    <li data-lesson="08">
+      <a href="lessons/08-capstone-harness-day-du.html">
+        <span class="num">08</span>
+        <span class="title">Capstone: harness đầy đủ, benchmark, ablation<span class="sub">Lắp đủ mảnh rồi chứng minh mảnh nào có tác dụng · ⏱ 60' + agent chạy nền</span></span>
+        <span class="status">⬜ Chưa học</span>
+      </a>
+    </li>
+    <li data-lesson="09">
+      <a href="lessons/09-loop-engineering.html">
+        <span class="num">09</span>
+        <span class="title">Bước ra ngoài vòng lặp: /goal, /loop, maker-checker<span class="sub">Loop có goal, verify và điều kiện dừng · ⏱ 45'</span></span>
+        <span class="status">⬜ Chưa học</span>
+      </a>
+    </li>
+    <li data-lesson="10">
+      <a href="lessons/10-graph-engineering.html">
+        <span class="num">10</span>
+        <span class="title">Từ loop thành graph<span class="sub">Node, edge, shared state, routing · ⏱ 40'</span></span>
+        <span class="status">⬜ Chưa học</span>
+      </a>
+    </li>
+    <li data-lesson="11">
+      <a href="lessons/11-harness-claude-code-codex.html">
+        <span class="num">11</span>
+        <span class="title">Soi harness của Claude Code và Codex<span class="sub">Công cụ bạn dùng đã có sẵn những gì · ⏱ 35'</span></span>
+        <span class="status">⬜ Chưa học</span>
+      </a>
+    </li>
+    <li data-lesson="12">
+      <a href="lessons/12-harness-cho-repo-ios.html">
+        <span class="num">12</span>
+        <span class="title">Áp harness vào repo iOS của bạn<span class="sub">init.sh chạy xcodebuild test, 1 feature có evidence · ⏱ 60'</span></span>
+        <span class="status">⬜ Chưa học</span>
+      </a>
+    </li>
+    <li data-lesson="13">
+      <a href="lessons/13-tong-ket.html">
+        <span class="num">13</span>
+        <span class="title">Tổng kết: chẩn đoán và kê đơn harness<span class="sub">Quiz toàn khoá, kế hoạch duy trì harness · ⏱ 30'</span></span>
+        <span class="status">⬜ Chưa học</span>
+      </a>
+    </li>
+  </ol>
+
+  <h2>📖 Từ điển nhanh</h2>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Thuật ngữ</th><th>Nghĩa là</th><th>Gặp lần đầu</th></tr>
+      <tr><td>Ablation</td><td>Tắt từng thành phần của harness để xem thiếu cái nào thì kết quả tụt.</td><td>Bài 01, 08</td></tr>
+      <tr><td>Agent-oriented error message</td><td>Thông báo lỗi viết cho agent: sai gì (file:line), vì sao, sửa thế nào.</td><td>Bài 06</td></tr>
+      <tr><td><code>AGENTS.md</code></td><td>File hướng dẫn ở gốc repo, agent đọc đầu tiên: dự án là gì, chạy và kiểm thế nào, quy ước bắt buộc.</td><td>Bài 01</td></tr>
+      <tr><td><code>AGENTS.override.md</code></td><td>File Codex ưu tiên hơn AGENTS.md trong cùng một thư mục.</td><td>Bài 11</td></tr>
+      <tr><td>AI slop</td><td>Code kém chất lượng do agent sinh ra, tích tụ dần nếu không dọn.</td><td>Bài 07</td></tr>
+      <tr><td>Anchor</td><td>Thứ ghim loop vào thực tế: kết quả thật, ground truth, người kiểm mẫu.</td><td>Bài 10</td></tr>
+      <tr><td>Auto memory</td><td>Ghi chú Claude Code tự lưu giữa các phiên; tắt bằng <code>CLAUDE_CODE_DISABLE_AUTO_MEMORY=1</code>.</td><td>Bài 03</td></tr>
+      <tr><td>Benchmark mô phỏng</td><td>Script đo trên bản giản lược của luồng thật; không chứng minh app hay agent tốt (như <code>benchmark.sh</code> của P06).</td><td>Bài 08</td></tr>
+      <tr><td><code>claude-progress.md</code></td><td>Nhật ký tiến độ giữa các phiên. Tên lấy theo lịch sử, dùng được cho mọi agent chứ không riêng Claude.</td><td>Bài 01</td></tr>
+      <tr><td><code>CLAUDE.md</code></td><td>File hướng dẫn Claude Code tự đọc; trong khoá học nó chỉ trỏ về <code>AGENTS.md</code> bằng dòng <code>@AGENTS.md</code>.</td><td>Bài 01</td></tr>
+      <tr><td>Clean state</td><td>Cuối phiên đạt 5 điều kiện: build pass, test pass, đã ghi progress, không file tạm, khởi động được.</td><td>Bài 07</td></tr>
+      <tr><td>Cleanup loop</td><td>Dọn dẹp định kỳ theo lịch thay vì đợi tới lúc rối.</td><td>Bài 07</td></tr>
+      <tr><td>Compaction</td><td>Tóm tắt hội thoại để giải phóng context; thường giữ được "cái gì" nhưng mất "vì sao".</td><td>Bài 04</td></tr>
+      <tr><td>Component boundary defect</td><td>Hai phần đúng khi đứng riêng nhưng nối lại thì sai (đường dẫn, IPC, vòng đời tài nguyên).</td><td>Bài 06</td></tr>
+      <tr><td>Contamination (nhiễm chéo)</td><td>Lần chạy "trần" lỡ đọc được file harness của lần kia, nên thí nghiệm hết so sánh được.</td><td>Bài 02</td></tr>
+      <tr><td>Context anxiety</td><td>Agent cảm thấy sắp hết context thì vội kết thúc, bỏ bước kiểm.</td><td>Bài 04</td></tr>
+      <tr><td>correlationId</td><td>Mã gắn vào mọi dòng log của một yêu cầu để lọc ra trọn hành trình của nó.</td><td>Bài 07</td></tr>
+      <tr><td>Definition of Done</td><td>Danh sách điều kiện kiểm được bằng lệnh để biết task đã xong thật.</td><td>Bài 01</td></tr>
+      <tr><td>Diagnostic loop</td><td>Vòng chạy → thấy lỗi → quy lỗi vào một subsystem → sửa → chạy lại.</td><td>Bài 01</td></tr>
+      <tr><td>E2E (end-to-end)</td><td>Chạy trọn một luồng như người dùng thật, đi qua mọi lớp của app.</td><td>Bài 06</td></tr>
+      <tr><td>Electron</td><td>Framework làm app desktop bằng HTML/JS; app mẫu của khoá học viết bằng Electron + React + TypeScript.</td><td>Bài 01</td></tr>
+      <tr><td>Entry file</td><td>File vào cửa (<code>AGENTS.md</code>) ngắn kiểu bảng chỉ đường, chi tiết để trong <code>docs/</code>.</td><td>Bài 03</td></tr>
+      <tr><td>Environment</td><td>Subsystem lo dependency, phiên bản runtime và service cần để chạy project.</td><td>Bài 01</td></tr>
+      <tr><td>Evaluator rubric</td><td>Bảng tiêu chí có thang điểm và ngưỡng để chấm có bằng chứng, không chấm theo cảm tính.</td><td>Bài 06</td></tr>
+      <tr><td>Evidence</td><td>Bằng chứng xong việc: output lệnh, dòng log, mã commit, không phải lời tóm tắt của agent.</td><td>Bài 05</td></tr>
+      <tr><td>Exit code 2 (hook)</td><td>Mã thoát hook dùng để chặn; nội dung stderr được đưa cho agent làm lý do.</td><td>Bài 11</td></tr>
+      <tr><td>Fan-out / fan-in</td><td>Chia việc ra nhiều nhánh chạy song song, rồi gộp kết quả lại.</td><td>Bài 10</td></tr>
+      <tr><td><code>feature_list.json</code></td><td>Danh sách feature dạng JSON, mỗi feature có trạng thái, lệnh verify và evidence; agent đọc để biết làm gì tiếp.</td><td>Bài 01</td></tr>
+      <tr><td>Feedback</td><td>Subsystem gồm các lệnh cho agent biết làm đúng hay sai: check, lint, build, test.</td><td>Bài 01</td></tr>
+      <tr><td>Four silent costs</td><td>Bốn chi phí âm thầm của loop: verification debt, comprehension rot, cognitive surrender, token blowout.</td><td>Bài 09</td></tr>
+      <tr><td>Fresh Session Test</td><td>Mở phiên mới không kể gì, hỏi 5 câu; câu nào agent không trả lời được là chỗ bản đồ còn trống.</td><td>Bài 03</td></tr>
+      <tr><td>Generator / Evaluator / Planner</td><td>Người làm / người chấm / người lập kế hoạch, mỗi vai chạy ở một phiên riêng.</td><td>Bài 06</td></tr>
+      <tr><td><code>/goal</code></td><td>Lệnh cho agent tự làm tiếp từng turn tới khi một điều kiện đo được đạt; ở Claude Code, một model nhỏ chấm điều kiện sau mỗi turn.</td><td>Bài 09</td></tr>
+      <tr><td><code>goal.md</code></td><td>Phiếu giao việc cho loop: Goal, Acceptance Criteria, Scope, Verification, Stop Conditions.</td><td>Bài 09</td></tr>
+      <tr><td>Golden principles</td><td>Vài nguyên tắc cơ học ghi trong repo và kiểm tự động được (theo bài OpenAI).</td><td>Bài 07</td></tr>
+      <tr><td>Goodhart</td><td>Con số bị ép đủ mạnh thì thôi đo đúng thứ nó từng đo.</td><td>Bài 10</td></tr>
+      <tr><td>Graph engineering</td><td>Tổ chức nhiều agent, loop, tool thành node, edge, shared state và routing.</td><td>Bài 10</td></tr>
+      <tr><td>Hard constraint</td><td>Rule không được phá, ghi ở đầu <code>AGENTS.md</code>, tối đa khoảng 15 rule.</td><td>Bài 03</td></tr>
+      <tr><td>Harness</td><td>Mọi thứ nằm ngoài model weights giúp agent làm việc: hướng dẫn, tool, môi trường, trạng thái, lệnh kiểm.</td><td>Bài 01</td></tr>
+      <tr><td>Harness simplification</td><td>Định kỳ tắt thử từng thành phần; không tụt và đã đọc lại failure record thì bỏ.</td><td>Bài 07</td></tr>
+      <tr><td>Harness tối thiểu</td><td>Bộ file nhỏ nhất đủ để phiên mới tự khởi động, biết việc tiếp theo và tự kiểm.</td><td>Bài 02, 12</td></tr>
+      <tr><td>Harness-induced failure</td><td>Model đủ giỏi nhưng kết quả hỏng vì môi trường quanh nó thiếu sót.</td><td>Bài 01</td></tr>
+      <tr><td>Hook</td><td>Lệnh tool tự chạy ở một mốc cố định của phiên (vd sau khi sửa file, lúc agent định dừng).</td><td>Bài 05, 11</td></tr>
+      <tr><td>Hook trust (Codex)</td><td>Codex chỉ chạy hook sau khi bạn duyệt nó qua <code>/hooks</code>.</td><td>Bài 11</td></tr>
+      <tr><td>Human-approval node</td><td>Chỗ graph dừng chờ người ghi quyết định (vd ghi <code>approved</code> vào <code>state.md</code>).</td><td>Bài 10</td></tr>
+      <tr><td>Implicit edge</td><td>Đường đi có thật trong workflow nhưng chỉ nằm trong đầu agent hoặc đầu bạn, chưa vẽ ra.</td><td>Bài 10</td></tr>
+      <tr><td><code>@import</code> / <code>@AGENTS.md</code></td><td>Dòng trong CLAUDE.md kéo nội dung file khác vào context.</td><td>Bài 11</td></tr>
+      <tr><td><code>init.sh</code></td><td>Script cài đặt và kiểm môi trường, chạy đầu mỗi phiên để chắc project còn build được.</td><td>Bài 01</td></tr>
+      <tr><td>Initializer agent / coding agent</td><td>Phiên đầu chỉ dựng hạ tầng; các phiên sau mỗi phiên làm một feature; hai bên chỉ khác prompt đầu.</td><td>Bài 04</td></tr>
+      <tr><td>Instruction hierarchy</td><td>Nạp nhiều file hướng dẫn từ chung tới riêng; file gần thư mục làm việc được đọc sau cùng.</td><td>Bài 11</td></tr>
+      <tr><td>Instructions</td><td>Subsystem cho agent biết phải làm gì và theo quy ước nào (AGENTS.md, docs).</td><td>Bài 01</td></tr>
+      <tr><td>Kiểm tra kết thúc 3 lớp</td><td>Static/lint → runtime (test, khởi động) → E2E; lớp dưới fail thì chưa lên lớp trên.</td><td>Bài 06</td></tr>
+      <tr><td>Knowledge decay</td><td>Tài liệu cũ dần so với code nên chỉ sai đường.</td><td>Bài 03</td></tr>
+      <tr><td><code>/loop</code></td><td>Chạy lại một prompt theo chu kỳ trong lúc phiên còn mở; tự hết hạn sau 7 ngày.</td><td>Bài 09</td></tr>
+      <tr><td>Loop engineering</td><td>Thiết kế hệ thống tự gõ prompt, tự verify, tự dừng thay cho bạn.</td><td>Bài 09</td></tr>
+      <tr><td><code>loop-state.md</code></td><td>Nhật ký của loop: mỗi round làm gì, kết quả, blocker; round sau đọc lại.</td><td>Bài 09</td></tr>
+      <tr><td>Lost in the middle</td><td>Model dễ bỏ qua thông tin nằm giữa một văn bản dài.</td><td>Bài 03</td></tr>
+      <tr><td>Maker-checker</td><td>Một phiên làm (maker), một phiên khác chấm và đưa bằng chứng (checker).</td><td>Bài 09</td></tr>
+      <tr><td>Matcher</td><td>Bộ lọc tên tool của hook, ví dụ <code>"Edit|Write"</code>.</td><td>Bài 11</td></tr>
+      <tr><td>Maturity ladder</td><td>Thang 5 bậc trưởng thành của loop, từ chạy một goal tới điều phối cả đội agent.</td><td>Bài 09</td></tr>
+      <tr><td>Method map</td><td>Bảng nối từng kiểu lỗi với artifact nên vá trước tiên.</td><td>Bài 12</td></tr>
+      <tr><td>Missing items</td><td>Các feature còn thiếu lúc agent báo xong.</td><td>Bài 02</td></tr>
+      <tr><td>Model weights</td><td>Phần "bộ não" đã huấn luyện sẵn của model, thứ bạn không sửa được.</td><td>Bài 01</td></tr>
+      <tr><td>Node / Edge / Shared state / Routing</td><td>Trạm làm việc / đường chuyển giao / bảng trạng thái chung / luật chọn trạm kế tiếp.</td><td>Bài 10</td></tr>
+      <tr><td>Orchestration tax</td><td>Khởi động thêm agent thì rẻ, nhưng khép vòng và review tốn sự chú ý của bạn.</td><td>Bài 10</td></tr>
+      <tr><td>Overreach / under-finish</td><td>Ôm nhiều việc hơn mức làm xong được / nhiều việc có code nhưng ít việc qua verify.</td><td>Bài 05</td></tr>
+      <tr><td>Pass-state gating</td><td>Agent không tự đổi feature sang passing; chỉ đổi khi lệnh verify chạy pass và có evidence.</td><td>Bài 05</td></tr>
+      <tr><td>Premature completion</td><td>Agent báo xong khi còn tiêu chí chưa đạt.</td><td>Bài 06</td></tr>
+      <tr><td>Premature stop</td><td>Agent dừng và báo xong trong khi app còn chưa chạy được (metric của bài 02).</td><td>Bài 02</td></tr>
+      <tr><td><code>PreToolUse</code> / <code>PostToolUse</code> / <code>Stop</code></td><td>Ba mốc hook hay dùng: trước khi chạy tool, sau khi tool chạy xong, lúc agent định dừng.</td><td>Bài 11</td></tr>
+      <tr><td>Process observability</td><td>Tài liệu cho biết vì sao thay đổi được chấp nhận: sprint contract, rubric.</td><td>Bài 07</td></tr>
+      <tr><td><code>quality-document.md</code></td><td>Sổ sức khoẻ của codebase: điểm A–D của từng domain, từng layer qua thời gian.</td><td>Bài 08</td></tr>
+      <tr><td>Rebuild cost</td><td>Thời gian và số thao tác một phiên mới cần trước khi làm đúng việc tiếp theo.</td><td>Bài 04</td></tr>
+      <tr><td>Recommended Minimal Pack</td><td>Gói tối thiểu của repo gốc: AGENTS.md hoặc CLAUDE.md, feature_list.json, claude-progress.md, init.sh.</td><td>Bài 02</td></tr>
+      <tr><td>Reveal on demand</td><td>Chỉ mở tài liệu chi tiết khi task thật sự cần.</td><td>Bài 03</td></tr>
+      <tr><td>Review feedback promotion</td><td>Biến nhận xét review lặp lại thành check tự động.</td><td>Bài 06</td></tr>
+      <tr><td>Rollback edge</td><td>Đường trả việc về đúng node gây lỗi thay vì làm lại từ đầu.</td><td>Bài 10</td></tr>
+      <tr><td>Run record</td><td>Biên bản một lần chạy agent, chỉ ghi dữ kiện kiểm lại được và 5 metric.</td><td>Bài 02</td></tr>
+      <tr><td>Runtime observability</td><td>Tín hiệu cho biết hệ thống đã làm gì: log, trace, health check.</td><td>Bài 07</td></tr>
+      <tr><td>Scheduled task</td><td>Việc chạy theo lịch ngoài phiên (bản cloud của Claude Code trước gọi là routines).</td><td>Bài 09</td></tr>
+      <tr><td>Scope (CLAUDE.md)</td><td>Tầng của file hướng dẫn: managed, user, project, local.</td><td>Bài 11</td></tr>
+      <tr><td>Scope drift</td><td>Agent sửa ra ngoài phạm vi của feature đang làm.</td><td>Bài 05</td></tr>
+      <tr><td>Self-evaluation bias</td><td>Agent chấm bài của chính nó cao hơn thực tế.</td><td>Bài 06</td></tr>
+      <tr><td>Session Exit Checklist</td><td>Danh sách kiểm phải chạy trước khi kết phiên.</td><td>Bài 07</td></tr>
+      <tr><td>Session Start / Session End</td><td>Thủ tục vào ca và tan ca của agent, ghi trong AGENTS.md.</td><td>Bài 04</td></tr>
+      <tr><td><code>session-handoff.md</code></td><td>Ảnh chụp hiện trạng cho phiên sau: đang dở gì, hỏng gì, bước tiếp, vì sao (khoá thêm mục Decisions).</td><td>Bài 03</td></tr>
+      <tr><td>Six primitives</td><td>Sáu viên gạch của loop: automations, worktrees, skills, connectors, sub-agents, external state.</td><td>Bài 09</td></tr>
+      <tr><td>Sprint contract</td><td>Thoả thuận trước khi code: Scope, Verification Standards, Exclusions.</td><td>Bài 07</td></tr>
+      <tr><td>Startup Readiness Checklist</td><td>4 điều kiện: khởi động được, test được, thấy progress, chọn được bước tiếp.</td><td>Bài 04</td></tr>
+      <tr><td>State</td><td>Subsystem ghi lại đã làm tới đâu: progress file, feature list, git log.</td><td>Bài 01</td></tr>
+      <tr><td><code>stop_hook_active</code></td><td>Cờ báo agent đang làm tiếp vì Stop hook vừa chặn; kiểm cờ này để không lặp mãi.</td><td>Bài 11</td></tr>
+      <tr><td>Structural check</td><td>Script chấm harness theo việc có file và có từ khoá, không chạy lệnh nào.</td><td>Bài 12</td></tr>
+      <tr><td>Structured log</td><td>Log in theo cấu trúc cố định (JSON) để lọc, đếm, so sánh được.</td><td>Bài 05</td></tr>
+      <tr><td>Subagent</td><td>Agent con chạy trong context riêng, chỉ mang bản tóm tắt về cho agent chính.</td><td>Bài 09, 11</td></tr>
+      <tr><td>Subsystem</td><td>Một phần của harness có nhiệm vụ riêng; harness có 5 subsystem.</td><td>Bài 01</td></tr>
+      <tr><td>System of record</td><td>Repo là nơi có tiếng nói cuối cùng; thứ không có trong repo thì agent không biết.</td><td>Bài 03</td></tr>
+      <tr><td>Tools</td><td>Subsystem gồm những lệnh agent được phép chạy: shell, đọc ghi file, test runner.</td><td>Bài 01</td></tr>
+      <tr><td>Turn / Goal / Time / Event loop</td><td>Lượt kế tiếp được kích hoạt bởi bạn / bởi điều kiện chưa đạt / bởi đồng hồ / bởi một sự kiện.</td><td>Bài 09</td></tr>
+      <tr><td>VCR (Verified Completion Rate)</td><td>Số việc đã verify chia cho số việc đã mở.</td><td>Bài 05</td></tr>
+      <tr><td>Verification gap</td><td>Khoảng cách giữa độ tự tin của agent ("xong rồi") và việc có đúng thật hay không.</td><td>Bài 01</td></tr>
+      <tr><td><code>VERIFY_CMD</code></td><td>Lệnh verify trong init.sh mà cả bạn và agent cùng tin: exit 0 là xanh.</td><td>Bài 12</td></tr>
+      <tr><td>WIP=1</td><td>Mỗi lúc chỉ làm dở một feature; xong và qua verify mới mở cái sau.</td><td>Bài 05</td></tr>
+      <tr><td>Worktree</td><td>Thư mục làm việc riêng gắn với cùng một repo git, mỗi cái ở một branch.</td><td>Bài 09</td></tr>
+    </table>
+  </div>
+
+  <h2>🧭 Cách học</h2>
+  <ul>
+    <li>Mỗi buổi một bài khoảng 40–45 phút: xem hình → đọc 💡 Ý chính → thực hành → quiz → đọc 📝 Nhớ 3 ý. Bài tập mở rộng là tuỳ chọn. Bài có ghi "agent chạy nền" thì agent cần chạy thêm một lúc; bạn để nó chạy và làm quiz trong lúc chờ.</li>
+    <li>Mọi thực hành làm trong <code>~/HarnessLab</code>. Repo gốc clone vào <code>~/HarnessLab/lhe</code> và chỉ dùng để đọc, chép starter.</li>
+    <li>Học xong, bấm <strong>📋 Copy kết quả bài này</strong> rồi dán cho AI. AI sẽ ghi vào <code>PROGRESS.md</code> và dùng các câu bạn sai để ôn lại sau.</li>
+    <li>Ô "📸 Chờ ảnh chụp" nghĩa là bạn tự chụp màn hình lúc làm, lưu đúng đường dẫn ghi trong ô, rồi tải lại trang.</li>
+    <li>Học trên web, máy tính hay điện thoại đều được: <a href="https://giauhuynhfreec.github.io/course-designer/learn-harness-engineering/">https://giauhuynhfreec.github.io/course-designer/learn-harness-engineering/</a>. Muốn dán ảnh vào ô chờ thì mở bản trên máy bằng <code>bash serve.sh</code> (<code>http://localhost:8766</code>).</li>
+    <li>Tiến độ và điểm quiz chỉ lưu trên đúng trình duyệt và địa chỉ bạn đang mở, không đồng bộ giữa điện thoại, máy tính hay giữa web và localhost.</li>
+    <li>Sơ đồ cần mạng để hiển thị (Mermaid tải từ CDN). Không có mạng thì sẽ thấy mã nguồn của sơ đồ.</li>
+    <li>Số liệu trong khoá học chỉ lấy từ nguồn đã kiểm. Một số "Real-World Case" trong repo gốc không có nguồn đo; khi nhắc tới, bài ghi rõ là minh hoạ.</li>
+  </ul>
+  <p><a href="sources.md">Nguồn tham khảo</a> · <a href="PROGRESS.md">PROGRESS.md</a></p>
+  <p><button class="btn ghost" id="reset-progress" type="button">Xoá tiến độ trên trình duyệt này</button></p>
+</main>
+<footer class="page-foot"></footer>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script src="assets/js/course.js"></script>
+</body>
+</html>

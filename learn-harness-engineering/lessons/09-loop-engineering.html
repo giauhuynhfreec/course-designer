@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 09 · Bước ra ngoài vòng lặp: /goal, /loop, maker-checker</title>
+<link rel="stylesheet" href="../assets/css/course.css">
+<link rel="icon" href="../assets/favicon.png" sizes="128x128" type="image/png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-course="learn-harness-engineering" data-lesson="09">
+<header class="page-head">
+  <a class="crumb" href="../index.html">← Mục lục</a>
+  <div class="kicker">Bài 09 · ⏱ 45' <span class="optional-tag">(+ lab timer loop 2 giờ tuỳ chọn)</span></div>
+  <h1>Bước ra ngoài vòng lặp: /goal, /loop, maker-checker</h1>
+  <ul class="objectives">
+    <li>🎯 Sau bài này bạn có thể chọn đúng loại loop (turn, goal, time, event) cho một việc bằng câu hỏi "việc này có điểm kết thúc không?", và gọi đúng lệnh trong Claude Code hoặc Codex.</li>
+    <li>🎯 Sau bài này bạn có thể viết <code>goal.md</code> có acceptance criteria kiểm bằng lệnh và stop conditions, rồi chạy một goal loop sửa <code>scripts/benchmark.sh</code> của p06.</li>
+    <li>🎯 Sau bài này bạn có thể chạy một vòng maker-checker ít nhất 3 round bằng hai phiên tách context, ghi đủ vào <code>loop-state.md</code>.</li>
+  </ul>
+  <nav class="journey" aria-label="Lộ trình">
+    <a href="01-model-manh-van-hong.html" data-lesson="01">01</a>
+    <a href="02-thi-nghiem-prompt-vs-harness.html" data-lesson="02">02</a>
+    <a href="03-repo-la-nguon-su-that.html" data-lesson="03">03</a>
+    <a href="04-noi-cac-phien.html" data-lesson="04">04</a>
+    <a href="05-mot-feature-mot-luc.html" data-lesson="05">05</a>
+    <a href="06-dung-tin-xong-roi.html" data-lesson="06">06</a>
+    <a href="07-quan-sat-va-ban-giao-sach.html" data-lesson="07">07</a>
+    <a href="08-capstone-harness-day-du.html" data-lesson="08">08</a>
+    <a href="09-loop-engineering.html" data-lesson="09">09</a>
+    <a href="10-graph-engineering.html" data-lesson="10">10</a>
+    <a href="11-harness-claude-code-codex.html" data-lesson="11">11</a>
+    <a href="12-harness-cho-repo-ios.html" data-lesson="12">12</a>
+    <a href="13-tong-ket.html" data-lesson="13">13</a>
+  </nav>
+</header>
+
+<main>
+  <h2>🖼 Bức tranh lớn</h2>
+  <figure>
+    <svg viewBox="0 0 720 300" role="img" aria-labelledby="t09-bigpic">
+      <title id="t09-bigpic">Trong vòng lặp bạn gõ từng prompt; ngoài vòng lặp bạn viết goal trước, maker và checker tự chạy, bạn chỉ duyệt kết quả</title>
+      <defs>
+        <marker id="m09" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+        </marker>
+      </defs>
+      <text x="162" y="26" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Trong vòng lặp (bài 01–08)</text>
+      <text x="519" y="26" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Ngoài vòng lặp (bài này)</text>
+      <rect x="12" y="40" width="300" height="246" rx="16" fill="var(--surface-2)" stroke="var(--border)"/>
+      <rect x="112" y="62" width="100" height="40" rx="10" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="2"/>
+      <text x="162" y="87" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Bạn</text>
+      <rect x="112" y="198" width="100" height="40" rx="10" fill="var(--surface)" stroke="currentColor"/>
+      <text x="162" y="223" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Agent</text>
+      <line x1="135" y1="104" x2="135" y2="194" stroke="currentColor" marker-end="url(#m09)"/>
+      <text x="126" y="152" text-anchor="end" font-size="12" fill="currentColor">gõ prompt</text>
+      <line x1="190" y1="196" x2="190" y2="106" stroke="currentColor" marker-end="url(#m09)"/>
+      <text x="199" y="146" font-size="12" fill="currentColor">đọc kết quả,</text>
+      <text x="199" y="162" font-size="12" fill="currentColor">nghĩ bước tiếp</text>
+      <text x="162" y="270" text-anchor="middle" font-size="12" fill="var(--muted)">vòng nào cũng cần bạn đẩy</text>
+      <rect x="330" y="40" width="378" height="246" rx="16" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+      <rect x="342" y="62" width="104" height="44" rx="10" fill="var(--surface)" stroke="currentColor"/>
+      <text x="394" y="82" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">goal.md</text>
+      <text x="394" y="98" text-anchor="middle" font-size="10" fill="var(--muted)">bạn viết trước</text>
+      <line x1="448" y1="84" x2="464" y2="84" stroke="currentColor" marker-end="url(#m09)"/>
+      <rect x="466" y="62" width="96" height="44" rx="10" fill="var(--surface)" stroke="currentColor"/>
+      <text x="514" y="89" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Maker</text>
+      <line x1="564" y1="84" x2="580" y2="84" stroke="currentColor" marker-end="url(#m09)"/>
+      <rect x="582" y="62" width="112" height="44" rx="10" fill="var(--surface)" stroke="currentColor"/>
+      <text x="638" y="82" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Checker</text>
+      <text x="638" y="98" text-anchor="middle" font-size="10" fill="var(--muted)">phiên riêng</text>
+      <rect x="470" y="150" width="140" height="40" rx="10" fill="var(--surface)" stroke="currentColor"/>
+      <text x="540" y="175" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">loop-state.md</text>
+      <line x1="620" y1="108" x2="590" y2="148" stroke="currentColor" marker-end="url(#m09)"/>
+      <line x1="500" y1="148" x2="508" y2="108" stroke="currentColor" marker-end="url(#m09)"/>
+      <text x="470" y="132" text-anchor="end" font-size="11" fill="var(--muted)">round sau đọc</text>
+      <line x1="676" y1="108" x2="676" y2="218" stroke="currentColor" marker-end="url(#m09)"/>
+      <rect x="564" y="220" width="132" height="48" rx="10" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="2"/>
+      <text x="630" y="240" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor">Dừng</text>
+      <text x="630" y="257" text-anchor="middle" font-size="10" fill="currentColor">đạt / hết round / bị chặn</text>
+      <line x1="562" y1="244" x2="476" y2="244" stroke="currentColor" marker-end="url(#m09)"/>
+      <rect x="352" y="220" width="122" height="48" rx="10" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="2"/>
+      <text x="413" y="249" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Bạn duyệt</text>
+    </svg>
+    <figcaption>Loop engineering không thay harness; nó xây thêm một tầng: harness làm một lần chạy đáng tin, loop làm các lần chạy nối nhau mà không cần bạn gõ (L13).</figcaption>
+  </figure>
+  <p>Từ bài 01 tới 08, mọi lượt làm việc của agent đều bắt đầu bằng bạn gõ phím. Bài này trao nút "bắt đầu" cho hệ thống: bạn viết trước mục tiêu, cách kiểm và điều kiện dừng, rồi để agent tự chạy lượt kế tiếp. Bạn sẽ chạy hai loop thật trên p06: một goal loop sửa lỗi <code>benchmark.sh</code> tìm thấy ở bài 08, và một vòng maker-checker làm feature reset.</p>
+
+  <h2>💡 Ý chính</h2>
+  <div class="idea">
+    <h3>Bốn loại loop và câu hỏi "có điểm kết thúc không?"</h3>
+    <figure>
+      <pre class="mermaid">
+flowchart TD
+  Q{"Việc này có điểm kết thúc<br/>kiểm được bằng lệnh?"} -->|"Có"| G["Goal loop<br/>/goal"]
+  Q -->|"Việc nhỏ, đang khám phá"| T["Turn loop<br/>chat bình thường"]
+  Q -->|"Không, chỉ cần canh chừng"| K{"Cái gì kích hoạt<br/>lượt tiếp theo?"}
+  K -->|"Đồng hồ, phiên đang mở"| L["Time loop<br/>/loop, scheduled task trong chat"]
+  K -->|"Đồng hồ, máy có thể tắt"| C["Cloud scheduled task<br/>GitHub Actions"]
+  K -->|"Sự kiện: PR mới, CI đỏ"| E["Event loop<br/>trigger GitHub hoặc API"]
+      </pre>
+      <figcaption>Câu hỏi một dòng của L13: có điểm kết thúc thì dùng <code>/goal</code>; không có, chỉ cần canh chừng, thì dùng loop theo giờ hoặc theo sự kiện.</figcaption>
+    </figure>
+    <p class="analogy">Chạy marathon (goal loop): súng nổ, chạy tới vạch đích thì dừng, mỗi bước gần đích hơn. Đồng hồ báo thức (time loop): reo đúng giờ, lần reo này không nhớ lần trước. Chuông cửa (event loop): có khách mới reo. Gọi món từng món với bồi bàn (turn loop). Ví dụ hụt ở chỗ: loop thật lồng được vào nhau, mỗi lần chuông reo có thể khởi động một cuộc marathon nhỏ.</p>
+    <p class="define">Loop là cơ chế tự khởi động lượt làm việc kế tiếp của agent, phân loại theo thứ kích hoạt lượt đó (bạn, điều kiện chưa đạt, đồng hồ, sự kiện) và thứ làm nó dừng.</p>
+    <div class="table-wrap">
+      <table>
+        <tr><th>Loại</th><th>Claude Code (docs, kiểm 2026-11-15)</th><th>Codex (docs, kiểm 2026-11-15)</th><th>L13 ghi khác</th></tr>
+        <tr><td>Goal</td><td><code>/goal &lt;điều kiện&gt;</code>; <code>/goal</code> xem trạng thái; <code>/goal clear</code></td><td><code>/goal &lt;objective&gt;</code>; <code>/goal pause</code>, <code>resume</code>, <code>clear</code>; không thấy thì bật <code>features.goals</code></td><td>L13 ghi Codex cần bật tay; codex-cli 0.165.0 trên máy bạn báo <code>goals stable true</code></td></tr>
+        <tr><td>Time, trong phiên</td><td><code>/loop [interval] [prompt]</code>, tối thiểu 1 phút, tự hết hạn sau 7 ngày</td><td>Scheduled task trong một chat, giữ context của chat đó</td><td>L13 gọi là "thread automation"</td></tr>
+        <tr><td>Time, ngoài phiên</td><td>Desktop scheduled task (máy bật), cloud scheduled task (tối thiểu 1 giờ)</td><td>Standalone scheduled task, kết quả về view Scheduled; CLI không quản lý được</td><td>L13 ghi "Triage inbox", "Codex không có cloud scheduler"; docs mới có web task chạy trên cloud</td></tr>
+        <tr><td>Event</td><td>Cloud scheduled task (trước gọi là routines) với trigger API hoặc GitHub; tạo bằng <code>/schedule</code></td><td>Task theo sự kiện Gmail, Slack, GitHub trên web và mobile, tuỳ gói <span class="verify">[Cần xác minh]</span></td><td>L13 gọi là "Cloud Routines"; docs ghi đang research preview</td></tr>
+      </table>
+    </div>
+    <div class="callout warn">⚠️ Lỗi hay gặp nhất: nhét một việc có điểm kết thúc vào <code>/loop</code>, kiểu <code>/loop 10m tiếp tục làm feature thanh toán</code>. Mỗi lần chạy, <code>/loop</code> chạy lại cùng một câu từ đầu, không tích luỹ tiến độ, nên bạn nhận cùng một điểm xuất phát lặp đi lặp lại.</div>
+  </div>
+
+  <div class="idea">
+    <h3><code>/goal</code>: ai thật sự quyết định "xong"?</h3>
+    <figure>
+      <pre class="mermaid">
+sequenceDiagram
+  participant B as Bạn
+  participant C as Claude, phiên làm việc
+  participant E as Evaluator, model nhỏ
+  B->>C: /goal điều kiện đo được
+  loop Mỗi turn
+    C->>C: sửa code, chạy lệnh, in output
+    C->>E: hết turn, gửi điều kiện và hội thoại
+    E-->>C: chưa đạt kèm lý do, hoặc đạt, hoặc không thể
+  end
+  C-->>B: goal đạt, Claude Code xoá goal
+      </pre>
+      <figcaption>Theo docs Claude Code: evaluator là "small fast model", chỉ đọc hội thoại, không tự chạy lệnh hay đọc file. Bên Codex, cookbook ghi chính model đánh dấu goal xong khi bằng chứng đủ, không có evaluator riêng.</figcaption>
+    </figure>
+    <p class="analogy">Trọng tài VAR chỉ xem được những gì camera quay. Cầu thủ (Claude) phải đưa pha bóng lên màn hình (in output lệnh test) thì trọng tài (evaluator) mới công nhận. Ví dụ hụt ở chỗ: trọng tài thật có thể đòi xem thêm góc quay, còn evaluator không bao giờ tự chạy lệnh; điều kiện "làm đạt goal.md" mà Claude không dán nội dung file ra thì evaluator không biết goal.md có gì.</p>
+    <p class="define">Goal loop là vòng agent tự làm tiếp từng turn cho tới khi một điều kiện đo được được xác nhận là đạt, bị đánh giá là không thể, hoặc chạm giới hạn bạn ghi ngay trong điều kiện (vd "hoặc dừng sau 10 turn").</p>
+    <div class="table-wrap">
+      <table>
+        <tr><th>Ngăn trong <code>goal.md</code> (template L13)</th><th>Viết gì</th><th>Ví dụ hỏng</th></tr>
+        <tr><td>Goal</td><td>Một câu, trạng thái cuối</td><td>"Cải thiện benchmark"</td></tr>
+        <tr><td>Acceptance Criteria</td><td>Mỗi dòng kiểm được bằng một lệnh</td><td>"Code sạch đẹp"</td></tr>
+        <tr><td>Scope</td><td>Fair game và Hands off</td><td>Không ghi gì, agent sửa luôn <code>src/</code></td></tr>
+        <tr><td>Verification Method</td><td>Lệnh chạy sau mỗi lần sửa, in ra hội thoại</td><td>"Tự kiểm tra lại"</td></tr>
+        <tr><td>Stop Conditions</td><td>Đạt, tối đa N turn, cùng lỗi N lần, gặp blocker</td><td>Chỉ có "khi xong"</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="idea">
+    <h3>Maker-checker và <code>loop-state.md</code></h3>
+    <figure>
+      <pre class="mermaid">
+flowchart LR
+  S["loop-state.md<br/>round hiện tại, issue còn mở"] --> M["Maker<br/>tab 1: sửa code"]
+  M --> R["Báo cáo maker<br/>file đã sửa, lệnh đã chạy"]
+  R --> K["Checker<br/>tab 2, phiên mới mỗi round<br/>chạy lệnh, tìm lỗi"]
+  K -->|"ghi verdict và evidence"| S
+  K -->|"đủ điều kiện dừng"| D["Dừng, bạn kiểm UI và duyệt"]
+      </pre>
+      <figcaption>Cả hai vai chỉ nói chuyện với nhau qua file. Checker không thấy suy nghĩ của maker, chỉ thấy diff, output lệnh và <code>loop-state.md</code>.</figcaption>
+    </figure>
+    <p class="analogy">Thợ xây và giám sát công trình. Giám sát không phải người xây, cầm thước riêng, mỗi lần nghiệm thu ghi vào nhật ký công trình; ca sau đọc nhật ký để sửa đúng chỗ. Thợ ứng với maker, giám sát ứng với checker, thước ứng với lệnh verify, nhật ký ứng với <code>loop-state.md</code>. Ví dụ hụt ở chỗ: giám sát thật nhớ lần trước, còn checker mở phiên mới mỗi round nên chỉ biết những gì đã ghi, và đó là cố ý.</p>
+    <p class="define">Maker-checker là vòng hai vai tách context: maker làm, checker ở phiên khác chạy lệnh và đưa evidence, mọi kết quả ghi vào một file state nằm ngoài hội thoại.</p>
+  </div>
+
+  <div class="idea">
+    <h3>Sáu primitive, bốn chi phí ngầm, năm bậc</h3>
+    <figure>
+      <pre class="mermaid">
+mindmap
+  root((Loop))
+    Sáu primitive
+      Automations
+      Worktrees
+      Skills
+      Connectors
+      Sub-agents
+      External State
+    Bốn chi phí ngầm
+      Verification debt
+      Comprehension rot
+      Cognitive surrender
+      Token blowout
+    Năm bậc
+      1 Goal runner
+      2 Scheduled single-task
+      3 Multi-agent loop
+      4 Self-feeding loop
+      5 Fleet orchestration
+      </pre>
+      <figcaption>Sáu primitive theo Addy Osmani (L13 trích): worktree là thư mục làm việc riêng của cùng một repo git, skill là thư mục <code>SKILL.md</code> chứa quy trình viết sẵn, connector là kết nối MCP tới tool bên ngoài. Bốn chi phí ngầm và năm bậc theo L13. Bài này làm bậc 1 và chạm bậc 3 (maker-checker); theo L13, phần lớn team đang ở giữa bậc 2 và 3.</figcaption>
+    </figure>
+    <p class="analogy">Xưởng mở thêm ca đêm: máy chạy theo lịch (automations), mỗi tổ một khu (worktrees), có tổ QC riêng (sub-agents), có bảng giao ca (external state). Ca đêm cũng đẻ chi phí khó thấy: hàng chưa kiểm chất đống, quản đốc dần không hiểu dây chuyền, sếp ký không đọc, tiền điện tăng. Ví dụ hụt ở chỗ: tiền điện tăng đều, còn token có thể tăng nhanh hơn số round vì mỗi round đọc lại lịch sử dài hơn.</p>
+    <p class="define">Bốn chi phí ngầm là bốn thứ âm thầm tăng khi loop chạy lâu: verification debt (nợ kiểm chứng), comprehension rot (hiểu biết về code mục dần), cognitive surrender (buông suy nghĩ), token blowout (token phình).</p>
+    <div class="table-wrap">
+      <table>
+        <tr><th>Chi phí</th><th>Dấu hiệu</th><th>Chặn bằng</th></tr>
+        <tr><td>Verification debt</td><td>Điều kiện dừng kiểu "trông ổn"</td><td>Stop condition kiểm bằng máy</td></tr>
+        <tr><td>Comprehension rot</td><td>Không giải thích được code loop vừa viết</td><td>Đọc diff quan trọng, giới hạn số PR mỗi ngày</td></tr>
+        <tr><td>Cognitive surrender</td><td>"Để sau xem" rồi không xem</td><td>Bạn duyệt ở cuối mỗi loop, ghi ý kiến</td></tr>
+        <tr><td>Token blowout</td><td>Mỗi round chậm hơn, đắt hơn</td><td>Giới hạn round, state ngắn trong file thay vì lịch sử chat</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <h2>🧰 Chuẩn bị</h2>
+  <ul class="checklist">
+    <li><label><input type="checkbox"> Xong bài 08: <code>~/HarnessLab/p06</code> có tag <code>p06-capstone</code>, <code>bash init.sh</code> exit 0, nút "+ Import" chạy được (đã gộp bản A ở bước 12).</label></li>
+    <li><label><input type="checkbox"> Claude Code (máy bạn đang có 2.1.323) hoặc codex-cli (0.165.0).</label></li>
+    <li><label><input type="checkbox"> Hai tab terminal trong <code>~/HarnessLab/p06</code>: tab 1 cho maker, tab 2 cho checker.</label></li>
+  </ul>
+  <div class="callout warn">⚠️ Quota: <code>/goal</code> tự chạy nhiều turn, mỗi turn tính như bạn gõ một lần; maker-checker 3 round là ít nhất 6 phiên ngắn. Luôn ghi giới hạn turn hoặc round ngay trong điều kiện.</div>
+
+  <h2>🛠 Thực hành <span class="optional-tag">~35'</span></h2>
+  <ol class="steps">
+    <li>
+      <h3>Kiểm lệnh loop có trong công cụ của bạn</h3>
+      <pre><code>claude --version
+codex --version
+codex features list | grep -E "^goals "</code></pre>
+      <p class="expect">→ Kết quả mong đợi: <code>2.1.323 (Claude Code)</code>, <code>codex-cli 0.165.0</code>, dòng <code>goals  stable  true</code> (tôi đã chạy 3 lệnh này trên máy bạn). Trong Claude Code, gõ <code>/</code> rồi <code>goal</code>, <code>loop</code>, <code>schedule</code> để thấy ba lệnh. Codex không có <code>/goal</code> thì chạy <code>codex features enable goals</code>.</p>
+    </li>
+    <li>
+      <h3>Phân loại 4 việc</h3>
+      <p>Với mỗi việc, hỏi "có điểm kết thúc không, cái gì kích hoạt lượt tiếp?": (a) sửa <code>benchmark.sh</code> đến khi 4/4 pass; (b) mỗi 30 phút chạy <code>init.sh</code> trong lúc bạn code ở tab khác; (c) mỗi PR mới trên GitHub thì review; (d) đổi tên một biến trong một file.</p>
+      <details class="exercise"><summary>🔑 Câu trả lời mẫu</summary>
+        <p>(a) Goal loop: có điểm kết thúc đo được (exit 0, "4/4"). (b) Time loop: <code>/loop 30m</code>, chỉ sống khi phiên mở. (c) Event loop: cloud scheduled task có trigger GitHub, hoặc task theo sự kiện của Codex. (d) Turn loop: một prompt là xong, dựng loop là thừa.</p>
+      </details>
+    </li>
+    <li>
+      <h3>Tạo branch và viết <code>goal.md</code></h3>
+      <pre><code>cd ~/HarnessLab/p06
+git switch -c p07-goal-loop p06-capstone
+bash scripts/benchmark.sh; echo "exit: $?"</code></pre>
+      <p>Lỗi dòng 41 của bài 08 hiện lại. Tạo <code>goal.md</code> ở gốc repo với nội dung dưới (sửa nếu muốn), rồi commit.</p>
+      <pre><code># Goal: benchmark.sh chạy được trên macOS
+
+## Goal
+scripts/benchmark.sh chạy hết 4 task trên macOS (bash 3.2), thời gian in theo mili giây là số nguyên.
+
+## Acceptance Criteria
+- [ ] bash scripts/benchmark.sh; echo "exit: $?" in "=== Summary: 4/4 tasks passed ===" và "exit: 0"
+- [ ] Output không còn "invalid arithmetic operator"
+- [ ] Thư mục tạm bị xoá kể cả khi script dừng giữa chừng (dùng trap)
+- [ ] Comment đầu file nói rõ script chỉ mô phỏng, không gọi service của app
+- [ ] bash init.sh exit 0
+- [ ] git diff --stat p06-capstone chỉ có scripts/benchmark.sh, feature_list.json, claude-progress.md
+
+## Scope
+Fair game: scripts/benchmark.sh, mục benchmark-script trong feature_list.json, claude-progress.md
+Hands off: src/, data/sample-documents/, package.json, init.sh, các script khác
+
+## Verification Method
+Sau mỗi lần sửa, chạy và in nguyên output vào hội thoại:
+bash scripts/benchmark.sh; echo "exit: $?"
+bash init.sh; echo "exit: $?"
+
+## Stop Conditions
+- Mọi Acceptance Criteria đạt
+- Tối đa 10 turn
+- Cùng một lỗi 3 turn liên tiếp: dừng, ghi blocker vào claude-progress.md
+- Cần sửa file trong Hands off: dừng và hỏi</code></pre>
+      <pre><code>git add goal.md &amp;&amp; git commit -m "loop: goal.md for benchmark fix"</code></pre>
+    </li>
+    <li>
+      <h3>Chạy goal loop</h3>
+      <p>Claude Code: khởi động ở auto mode để mỗi turn không phải chờ bạn duyệt (<code>--permission-mode auto</code> có trong <code>claude --help</code>; tài khoản của bạn có dùng được auto mode không thì <span class="verify">[Cần xác minh]</span>, không được thì chạy <code>claude</code> thường và duyệt từng lệnh). Điều kiện viết đủ ý ngay trong <code>/goal</code>, vì evaluator không đọc <code>goal.md</code>.</p>
+      <div class="prompt" data-agent="Claude Code · tab 1, sau khi chạy claude --permission-mode auto">
+<pre>/goal Làm theo goal.md ở gốc repo. Đạt khi: lần chạy cuối của bash scripts/benchmark.sh in "=== Summary: 4/4 tasks passed ===" và exit 0; bash init.sh exit 0; git diff --stat p06-capstone chỉ gồm scripts/benchmark.sh, feature_list.json, claude-progress.md. Mỗi turn in nguyên output ba lệnh đó. Hoặc dừng sau 10 turn.</pre>
+      </div>
+      <div class="prompt" data-agent="Codex · tab 1, trong phiên codex">
+<pre>/goal Hoàn thành goal.md ở gốc repo (đọc file đó trước), không dừng cho tới khi bash scripts/benchmark.sh exit 0 với "4/4 tasks passed" và bash init.sh exit 0, chỉ sửa các file trong mục Scope của goal.md.</pre>
+      </div>
+      <p class="expect">→ Kết quả mong đợi (theo docs, tôi chưa chạy trên máy bạn <span class="verify">[Cần xác minh]</span>): Claude Code hiện <code>◎ /goal active</code>, mỗi turn có verdict của evaluator (Ctrl+O xem lý do); khi đạt, gõ <code>/goal</code> không đối số thấy thời gian, số turn đã chấm và token. Codex tự dừng khi tin là đã đạt; <code>/goal</code> cho xem trạng thái.</p>
+    </li>
+    <li>
+      <h3>Tự kiểm như một checker, rồi commit</h3>
+      <p>Loop dừng không có nghĩa là đúng. Tự chạy lại các tiêu chí, ghi vào sổ tay: số turn, số lần bạn can thiệp, thời gian, tiêu chí nào trượt.</p>
+      <pre><code>bash scripts/benchmark.sh; echo "exit: $?"
+git diff --stat p06-capstone
+grep -n "trap\|simulat" scripts/benchmark.sh
+git add -A &amp;&amp; git commit -m "fix: benchmark timing on macOS (goal loop)"</code></pre>
+      <p class="expect">→ Kết quả mong đợi: <code>4/4 tasks passed</code>, <code>exit: 0</code>, có dòng <code>trap</code>, diff chỉ 3 file. Tiêu chí nào trượt mà loop vẫn báo đạt là một ca verification debt: ghi lại, bài 10 dùng tới.</p>
+    </li>
+    <li>
+      <h3>Maker-checker: tạo branch và <code>loop-state.md</code></h3>
+      <p>Task mới: feature <code>clean-state-reset</code>. Branch mới từ cùng tag, để hai loop không lẫn nhau.</p>
+      <pre><code>git switch -c p07-maker-checker p06-capstone</code></pre>
+      <pre><code># Loop State: clean-state-reset
+
+- Loop: maker-checker cho feature clean-state-reset
+- Round hiện tại: 0 / tối đa 5
+- Trạng thái: In progress
+- Dừng khi: đã chạy ít nhất 3 round VÀ checker PASS 2 round liên tiếp; hoặc đủ 5 round; hoặc cùng một issue Critical 2 round liền (Blocked, gọi người)
+
+## Goal
+Người dùng bấm Reset trên header, xác nhận trong hộp thoại, rồi tài liệu, chunk, lịch sử hỏi đáp bị xoá và app về trạng thái trống.
+
+## Round Log
+Luật ghi: Maker tạo mục "### Round N" và chỉ ghi dòng Maker. Checker chỉ ghi các dòng còn lại.
+
+## Cumulative Stats
+| Rounds | Pass | Fail | Issues | Human interventions |
+|---|---|---|---|---|
+| 0 | 0 | 0 | 0 | 0 |
+
+## Final Result
+-</code></pre>
+      <pre><code>git add loop-state.md &amp;&amp; git commit -m "loop: loop-state for clean-state-reset"</code></pre>
+    </li>
+    <li>
+      <h3>Round 1, maker ở tab 1</h3>
+      <div class="prompt" data-agent="Claude Code hoặc Codex · tab 1 (maker), phiên mới">
+<pre>Bạn là Maker, theo ~/HarnessLab/lhe/docs/en/lectures/lecture-13-loop-engineering/code/maker-prompt.md.
+Đọc AGENTS.md, feature_list.json và loop-state.md. Task là Goal trong loop-state.md (feature clean-state-reset).
+Nếu round trước còn issue mở, sửa đúng các issue đó trước.
+Chạy bash init.sh trước khi báo xong. Không commit, không đổi status trong feature_list.json.
+Trong loop-state.md, tạo mục "### Round N" kế tiếp và ghi một dòng "Maker:": file đã sửa, lệnh đã chạy kèm exit code, chỗ chưa chắc. Không ghi gì khác.</pre>
+      </div>
+      <p class="expect">→ Kết quả mong đợi: báo cáo theo khung Implementation Summary / Modified Files / Basic Verification / Known Issues; <code>git status --short</code> có file trong <code>src/</code> và <code>loop-state.md</code>.</p>
+    </li>
+    <li>
+      <h3>Round 1, checker ở tab 2 (phiên mới)</h3>
+      <div class="prompt" data-agent="Claude Code hoặc Codex · tab 2 (checker), phiên mới mỗi round">
+<pre>Bạn là Checker, theo ~/HarnessLab/lhe/docs/en/lectures/lecture-13-loop-engineering/code/checker-prompt.md. Việc của bạn là tìm lỗi, không khen. Không sửa code.
+Đọc Goal trong loop-state.md và git diff p06-capstone. Chạy và dán output:
+bash init.sh; echo "exit: $?"
+bash scripts/check-architecture.sh; echo "exit: $?"
+grep -rn -i reset src/shared/types.ts src/main/ipc-handlers.ts src/preload/preload.ts src/renderer/types.d.ts src/renderer/App.tsx
+Kiểm: đủ 4 lớp (channel trong types.ts, handler có log, preload, types.d.ts); có hộp xác nhận; state React được xoá sau reset; không file nào ngoài phạm vi feature bị sửa.
+Phần cần mở app thì ghi "cần người kiểm UI", không đoán.
+Ghi vào mục Round N hiện tại của loop-state.md: "Checker verdict: PASS hoặc FAIL", từng issue có file:line, evidence, severity (Critical / Medium / Minor). Cập nhật Round hiện tại và Cumulative Stats.</pre>
+      </div>
+      <p class="expect">→ Kết quả mong đợi: verdict kèm output lệnh và danh sách issue có file:line. Round đầu FAIL là chuyện bình thường; checker PASS ngay mà không dán output lệnh nào là dấu hiệu checker hỏng.</p>
+    </li>
+    <li>
+      <h3>Round 2 trở đi, cho tới điều kiện dừng</h3>
+      <p>Tab 1: gõ "Round tiếp theo: đọc loop-state.md, sửa issue còn mở". Tab 2: bỏ phiên checker cũ (Claude Code: <code>/clear</code>; Codex: thoát rồi chạy lại <code>codex</code>), dán lại đúng prompt checker. Bạn chỉ làm "người bấm nút round", không tự chấm. Mỗi round, xem nhanh luật ghi có bị phá không.</p>
+      <pre><code>git diff loop-state.md | head -40</code></pre>
+      <p class="expect">→ Kết quả mong đợi: sau 3–5 round gặp một điều kiện dừng. Checker PASS đủ điều kiện thì bạn tự kiểm UI: <code>npm run dev</code>, import 1 file, bấm Reset, xác nhận, danh sách trống; mở lại app vẫn trống.</p>
+    </li>
+    <li>
+      <h3>Chốt feature và retro</h3>
+      <p>Bảo maker đổi <code>clean-state-reset</code> sang <code>passing</code> với evidence là verdict round cuối và kết quả UI bạn vừa kiểm, rồi commit. Bạn tự viết <code>Final Result</code>: bạn can thiệp mấy lần, vì sao; checker có bỏ sót gì bạn thấy ở bước UI không; trần chất lượng của loop này nằm ở maker hay checker.</p>
+      <pre><code>git add -A &amp;&amp; git commit -m "feat: clean-state-reset via maker-checker loop"</code></pre>
+    </li>
+  </ol>
+
+  <h2>✅ Kết quả mong đợi</h2>
+  <figure class="shot" data-todo="Claude Code trong ~/HarnessLab/p06 (branch p07-goal-loop): gõ /goal không đối số sau khi goal đạt, thấy điều kiện, thời gian chạy, số turn và token">
+    <img src="../assets/screenshots/09-goal-status.png" alt="Trạng thái /goal sau khi đạt">
+    <figcaption>Goal loop đã dừng vì đạt điều kiện, không phải vì bạn bấm dừng.</figcaption>
+  </figure>
+  <p>Một round trong <code>loop-state.md</code> trông như dưới (<strong>minh hoạ</strong>, không phải kết quả chạy thật):</p>
+  <pre><code>### Round 1
+- Maker: sửa src/shared/types.ts, src/main/ipc-handlers.ts, src/preload/preload.ts, src/renderer/App.tsx; bash init.sh exit 0; chưa chắc phần xoá state React
+- Checker verdict: FAIL
+- Issues:
+  - [Critical] src/renderer/types.d.ts: thiếu khai báo app.resetData, evidence: grep không thấy "reset" trong file
+  - [Medium] src/main/ipc-handlers.ts:80: handler không ghi log, trái AGENTS.md (mọi IPC phải log)
+  - cần người kiểm UI: hộp xác nhận
+- Human intervention: Không</code></pre>
+  <div class="callout ok">✅ Xong bài khi: branch <code>p07-goal-loop</code> có <code>goal.md</code> và <code>benchmark.sh</code> in 4/4 pass; branch <code>p07-maker-checker</code> có <code>loop-state.md</code> ghi ít nhất 3 round, Final Result do bạn viết, và <code>clean-state-reset</code> là <code>passing</code> có evidence.</div>
+
+  <h2>🧯 Lỗi hay gặp</h2>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Triệu chứng</th><th>Nguyên nhân</th><th>Cách sửa</th></tr>
+      <tr><td>Goal báo đạt khi benchmark vẫn lỗi, hoặc chạy hoài không dừng</td><td>Điều kiện kiểu "đạt mọi tiêu chí trong goal.md"; evaluator không đọc file, chỉ đọc hội thoại</td><td>Ghi tiêu chí đo được ngay trong <code>/goal</code>, bắt in output lệnh mỗi turn</td></tr>
+      <tr><td><code>/goal</code> dừng lại hỏi quyền từng lệnh</td><td>Đang ở Manual mode; goal không đổi permission mode</td><td>Auto mode hoặc allow rule cho lệnh cần chạy; hoặc chấp nhận ngồi duyệt</td></tr>
+      <tr><td><code>/loop 5m ...</code> bấm Esc vẫn không dừng</td><td>Loop interval cố định chỉ dừng khi bảo Claude huỷ</td><td>Gõ "cancel the ... loop"; nếu quên, task tự hết hạn sau 7 ngày</td></tr>
+      <tr><td>Checker round nào cũng PASS</td><td>Chạy chung phiên với maker, hoặc prompt không bắt evidence</td><td>Phiên mới mỗi round; bắt buộc file:line và output lệnh</td></tr>
+      <tr><td>Round nào cũng cùng một issue</td><td>Maker không đọc state, hoặc cách sửa nằm ngoài scope</td><td>Đã có điều kiện dừng "cùng issue 2 round": chuyển Blocked, bạn quyết</td></tr>
+    </table>
+  </div>
+
+  <h2>🧠 Tự kiểm tra <span class="quiz-score"></span></h2>
+  <div class="quiz" data-qid="09-q1">
+    <p class="q">Bạn họp 2 tiếng, muốn agent canh CI của branch đang làm và tự sửa lỗi lint nếu CI đỏ. Chọn gì?</p>
+    <button class="opt">/goal "CI xanh", vì có điều kiện kiểm được</button>
+    <button class="opt" data-correct="true">/loop 15m kèm prompt kiểm CI và sửa lint, vì việc không có điểm kết thúc, chỉ cần canh trong lúc phiên còn mở</button>
+    <button class="opt">Một prompt dài dặn agent tự kiểm lại sau mỗi 15 phút</button>
+    <div class="explain">Canh chừng không có vạch đích: CI xanh lúc 10 giờ vẫn có thể đỏ lúc 11 giờ. Goal tự xoá ngay khi CI xanh lần đầu rồi thôi canh. Prompt dài không tự đánh thức agent; hết turn là agent ngồi im.</div>
+  </div>
+  <div class="quiz" data-qid="09-q2">
+    <p class="q">Bạn chạy <code>/goal đạt mọi tiêu chí trong goal.md</code>. Ở turn 2, Claude viết "đã sửa xong benchmark" và goal được báo đạt, dù script vẫn lỗi. Vì sao?</p>
+    <button class="opt">Evaluator dùng model yếu hơn nên chấm ẩu</button>
+    <button class="opt">goal.md viết sai định dạng Markdown</button>
+    <button class="opt" data-correct="true">Evaluator chỉ đọc hội thoại, không đọc goal.md, không chạy lệnh; Claude tóm tắt "xong" mà không in output, nên evaluator không có gì để đối chiếu</button>
+    <div class="explain">Docs Claude Code: evaluator không gọi tool, chỉ chấm những gì đã hiện trong hội thoại. Sửa bằng cách ghi tiêu chí đo được ngay trong điều kiện và bắt in output lệnh mỗi turn. Đổi model evaluator không giúp nó thấy bằng chứng không có.</div>
+  </div>
+  <div class="quiz" data-qid="09-q3">
+    <p class="q">Đồng nghiệp chạy <code>/loop 10m tiếp tục làm feature feedback-collection</code> từ sáng. Chiều mở ra thấy code lộn xộn, nhiều lần làm lại cùng một chỗ. Lỗi nằm ở đâu?</p>
+    <button class="opt" data-correct="true">Chọn sai loại loop: /loop chạy lại cùng câu lệnh, mỗi lần độc lập, không tích luỹ tiến độ; việc có điểm kết thúc phải dùng /goal</button>
+    <button class="opt">Khoảng 10 phút quá ngắn, nên đặt 1 giờ</button>
+    <button class="opt">Thiếu worktree nên các lần chạy giẫm lên nhau</button>
+    <div class="explain">Câu test của L13: có điểm kết thúc thì dùng goal. Đặt 1 giờ chỉ làm chậm cùng một lỗi. Worktree tách việc giữa nhiều agent song song, ở đây chỉ có một loop chạy nối tiếp.</div>
+  </div>
+  <div class="quiz" data-qid="09-q4">
+    <p class="q">Maker vừa xong round 1. Để nhanh, bạn gõ tiếp trong cùng phiên: "Giờ hãy review như một checker khó tính." Nó trả PASS. Vấn đề chính?</p>
+    <button class="opt">Prompt chưa đủ gắt, nên thêm "hãy thật nghiêm khắc"</button>
+    <button class="opt">Checker phải dùng model khác hãng thì mới hợp lệ</button>
+    <button class="opt">Không có vấn đề nếu nó chạy đủ lệnh</button>
+    <button class="opt" data-correct="true">Checker dùng chung context với maker nên chấm chính bài mình; cần phiên mới, chỉ thấy diff, output lệnh và loop-state.md</button>
+    <div class="explain">Self-evaluation bias không sửa được bằng lời lẽ gắt hơn. Model khác hãng có ích nhưng không bắt buộc; tối thiểu phải tách context. Chạy đủ lệnh vẫn chưa đủ, vì phần "chấm" vẫn do người đã tự thuyết phục mình làm.</div>
+  </div>
+  <div class="quiz" data-qid="09-q5">
+    <p class="q">Loop chạy mỗi đêm suốt 3 tuần. Test vẫn xanh, bạn vẫn duyệt từng PR nhưng chỉ lướt diff ngắn. Hôm nay bạn không vẽ lại được luồng import → index → QA. Đây là chi phí ngầm nào?</p>
+    <button class="opt">Verification debt</button>
+    <button class="opt" data-correct="true">Comprehension rot</button>
+    <button class="opt">Token blowout</button>
+    <div class="explain">Code vẫn được kiểm (test xanh), nên chưa phải verification debt; chuyện token không liên quan. Thứ mục đi là hiểu biết của bạn về codebase, vì code ra nhanh hơn tốc độ bạn đọc. Cách chặn: đọc kỹ diff quan trọng, giới hạn lượng code loop đẩy vào mỗi ngày.</div>
+  </div>
+
+  <h2>🔁 Ôn lại</h2>
+  <div class="quiz" data-qid="09-r1">
+    <span class="tag">Ôn bài 08</span>
+    <p class="q">Sau goal loop, <code>benchmark.sh</code> in 4/4 pass. Bạn dùng nó làm bộ "benchmark task" cho lần ablation sau được không?</p>
+    <button class="opt">Được, giờ nó đã chạy đúng</button>
+    <button class="opt" data-correct="true">Không đủ: script vẫn chỉ mô phỏng bằng cp, awk, grep; ablation cần agent làm cùng một task thật rồi chấm bằng cùng bộ lệnh</button>
+    <button class="opt">Được, nếu chạy 10 lần lấy trung bình</button>
+    <div class="explain">Sửa lỗi dòng 41 làm script chạy hết, không biến nó thành phép đo app hay agent. Chạy nhiều lần chỉ đo độ ổn định của chính script.</div>
+  </div>
+  <div class="quiz" data-qid="09-r2">
+    <span class="tag">Ôn bài 06</span>
+    <p class="q">Checker của bạn chỉ chạy <code>npm run check</code> rồi trả PASS. Còn thiếu gì?</p>
+    <button class="opt">Không thiếu, type check pass là đủ</button>
+    <button class="opt">Thiếu một checker thứ hai cũng chạy npm run check</button>
+    <button class="opt" data-correct="true">Thiếu các lớp sau của verify 3 lớp: build, startup và kiểm luồng thật (E2E hoặc người kiểm UI), cộng check kiến trúc chạy được</button>
+    <div class="explain">Bài 06: kiểm kết thúc đi từ lint/static, qua test/startup, tới E2E; lỗi hay nằm ở ranh giới component (IPC, preload). Hai checker cùng chạy một lệnh chỉ nhân đôi cùng một điểm mù.</div>
+  </div>
+
+  <h2>📝 Nhớ 3 ý</h2>
+  <ol class="recap">
+    <li>Hỏi "việc này có điểm kết thúc không?": có thì <code>/goal</code>; không, chỉ cần canh, thì <code>/loop</code> hoặc scheduled task.</li>
+    <li>Evaluator của <code>/goal</code> chỉ đọc hội thoại, nên điều kiện phải đo được và agent phải in output lệnh làm bằng chứng.</li>
+    <li>Maker-checker cần checker ở phiên mới mỗi round, bắt buộc evidence, và <code>loop-state.md</code> làm trí nhớ ngoài hội thoại.</li>
+  </ol>
+
+  <h2>🏋️ Bài tập mở rộng <span class="optional-tag">tuỳ chọn · ~10' thao tác + 2 giờ chạy nền · tốn quota</span></h2>
+  <p><strong>Nhiệm vụ:</strong> dựng một timer loop canh p06 trong 2 giờ, chỉ báo, không tự sửa. <strong>Xong khi:</strong> có <code>timer-log.md</code> từ 4 lần chạy trở lên và một dòng kết luận "có đáng tự động hoá việc này không".</p>
+  <details class="hint"><summary>💡 Gợi ý 1</summary><p>Branch <code>p07-timer-loop</code> từ <code>p06-capstone</code>, rồi trong Claude Code: <code>/loop 30m chạy bash init.sh và bash scripts/check-architecture.sh; lệnh nào exit khác 0 thì ghi giờ, lệnh, 5 dòng lỗi cuối vào timer-log.md; không sửa code</code>. 30 phút × 2 giờ là 4 lần; đặt 5 phút thành 24 lần. Theo docs, loop 30 phút có thể trễ tới 15 phút và chỉ chạy khi phiên còn mở.</p></details>
+  <details class="hint"><summary>💡 Gợi ý 2</summary><p>Muốn loop có thứ để bắt, ở tab khác thêm tạm <code>import * as fs from 'fs'</code> vào một file trong <code>src/renderer/</code>, đợi một lần chạy, rồi xoá. Dừng loop bằng cách bảo Claude huỷ nó; Esc không dừng loop interval cố định. Codex: tạo scheduled task trong một chat ở app desktop, CLI không quản lý được; đường đi trên giao diện <span class="verify">[Cần xác minh]</span>.</p></details>
+  <details class="exercise"><summary>🔑 Lời giải</summary>
+    <p>Kết quả mẫu (minh hoạ): 4 lần chạy, 1 lần bắt được vi phạm kiến trúc do bạn cài, 0 false positive, bạn mất khoảng 3 phút đọc log. Kết luận mẫu: canh build trong lúc bạn đang code thì <code>/loop</code> rẻ và đáng; canh qua đêm thì cần desktop hoặc cloud scheduled task, vì <code>/loop</code> chết khi phiên đóng.</p>
+  </details>
+
+  <h2>📚 Nguồn</h2>
+  <ul>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/docs/en/lectures/lecture-13-loop-engineering">Lecture 13: Loop engineering và code/ (4 template)</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://github.com/walkinglabs/learn-harness-engineering/tree/main/docs/en/projects/project-07-loop-engineering-first-loop">Project 07: Build Your First Automated Loop</a> (repo không có <code>projects/project-07</code>; kiểm tra 2026-11-15)</li>
+    <li><a href="https://code.claude.com/docs/en/goal">Claude Code docs: Keep Claude working toward a goal (/goal)</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://code.claude.com/docs/en/scheduled-tasks">Claude Code docs: Run prompts on a schedule (/loop)</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://code.claude.com/docs/en/routines">Claude Code docs: cloud scheduled tasks (trước là routines)</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://learn.chatgpt.com/use-cases/follow-goals">Codex docs: Follow a goal</a> (chuyển hướng từ developers.openai.com, kiểm tra 2026-11-15)</li>
+    <li><a href="https://developers.openai.com/cookbook/examples/codex/using_goals_in_codex">OpenAI Cookbook: Using Goals in Codex</a> (kiểm tra 2026-11-15)</li>
+    <li><a href="https://learn.chatgpt.com/docs/automations">Codex docs: Scheduled tasks</a> (chuyển hướng từ developers.openai.com/codex/app/automations, kiểm tra 2026-11-15)</li>
+  </ul>
+</main>
+
+<footer class="page-foot">
+  <nav class="lesson-nav">
+    <a href="08-capstone-harness-day-du.html">← Bài trước</a>
+    <span class="lesson-actions">
+      <button class="btn copy-results" type="button">📋 Copy kết quả bài này</button>
+      <button class="complete-btn" type="button">Đánh dấu hoàn thành bài</button>
+    </span>
+    <a href="10-graph-engineering.html">Bài tiếp →</a>
+  </nav>
+</footer>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script src="../assets/js/course.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+ .swiftlint.yml                | 10 ++++++++++
+ AGENTS.md                     | 18 ++++++++++++++++--
+ ARCHITECTURE.md               |  4 ++--
+ claude-progress.md            | 21 ++++++++++++++++++++-
+ debug-session.log             |  2 --
+ docs/build.md                 |  7 ++++---
+ docs/clean-state-checklist.md | 13 +++++++++++++
+ docs/quality-document.md      | 16 ++++++++++++++++
+ feature_list.json             | 18 ++++++++++--------
+ session-handoff.md            | 41 +++++++++++++++++++++++++++++++++++++++++
+ verify.sh                     | 17 +++++++++++++----
+ 11 files changed, 145 insertions(+), 22 deletions(-)

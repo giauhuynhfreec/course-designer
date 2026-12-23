@@ -1,0 +1,28 @@
+[0/1] Planning build
+Building for debugging...
+[0/5] Write sources
+[2/5] Write swift-version--58304C5D6DBC2206.txt
+[4/7] Compiling NotesCore NoteFixture.swift
+[5/7] Emitting module NotesCore
+[6/9] Compiling NotesCoreTests NotesSearchTests.swift
+[7/9] Emitting module NotesCoreTests
+[7/9] Write Objects.LinkFileList
+[8/9] Linking NotesCorePackageTests
+Build complete! (1.22s)
+Test Suite 'All tests' started at 2026-12-02 11:57:32.412.
+Test Suite 'All tests' passed at 2026-12-02 11:57:32.415.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.003) seconds
+◇ Test run started.
+↳ Testing Library Version: 1501
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Test searchReturnsMatchingPassageAndSource() started.
+◇ Test blankQueryHasNoResults() started.
+◇ Test titleOnlyMatchReturnsTitleAndSource() started.
+◇ Test fixtureParserPreservesTailParagraph() started.
+◇ Test titleAndBodyMatchKeepsOnlyMatchingBodyPassages() started.
+✔ Test blankQueryHasNoResults() passed after 0.001 seconds.
+✔ Test titleOnlyMatchReturnsTitleAndSource() passed after 0.002 seconds.
+✔ Test searchReturnsMatchingPassageAndSource() passed after 0.002 seconds.
+✔ Test titleAndBodyMatchKeepsOnlyMatchingBodyPassages() passed after 0.002 seconds.
+✔ Test fixtureParserPreservesTailParagraph() passed after 0.002 seconds.
+✔ Test run with 5 tests in 0 suites passed after 0.002 seconds.

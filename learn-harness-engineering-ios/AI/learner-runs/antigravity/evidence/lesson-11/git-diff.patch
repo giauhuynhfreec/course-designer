@@ -1,0 +1,144 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 1f3ada7..0816d7e 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -3,5 +3,6 @@
+ - `NotesLab/NotesLabApp.swift`: `NotesView.importFixtures()` đọc tài nguyên bundle vào `@State`. `NavigationLink("Mở nguồn")` dùng ghi chú lấy từ `SearchMatch.noteID`. Nếu bổ sung lưu giữ qua relaunch, xem nơi nạp và ghi mảng `notes` trước.
+ - `NotesLab/Fixtures/`: hai fixture được đóng gói cùng app. Title là đoạn đầu tiên; các đoạn còn lại là nội dung.
+ - `NotesCore/Sources/NotesCore/Note.swift`: kiểu `Note`, `SearchMatch` và hàm tìm theo đoạn `NotesSearch.matches`. Package không phụ thuộc SwiftUI.
++- `NotesCore/Sources/NotesCore/NoteFixture.swift`: `NoteFixture.parse(id:text:)` nhận nội dung text đã đọc từ bundle ở app và tách title/body thành `Note` giữ nguyên toàn bộ các đoạn; app sở hữu việc đọc resource và log (`OSLog`), còn `NotesCore` chỉ nhận dữ liệu text thuần.
+ - `project.yml`: nguồn cấu hình XcodeGen. `./verify.sh` kiểm package và Simulator build. `NotesLabUITests/OpenSourceTests.swift` giữ kịch bản end-to-end của bài 10.
+ - `feature_list.json` ghi tiêu chí và trạng thái feature. `claude-progress.md` ghi evidence và điểm tiếp tục giữa phiên.
+diff --git a/NotesCore/Tests/NotesCoreTests/NotesSearchTests.swift b/NotesCore/Tests/NotesCoreTests/NotesSearchTests.swift
+index 54276c9..a0b4e51 100644
+--- a/NotesCore/Tests/NotesCoreTests/NotesSearchTests.swift
++++ b/NotesCore/Tests/NotesCoreTests/NotesSearchTests.swift
+@@ -26,3 +26,15 @@ import Testing
+     #expect(result.map(\.paragraph) == [1])
+     #expect(result.map(\.passage) == ["Use Simulator."])
+ }
++
++@Test func fixtureParserPreservesTailParagraph() {
++    let note = NoteFixture.parse(
++        id: "simulator",
++        text: "Simulator\n\nFirst\n\nSecond\n\ntailmarker"
++    )
++    #expect(note.title == "Simulator")
++    #expect(note.markdown == "First\n\nSecond\n\ntailmarker")
++    let matches = NotesSearch.matches("tailmarker", in: [note])
++    #expect(matches.map(\.noteID) == ["simulator"])
++    #expect(matches.map(\.paragraph) == [2])
++}
+diff --git a/NotesLab/NotesLabApp.swift b/NotesLab/NotesLabApp.swift
+index df476ca..e329666 100644
+--- a/NotesLab/NotesLabApp.swift
++++ b/NotesLab/NotesLabApp.swift
+@@ -1,4 +1,5 @@
+ import NotesCore
++import OSLog
+ import SwiftUI
+ 
+ @main
+@@ -9,6 +10,8 @@ struct NotesLabApp: App {
+ }
+ 
+ struct NotesView: View {
++    private static let pipelineLog = Logger(subsystem: "com.harnesslab.notes", category: "NotePipeline")
++
+     @State private var notes: [Note] = []
+     @State private var query = ""
+     @State private var importFailed = false
+@@ -35,6 +38,10 @@ struct NotesView: View {
+                     List {
+                         TextField("Tìm trong ghi chú", text: $query)
+                             .accessibilityIdentifier("search-query")
++                            .onSubmit {
++                                let count = NotesSearch.matches(query, in: notes).count
++                                Self.pipelineLog.notice("event=search_submit resultCount=\(count, privacy: .public)")
++                            }
+                         ForEach(NotesSearch.matches(query, in: notes)) { match in
+                             if let note = notes.first(where: { $0.id == match.noteID }) {
+                                 VStack(alignment: .leading) {
+@@ -68,8 +75,11 @@ struct NotesView: View {
+                     throw CocoaError(.fileNoSuchFile)
+                 }
+                 let text = try String(contentsOf: url, encoding: .utf8)
+-                let parts = text.components(separatedBy: "\n\n")
+-                return Note(id: id, title: parts[0], markdown: parts.dropFirst().prefix(2).joined(separator: "\n\n"))
++                let note = NoteFixture.parse(id: id, text: text)
++                let inputCount = text.components(separatedBy: "\n\n").count - 1
++                let storedCount = note.markdown.isEmpty ? 0 : note.markdown.components(separatedBy: "\n\n").count
++                Self.pipelineLog.notice("event=import_parse fixture=\(id, privacy: .public) inputParagraphs=\(inputCount, privacy: .public) outputParagraphs=\(storedCount, privacy: .public)")
++                return note
+             }
+         } catch {
+             importFailed = true
+diff --git a/claude-progress.md b/claude-progress.md
+index f5db112..206f792 100644
+--- a/claude-progress.md
++++ b/claude-progress.md
+@@ -1,4 +1,26 @@
+ # Tiến độ Notes Lab
+ 
+-- Bài 11 dùng lại loader với đúng hai resource simulator và testing. Lỗi cố ý mới chỉ ảnh hưởng phần cuối ghi chú dài.
+-- Tín hiệu sẵn có là ca UI tái hiện. Chưa có log runtime cho các biên và chưa có evidence passing cho long-fixture-tail ở checkpoint này.
++- Revision starter: `lesson-11-starter` (`673ccc5e632eba520e8a409c8b43175195353c79`, short `673ccc5`).
++- Destination cố định qua ba lượt: iPhone 17 Pro Max / iOS 26.4, UUID `F945DC36-159E-457A-8E93-DC0D4C826563` (múi giờ `+0700 / +07`).
++- Bài kiểm XCUITest giữ nguyên: `NotesLabUITests/ImportTailTests/testSearchFindsImportedTail` và hai fixture `simulator`, `testing`.
++
++## Kết quả thực đo qua ba lượt
++
++| Lượt | Start | XCUITest (`ui_exit`) | `import_parse` (`simulator`) | `import_parse` (`testing`) | `search_submit` | Artifacts ngoài checkout |
++| --- | --- | --- | --- | --- | --- | --- |
++| `before` | `2026-12-02 11:55:06 +0700` | Đỏ (`ui_exit=65`, fail `ImportTailTests.swift:16`) | Chưa có log | Chưa có log | Chưa có log | `../before-start.txt`, `../before-test.log`, `../before-runtime.log`, `../before.xcresult` |
++| `observed` | `2026-12-02 11:56:24 +0700` | Đỏ ở cùng assertion (`ui_exit=65`, fail `ImportTailTests.swift:16`) | `inputParagraphs=3 outputParagraphs=2` | `inputParagraphs=2 outputParagraphs=2` | `resultCount=0` | `../observed-start.txt`, `../observed-test.log`, `../observed-runtime.log`, `../observed.xcresult` |
++| `fixed` | `2026-12-02 11:57:38 +0700` | Xanh (`ui_exit=0`, `TEST SUCCEEDED`) | `inputParagraphs=3 outputParagraphs=3` | `inputParagraphs=2 outputParagraphs=2` | `resultCount=1` | `../fixed-start.txt`, `../fixed-test.log`, `../fixed-runtime.log`, `../fixed.xcresult` |
++
++## Kiểm tra bàn giao
++
++1. **Hành vi đã chạy xanh**:
++   - `swift test --package-path NotesCore > ../package-final.log 2>&1`: `package_exit=0`, `Test run with 5 tests in 0 suites passed after 0.002 seconds`, bao gồm `fixtureParserPreservesTailParagraph()`.
++   - XCUITest `ImportTailTests/testSearchFindsImportedTail` lượt `fixed`: `ui_exit=0`, `TEST SUCCEEDED`, `inputParagraphs=3 outputParagraphs=3` và `resultCount=1`.
++2. **Ranh giới app/package & phạm vi đã kiểm**:
++   - `NotesLab/NotesLabApp.swift` đọc resource từ `Bundle.main` và ghi `OSLog` (`subsystem="com.harnesslab.notes"`, `category="NotePipeline"`).
++   - `NotesCore/Sources/NotesCore/NoteFixture.swift` nhận chuỗi `text` và trả về `Note` giữ nguyên toàn bộ đoạn sau tiêu đề.
++   - `rg -n '^import (SwiftUI|UIKit|OSLog)' NotesCore/Sources` trả `rg_exit=1` (không import UI/OSLog trong package).
++   - `git diff --exit-code HEAD -- NotesLab/Fixtures NotesLabUITests project.yml` trả exit `0`; `git diff --check` trả exit `0`.
++3. **Vệ sinh log**:
++   - `before-runtime.log`, `observed-runtime.log` và `fixed-runtime.log` chỉ ghi `fixture` ID, `inputParagraphs`, `outputParagraphs` và `resultCount`; không chứa nội dung ghi chú hay chuỗi `query`.
+diff --git a/feature_list.json b/feature_list.json
+index dad93d9..4a6a518 100644
+--- a/feature_list.json
++++ b/feature_list.json
+@@ -76,12 +76,14 @@
+       "area": "import",
+       "title": "Tìm được đoạn cuối đã import",
+       "user_visible_behavior": "Sau khi import mẫu Simulator, tìm tailmarker hiển thị kết quả đoạn cuối.",
+-      "status": "in_progress",
++      "status": "passing",
+       "verification": [
+         "Chạy ImportTailTests.testSearchFindsImportedTail trên Simulator; kết quả source simulator:2 phải xuất hiện."
+       ],
+-      "evidence": [],
+-      "notes": ""
++      "evidence": [
++        "Starter 673ccc5 (lesson-11-starter), iPhone 17 Pro Max / iOS 26.4 (UUID F945DC36-159E-457A-8E93-DC0D4C826563): before ui_exit=65 (TEST FAILED ở ImportTailTests.swift:16); observed ui_exit=65 cùng assertion với runtime log inputParagraphs=3 outputParagraphs=2 (simulator) và search_submit resultCount=0; sau khi tách NoteFixture.parse vào NotesCore, swift test --package-path NotesCore pass 5/5 (có fixtureParserPreservesTailParagraph), rg import UI/OSLog trong NotesCore/Sources exit 1, fixed ui_exit=0 TEST SUCCEEDED với inputParagraphs=3 outputParagraphs=3 và resultCount=1; log không chứa nội dung ghi chú hay query."
++      ],
++      "notes": "Đã kiểm ranh giới app/package trong ARCHITECTURE.md và giữ nguyên NotesLab/Fixtures, NotesLabUITests, project.yml."
+     }
+   ]
+ }
+diff --git a/session-handoff.md b/session-handoff.md
+index 165b070..3fb891f 100644
+--- a/session-handoff.md
++++ b/session-handoff.md
+@@ -1,5 +1,6 @@
+ # Handoff Notes Lab
+ 
+-1. Đọc task-prompt.md và chọn feature long-fixture-tail.
+-2. Chạy ca UI trên Simulator, giữ log theo từng lượt.
+-3. Đối chiếu evidence từ runtime với phạm vi trong sprint contract.
++1. Tham chiếu [sprint-contract.md](docs/sprint-contract.md) để kiểm tra phạm vi, điều kiện đạt và phần loại trừ (`NotesLab/Fixtures`, `NotesLabUITests`, `project.yml` không đổi).
++2. Tham chiếu [claude-progress.md](claude-progress.md) để xem bảng số liệu 3 lượt (`before`, `observed`, `fixed`), revision `673ccc5`, Simulator UUID `F945DC36-159E-457A-8E93-DC0D4C826563` và các file log/xcresult ngoài checkout.
++3. Feature `long-fixture-tail` đã cập nhật sang `passing` trong [feature_list.json](feature_list.json) và đạt check `jq -er -f scripts/check-feature-list.jq feature_list.json`.
++4. Ranh giới mới giữa `NotesLab` (đọc bundle + `OSLog`) và `NotesCore` (`NoteFixture.parse(id:text:)`) đã được ghi trong [ARCHITECTURE.md](ARCHITECTURE.md).
