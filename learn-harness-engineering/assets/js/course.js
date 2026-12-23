@@ -42,20 +42,24 @@
     } catch (e) {}
   }
 
-  /* Hình rộng mà chữ sẽ quá nhỏ trên điện thoại: giữ cỡ chữ đọc được và cho vuốt ngang (CSS .pan, chỉ có tác dụng ở màn hình hẹp).
+  /* Hình mà chữ còn dưới 8px khi ép vừa khung (sơ đồ rộng, hoặc điện thoại): giữ cỡ gốc và cho vuốt ngang (CSS .pan).
      svg.wide là cách làm riêng của khoá cũ, bỏ qua. */
   function markPan() {
     $all('main figure > svg[viewBox]:not(.wide), main figure .mermaid svg[viewBox]').forEach(function (svg) {
-      var w = svg.viewBox.baseVal.width;
-      if (!w || svg.classList.contains('pan')) return;
-      // Cỡ chữ nhỏ nhất khi hình bị ép vừa màn hình khoảng 320px; còn từ 8px trở lên thì để vừa màn hình.
+      var w = svg.viewBox.baseVal.width, fig = svg.closest('figure');
       var sizes = $all('text, tspan, .nodeLabel, .edgeLabel', svg).map(function (t) { return parseFloat(getComputedStyle(t).fontSize); });
-      if (!sizes.length || Math.min.apply(null, sizes) * 320 / w >= 8) return;
-      svg.classList.add('pan');
+      if (!w || !sizes.length) return;
+      var box = getComputedStyle(fig);
+      // Hình trong <details> đang đóng có bề rộng 0: ước theo main trừ lề của khung.
+      var room = fig.clientWidth ? fig.clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight)
+        : document.querySelector('main').clientWidth - 70;
+      var pan = Math.min.apply(null, sizes) * Math.min(1, room / w) < 8 && room < w * 0.92;
+      svg.classList.toggle('pan', pan);
+      fig.classList.toggle('pan', pan);
       svg.style.setProperty('--pan-w', Math.round(w * 0.92) + 'px');
-      svg.closest('figure').classList.add('pan');
     });
   }
+  window.addEventListener('resize', markPan);
   markPan();
 
   /* Screenshot slots: show a placeholder until the learner drops the image file in place,
