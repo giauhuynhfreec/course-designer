@@ -165,7 +165,7 @@
 
 <h2>🧰 Chuẩn bị</h2>
 <ul class="checklist">
-<li><label><input type="checkbox"> Có quyền clone repo private của Notes Lab. Dùng Terminal macOS thông thường với Git đã xác thực GitHub.</label></li>
+<li><label><input type="checkbox"> Clone được repo public của Notes Lab. Dùng Terminal macOS thông thường có Git.</label></li>
 <li><label><input type="checkbox"> Xcode 26.3 (17C529), XcodeGen 2.49.0, Swift 6.2.4. Deployment target iOS 18.0.</label></li>
 <li><label><input type="checkbox"> Codex CLI với model <code>gpt-6-luna</code> hoặc Claude Code từ 2.1.259 với model <code>sonnet</code>.</label></li>
 <li><label><input type="checkbox"> Có một thư mục làm việc sạch dành riêng cho bài. Hai lệnh clone tạo hai thư mục con. Simulator chưa cần dùng trong bài này.</label></li>
@@ -244,7 +244,7 @@ printf 'test_exit=%s\n' "$?"</code></pre>
 
 <h2>🧯 Lỗi hay gặp</h2>
 <div class="table-wrap"><table><thead><tr><th>Triệu chứng</th><th>Cách xử lý</th></tr></thead><tbody>
-<tr><td>Clone private trả lỗi xác thực</td><td>Kiểm tài khoản GitHub có quyền đọc repo. Sau khi clone, xác nhận cả hai checkout chuyển sang đúng tag.</td></tr>
+<tr><td>Clone trả lỗi xác thực</td><td>Kiểm lại URL, repo này public nên không cần đăng nhập. Sau khi clone, xác nhận cả hai checkout chuyển sang đúng tag.</td></tr>
 <tr><td>Agent báo chờ duyệt hoặc mô tả kế hoạch rồi thoát</td><td>Kiểm bạn đã sao đầy đủ câu chạy không tương tác. Ghi lại skill global nếu output cho biết nó đã coi duyệt thiết kế là bắt buộc.</td></tr>
 <tr><td>CLI lồng trong phiên agent khác không khởi tạo được</td><td>Chạy lệnh bài từ Terminal macOS thông thường. Ở vòng Học thử, công cụ shell của phiên người học dùng cấu hình đã duyệt để thực hiện lệnh Terminal.</td></tr>
 <tr><td>SwiftPM báo permission hoặc lỗi đọc manifest</td><td>Phân biệt output ngoài Terminal thường với output bên trong agent. Trong checkout harness, chạy preflight do repo cung cấp để kiểm cache và manifest trong môi trường được hỗ trợ.</td></tr>

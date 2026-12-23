@@ -60,7 +60,7 @@
 <p class="callout">Một snapshot log có phần hệ thống lẫn phần app. Dùng ràng buộc thời gian và category để giảm các sự kiện không liên quan, rồi giữ nguyên file gốc để phiên sau kiểm lại. Ghi giờ nguồn cùng múi giờ khi ghép log từ nhiều máy. Nếu không thấy dòng mình dự kiến, kiểm đã vào đúng nhánh và mức log có được lưu trước khi kết luận code không chạy.</p>
 <div class="callout ok">Feedback tốt cho phiên kế tiếp gồm bốn ý: biểu hiện, mốc lỗi, evidence và bước tiếp. Ví dụ “ca tìm đoạn cuối đỏ, import nhận ba phần nhưng trả hai, search trả 0 trên cùng fixture; kiểm phép giới hạn ở biên parse”. Khi sửa xong, bổ sung số đo mới và phạm vi đã kiểm. Cùng dữ liệu này giúp evaluator kiểm lại quyết định mà không phải đọc transcript.</div>
 <h2>🧰 Chuẩn bị</h2>
-<ul class="checklist"><li><label><input type="checkbox"> Có quyền clone repo private, Xcode, Swift, XcodeGen và ripgrep.</label></li><li><label><input type="checkbox"> Một iPhone Simulator từ iOS 18.0 có thể boot. Có editor hoặc công cụ sửa file.</label></li></ul>
+<ul class="checklist"><li><label><input type="checkbox"> Clone được repo lab, Xcode, Swift, XcodeGen và ripgrep.</label></li><li><label><input type="checkbox"> Một iPhone Simulator từ iOS 18.0 có thể boot. Có editor hoặc công cụ sửa file.</label></li></ul>
 <p class="callout">Máy tác giả dùng Xcode 26.3, XcodeGen 2.49.0 và iPhone 17 Pro Max / iOS 26.4. Deployment target là iOS 18.0. Các lượt bên dưới chạy XCUITest qua CLI. Bạn có thể chỉnh file bằng editor hoặc công cụ sửa file; không cần thao tác tay trong Xcode hay Simulator.</p>
 <h2>🛠 Thực hành</h2>
 <ol class="steps">

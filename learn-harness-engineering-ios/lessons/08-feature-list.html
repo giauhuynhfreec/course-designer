@@ -63,7 +63,7 @@
 <p class="callout">Khi status và progress mâu thuẫn, truy record về lần chạy của nó. Ví dụ, progress ghi “đã xanh” nhưng feature record có verification cho Simulator khác, hãy kiểm thời điểm và revision của result bundle trước khi dùng. Nếu chưa tra được, ghi rõ thứ cần chạy lại. Tránh sao chép các trạng thái sang nhiều bản backlog: chỉ một file quyết định thứ tự làm, còn progress mô tả các lần chuyển có ý nghĩa.</p>
 <div class="callout warn">Một gate cấu trúc có thể đọc một mô tả test giả rồi báo OK nếu trường đó là chuỗi hợp lệ. Git diff cũng chỉ cho biết đường dẫn nào đổi. Khi thiết kế CI thật, để runner sinh hoặc xác nhận evidence và liên kết với chính commit đang review. Ở lab này, bạn đóng vai reviewer: đọc kết quả Swift Testing và kiểm tên ca trước khi chấp nhận bản ghi JSON.</div>
 <h2>🧰 Chuẩn bị</h2>
-<ul class="checklist"><li><label><input type="checkbox"> Git truy cập repo private, Swift, XcodeGen, jq và ripgrep.</label></li><li><label><input type="checkbox"> Thư mục bắt đầu trống. Chỉnh JSON và Markdown bằng editor hoặc công cụ sửa file.</label></li></ul>
+<ul class="checklist"><li><label><input type="checkbox"> Git clone được repo lab, Swift, XcodeGen, jq và ripgrep.</label></li><li><label><input type="checkbox"> Thư mục bắt đầu trống. Chỉnh JSON và Markdown bằng editor hoặc công cụ sửa file.</label></li></ul>
 <p class="callout">Máy tác giả dùng Xcode 26.3, XcodeGen 2.49.0, jq 1.7.1-apple. Deployment target của Notes Lab là iOS 18.0. Bài này chạy package test trên macOS. Evidence Simulator iPhone 17 Pro Max / iOS 26.4 trong row <code>open-source</code> thuộc bài 10.</p>
 <h2>🛠 Thực hành</h2>
 <ol class="steps">

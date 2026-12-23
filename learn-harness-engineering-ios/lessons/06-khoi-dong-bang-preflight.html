@@ -65,7 +65,7 @@
 <p class="callout">Ví dụ ghi trước khi handoff: “HEAD hiện tại, package pass 2 test. Generate thành công. Mở nguồn chưa kiểm trên Simulator trong phiên này. Phiên kế đọc hướng dẫn UI và chạy đúng ca mở nguồn.” Người đọc có thể quyết định tiếp mà không phải suy từ chữ “xanh”.</p>
 <p class="callout ok">Giữ một cửa vào ổn định cho trạng thái mặc định của repo. Nếu nhóm đổi cơ chế generate hoặc test, kiểm lại cửa vào ở commit đó trên một clone không có artifacts (tệp sinh ra từ lần build hoặc generate trước). Một script đầu phiên chạy lặp được giúp phát hiện khi cấu hình chỉ còn đúng nhờ cache hay một project cũ.</p>
 <h2>🧰 Chuẩn bị</h2>
-<ul class="checklist"><li><label><input type="checkbox"> Terminal hoặc công cụ shell, Git có quyền đọc repo private, XcodeGen và Swift.</label></li><li><label><input type="checkbox"> Thư mục bắt đầu trống. Có thể chỉnh file bằng editor hoặc công cụ sửa file của phiên.</label></li></ul>
+<ul class="checklist"><li><label><input type="checkbox"> Terminal hoặc công cụ shell, Git clone được repo lab, XcodeGen và Swift.</label></li><li><label><input type="checkbox"> Thư mục bắt đầu trống. Có thể chỉnh file bằng editor hoặc công cụ sửa file của phiên.</label></li></ul>
 <p>Máy tác giả dùng Xcode 26.3, XcodeGen 2.49.0. Project khai báo iOS deployment target 18.0; máy có iPhone 17 Pro Max / iOS 26.4 cho bài kiểm UI. Bài này chạy XcodeGen và SwiftPM trên macOS, không mở Xcode hay Simulator.</p>
 <h2>🛠 Thực hành</h2>
 <ol class="steps">

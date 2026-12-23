@@ -67,7 +67,7 @@
 <p class="callout">Khi hết budget, để trạng thái cuối đủ rõ cho người tiếp nhận xem candidate gần nhất và lý do chưa đạt. Không lấy candidate mới nhất làm output phát hành chỉ vì loop đã thoát. Nếu chạy lại với thiết kế mới, giữ dấu vết cũ làm đối chứng. Lần chạy trong bài tạo thư mục riêng nên bước này có thể kiểm ngay.</p>
 <p class="callout">Một câu hỏi khi review dấu vết là “nếu tôi chỉ có file này, tôi có biết lần kế tiếp nên làm gì không?”. Với ACCEPT, câu trả lời đến từ candidate đạt và tiêu chí đã chấm. Với STOP_BUDGET, cần tên case còn sai. Với BLOCKED, cần lỗi đã ngăn phép kiểm chạy. Trong thực tế còn có thời điểm, phiên bản test và revision của output. Lab chỉ dùng tên lượt và file cục bộ do input cố định. Đây cũng là lý do phải giữ trạng thái ngay sau mỗi verdict: nếu tiến trình bị ngắt, phiên sau vẫn thấy phần đã chạy.</p>
 <h2>🧰 Chuẩn bị</h2>
-<ul class="checklist"><li><label><input type="checkbox"> Git có quyền đọc repo private, Bash, jq và ripgrep.</label></li><li><label><input type="checkbox"> Thư mục khởi đầu trống để clone riêng. Lab phát lại fixture cục bộ, không cần Xcode, Simulator hoặc gọi thêm model.</label></li></ul>
+<ul class="checklist"><li><label><input type="checkbox"> Git clone được repo lab, Bash, jq và ripgrep.</label></li><li><label><input type="checkbox"> Thư mục khởi đầu trống để clone riêng. Lab phát lại fixture cục bộ, không cần Xcode, Simulator hoặc gọi thêm model.</label></li></ul>
 <p class="callout">Notes Lab dùng Xcode 26.3, iOS deployment target 18.0 và iPhone 17 Pro Max / iOS 26.4 cho các bài UI. Bài 13 chỉ dùng JSON và Bash. Tác giả kiểm trên jq 1.7.1-apple.</p>
 <h2>🛠 Thực hành</h2>
 <ol class="steps">

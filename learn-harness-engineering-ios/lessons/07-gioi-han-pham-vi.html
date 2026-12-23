@@ -61,7 +61,7 @@
 <p class="callout">Khi phạm vi thay đổi vì phát hiện phụ thuộc thật, ghi lý do trước khi mở thêm việc. Ví dụ, nếu parser cần fixture chưa tồn tại, việc chuẩn bị fixture có thể nằm trong task hiện tại vì lệnh kiểm cần nó. Nếu phải thiết kế lại API chia sẻ giữa nhiều target mới chạy được, đánh dấu blocker và tách API thành đơn vị riêng. Ghi giả thiết và dấu hiệu nào sẽ cho phép quay lại.</p>
 <p class="callout">Tiêu chí WIP cũng có phạm vi. Lab dùng một người thực hiện, một checkout và một mục được mở. Một nhóm có thể triển khai song song nhiều feature ở các checkout khác nhau nếu ownership và bước tích hợp rõ. Con số phải gắn với đơn vị chịu trách nhiệm. Một repo có hai PR đang chạy không có nghĩa một agent có thể mở cả hai việc trong cùng phiên.</p>
 <h2>🧰 Chuẩn bị</h2>
-<ul class="checklist"><li><label><input type="checkbox"> Git truy cập repo private, Terminal hoặc công cụ shell và editor. XcodeGen, Swift và jq có trong PATH.</label></li><li><label><input type="checkbox"> Bắt đầu trong thư mục trống. Sửa file trong checkout bằng editor hoặc công cụ sửa file.</label></li></ul>
+<ul class="checklist"><li><label><input type="checkbox"> Git clone được repo lab, Terminal hoặc công cụ shell và editor. XcodeGen, Swift và jq có trong PATH.</label></li><li><label><input type="checkbox"> Bắt đầu trong thư mục trống. Sửa file trong checkout bằng editor hoặc công cụ sửa file.</label></li></ul>
 <p class="callout">Máy tác giả dùng Xcode 26.3, XcodeGen 2.49.0 và jq 1.7.1-apple. Project có deployment target iOS 18.0. iPhone 17 Pro Max / iOS 26.4 là cấu hình đã dùng cho bài kiểm UI trước đó. Bài 07 dừng ở package, không mở Xcode hoặc Simulator.</p>
 <h2>🛠 Thực hành</h2>
 <ol class="steps">
