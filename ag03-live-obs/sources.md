@@ -16,4 +16,4 @@ Câu "khi live OBS, app không khuếch đại giọng" (bài 03) lấy từ ki�
 
 ## Điểm [Cần xác minh]
 
-- Bài 02, bài tập mở rộng: nhạc từ AUX không đi qua nấc DRY CH 1-2G. User guide không liệt kê AUX ở nấc này nhưng cũng không nói thẳng. Cách kiểm: chỉ phát nhạc, gạt sang DRY, xem thanh AG03 trong OBS.
+- Bài 02, bài tập mở rộng: nhạc từ AUX không đi qua nấc DRY CH1-2G. User guide không liệt kê AUX ở nấc này nhưng cũng không nói thẳng. Cách kiểm: chỉ phát nhạc, gạt sang DRY, xem thanh AG03 trong OBS.
